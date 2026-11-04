@@ -116,7 +116,7 @@ if ($UserPrincipalName) { $connParams['UserPrincipalName'] = $UserPrincipalName 
 if (-not $SkipExchange) {
     Write-ReviewLog '=== Exchange Online (retention and PAM only) ==='
     try {
-        Connect-ExchangeOnline @connParams
+        $sp = Get-ReviewSignInParameters -Command 'Connect-ExchangeOnline' -Parameters $connParams; Connect-ExchangeOnline @sp
         Invoke-ReviewCollection -Area 'Exchange' -Name 'MRMRetentionPolicies' -Command 'Get-RetentionPolicy'
         Invoke-ReviewCollection -Area 'Exchange' -Name 'MRMRetentionTags'     -Command 'Get-RetentionPolicyTag'
         Invoke-ReviewCollection -Area 'Exchange' -Name 'PAMApprovalPolicies'  -Command 'Get-ElevatedAccessApprovalPolicy'
@@ -134,7 +134,7 @@ if (-not $SkipExchange) {
 # ---------------------------------------------------------------- Purview
 Write-ReviewLog '=== Microsoft Purview (Security & Compliance PowerShell) ==='
 try {
-    Connect-IPPSSession @connParams
+    $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $connParams; Connect-IPPSSession @sp
     Invoke-Collector '04-IPPS-InformationProtection.ps1'
     Invoke-Collector '05-IPPS-DLP.ps1'
     Invoke-Collector '06-IPPS-DataLifecycleRecords.ps1'

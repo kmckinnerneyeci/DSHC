@@ -6,6 +6,9 @@ Read-only Microsoft Purview review toolkit, offline analysis tools, and design d
 
 ## Quick start
 
+### 0. Easiest: the local web interface (Windows, PowerShell 7.2+, Node.js 18+)
+Double-click **`ui\Start-ReviewUI.cmd`** (or run `pwsh ui\Start-ReviewUI.ps1`). It opens a page in your browser that checks and installs the PowerShell modules, runs the access preflight, creates read-only review requests, runs the collection with browser-based sign-in, and runs the summary, analysis and baseline check. It runs on this computer only; results are kept in `%USERPROFILE%\PurviewReviewWorkspace`. Details: `ui/README.md`.
+
 ### 1. Collect (Windows, PowerShell 7.2+)
 ```powershell
 Install-Module ExchangeOnlineManagement -Scope CurrentUser   # 3.4+
@@ -37,6 +40,7 @@ python tools/analyze_export.py samples/PurviewReview-Synthetic    # try it on sy
 |---|---|
 | `scripts/` | Toolkit v1.6: runners, shared module (read-only allow list), 10 collectors, summary builder, access preflight (`Test-ReviewAccess.ps1`), review request generator, `access-catalog.json`, offline tests |
 | `tools/` | `analyze_export.py`, `check_baseline.py`, `build_findings_html.py`, shared `_export.py` |
+| `ui/` | Local web interface (`Start-ReviewUI.cmd`): zero-dependency Node server on 127.0.0.1 that runs the scripts and tools, plus the browser front end and its tests |
 | `baseline/` | `baseline-definition.json` (draft standard), `customer-inputs-template.json` |
 | `docs/` | Context, ECI findings, baseline, ELLA IQ alignment, health-check tool review and code review, known issues, backlog |
 | `external/` | Colleague's health check tool source, vendored unmodified for evaluation (see `external/README.md`) |

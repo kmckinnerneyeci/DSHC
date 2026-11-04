@@ -181,7 +181,7 @@ if ('Exchange' -in $runPhases) {
     Write-ReviewLog '=== Phase: Exchange Online ==='
     try {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
-        Connect-ExchangeOnline @exoParams
+        $sp = Get-ReviewSignInParameters -Command 'Connect-ExchangeOnline' -Parameters $exoParams; Connect-ExchangeOnline @sp
         if (-not (Get-Command Get-OrganizationConfig -ErrorAction SilentlyContinue)) {
             Write-ReviewLog ('Exchange Online only exposes the cmdlets your Exchange RBAC roles allow, and core read cmdlets ' +
                 '(Get-OrganizationConfig, Get-AdminAuditLogConfig, Search-UnifiedAuditLog) are missing for this account. ' +
@@ -229,7 +229,7 @@ if ('Purview' -in $runPhases) {
     Write-ReviewLog '=== Phase: Microsoft Purview (Security & Compliance PowerShell) ==='
     try {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
-        Connect-IPPSSession @exoParams
+        $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $exoParams; Connect-IPPSSession @sp
         Invoke-Collector '04-IPPS-InformationProtection.ps1'
         Invoke-Collector '05-IPPS-DLP.ps1'
         Invoke-Collector '06-IPPS-DataLifecycleRecords.ps1'

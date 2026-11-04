@@ -23,6 +23,10 @@ Install-Module ExchangeOnlineManagement, Microsoft.Graph.Authentication -Scope C
 Install-Module Microsoft.Online.SharePoint.PowerShell -Scope CurrentUser   # optional
 ```
 
+## Web interface
+
+`ui\Start-ReviewUI.cmd` starts a local page that runs these scripts without the command line (Node.js 18+ is needed; the launcher explains how to install it). See `ui\README.md`. Sign-in for a script started from the page is controlled by `PURVIEW_REVIEW_SIGNIN`, which `Get-ReviewSignInParameters` reads: `Browser` adds `-DisableWAM` (sign-in opens in the browser), `DeviceCode` uses `-Device` where the cmdlet supports it and `-UseDeviceCode` for Graph. When it is not set, the scripts behave exactly as before.
+
 ## Access preflight and read-only review requests
 
 Run the preflight before a review to see what the signed-in account can read and which role to ask for the rest. It signs in to each service and checks which catalog cmdlets the session exposes; Exchange Online and Security & Compliance PowerShell only load the cmdlets your roles allow. It test-reads each Graph check (first page, discarded) and, with `-SharePointAdminUrl`, `Get-SPOTenant`. Nothing else is collected.

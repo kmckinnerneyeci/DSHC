@@ -103,7 +103,13 @@ if ('Graph' -in $Workload) {
         $scopes = @('Organization.Read.All', 'Directory.Read.All', 'RoleManagement.Read.Directory', 'SharePointTenantSettings.Read.All')
         $mg = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
         if ($UseDeviceCode) { $mg['UseDeviceCode'] = $true }
-        Connect-MgGraph @mg
+        try { Connect-MgGraph @mg }
+        catch {
+            if ($UseDeviceCode) { throw }
+            Write-ReviewLog "Interactive Graph sign-in failed ($($_.Exception.Message)); retrying with device code." -Level Warning
+            $mg['UseDeviceCode'] = $true
+            Connect-MgGraph @mg
+        }
         $ctx = Get-MgContext
         $session.GrantedScopes = @($ctx.Scopes)
         $session.Workloads['Graph'] = @{ Connected = $true; Account = $ctx.Account }
@@ -137,7 +143,7 @@ if ('Exchange' -in $Workload) {
     Write-ReviewLog '=== Preflight: Exchange Online ==='
     try {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
-        Connect-ExchangeOnline @exoParams
+        $sp = Get-ReviewSignInParameters -Command 'Connect-ExchangeOnline' -Parameters $exoParams; Connect-ExchangeOnline @sp
         $session.Workloads['Exchange'] = @{ Connected = $true; Account = $UserPrincipalName }
         Read-CommandExposure 'Exchange'
         if ($Probe) { foreach ($c in Get-WorkloadChecks 'Exchange') { Invoke-CheckProbe $c } }
@@ -185,7 +191,7 @@ if ('Purview' -in $Workload) {
     Write-ReviewLog '=== Preflight: Microsoft Purview (Security & Compliance PowerShell) ==='
     try {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
-        Connect-IPPSSession @exoParams
+        $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $exoParams; Connect-IPPSSession @sp
         $session.Workloads['Purview'] = @{ Connected = $true; Account = $UserPrincipalName }
         Read-CommandExposure 'Purview'
         if ($Probe) { foreach ($c in Get-WorkloadChecks 'Purview') { Invoke-CheckProbe $c } }
