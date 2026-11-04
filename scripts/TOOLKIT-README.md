@@ -23,6 +23,35 @@ Install-Module ExchangeOnlineManagement, Microsoft.Graph.Authentication -Scope C
 Install-Module Microsoft.Online.SharePoint.PowerShell -Scope CurrentUser   # optional
 ```
 
+## Access preflight and read-only review requests
+
+Run the preflight before a review to see what the signed-in account can read and which role to ask for the rest. It signs in to each service and checks which catalog cmdlets the session exposes; Exchange Online and Security & Compliance PowerShell only load the cmdlets your roles allow. It test-reads each Graph check (first page, discarded) and, with `-SharePointAdminUrl`, `Get-SPOTenant`. Nothing else is collected.
+
+```powershell
+.\Test-ReviewAccess.ps1 -TenantLabel Contoso -UserPrincipalName you@eci.com -SharePointAdminUrl https://<tenant>-admin.sharepoint.com
+.\Test-ReviewAccess.ps1 -Workload Purview -Probe -ResolveRoles      # also test-read each check; list RBAC roles for missing cmdlets
+.\Start-PurviewReview.ps1 -UserPrincipalName you@eci.com -PreflightOnly   # same, from the main runner
+```
+
+Output (`AccessPreflight\AccessPreflight-<label>-<time>\`): `access-preflight.json`, `.csv` and `.md`. Each check is marked **Ready**, **Partial** (runs with limited results, for example eDiscovery cases you are not a member of), **Not available** or **Not checked**, and gaps are grouped by the role to request.
+
+For the gaps, generate **read-only review requests**: one package per role, for an admin who already holds it.
+
+```powershell
+.\New-ReadOnlyReviewRequest.ps1 -PreflightPath .\AccessPreflight\<folder>\access-preflight.json -TenantLabel Contoso
+.\New-ReadOnlyReviewRequest.ps1 -Bundle sharepoint-admin -TenantLabel Contoso      # or -CheckId / -All
+.\Test-ReviewAccess.ps1 -TenantLabel Contoso -GenerateRequests                     # preflight and requests in one step
+```
+
+Each package (`ReviewRequests\RR-<label>-<role>-<date>\`) contains:
+- `Invoke-ReadOnlyReviewRequest.ps1`: self-contained, `Get-*` and Graph GET only, checked by an allow list before every call. The generator also verifies it with the PowerShell parser and deletes the package if any other command appears.
+- `README.md`: what it reads (exact commands), why, what it does not do, privacy protections, and how the admin can verify the script themselves (hash and a one-line parser check).
+- `COVER-NOTE.md`: a short email body. `SHA256.txt`: the script hash.
+
+By default the script pseudonymises email addresses, names and SharePoint site paths with a per-run random key before anything is written. It never reads content, search queries, keyword lists, audit logs or activity. The admin can run `-ListOnly` first to see the commands without signing in. The admin returns a zip; the token lookup table stays with them.
+
+`access-catalog.json` is the single list of checks: command or Graph URI, required parameters, role bundle, data class, properties to exclude or pseudonymise, and the matching health check findings. Offline tests: `pwsh -NoProfile -File .\Tests\Test-ReviewAccess.Offline.ps1`.
+
 ## Access-scoped run (recommended for the current reviewer account)
 `Start-PurviewReview-AccessScoped.ps1` collects only what the reviewer account can read. It skips Microsoft Graph, SharePoint Online PowerShell and the restricted Exchange cmdlets. It collects the Exchange retention policies, retention tags and PAM approval policies, plus every Purview area. In the summary, the excluded areas are marked *Out of scope* rather than *Not collected*.
 ```powershell

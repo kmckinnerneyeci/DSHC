@@ -30,5 +30,8 @@ So ECI's tenant is intended to become the **reference build** -> captured as an 
 1. `docs/FINDINGS-ECI-2026-10-27.md` - what we found.
 2. `docs/BASELINE.md` + `baseline/baseline-definition.json` - the standard.
 3. `docs/ELLA-IQ-ALIGNMENT.md` - proposed changes to the service definition.
-4. `docs/HEALTHCHECK-TOOL-REVIEW.md` - review of a colleague's health-check tool and what to merge.
+4. `docs/HEALTHCHECK-TOOL-REVIEW.md` - review of a colleague's health-check tool output; `docs/HEALTHCHECK-CODE-REVIEW.md` - review of its source (`external/purview-health-check`) and the plan to merge our work into it.
 5. `docs/BACKLOG.md` - what to build next.
+
+## Access preflight and review requests (Nov 2026)
+`scripts/Test-ReviewAccess.ps1` predicts which checks the signed-in account can run; `scripts/New-ReadOnlyReviewRequest.ps1` packages the rest as read-only, pseudonymising scripts with plain-language explanations for admins who hold the needed role. Both are driven by `scripts/access-catalog.json`, which also maps each check to the health check tool's findings.

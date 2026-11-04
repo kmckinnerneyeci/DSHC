@@ -1,0 +1,483 @@
+{
+  "catalogVersion": "1.0",
+  "toolkitVersion": "1.6",
+  "description": "One entry per data set the review reads. Drives the access preflight (Test-ReviewAccess.ps1) and read-only review requests (New-ReadOnlyReviewRequest.ps1). 'id' matches the export file name (json/<id>.json). 'usedBy.phcSection' / 'usedBy.phcFindings' map to the Data Security Health Check engine (external/purview-health-check). Role bundles are suggestions to verify; runtime cmdlet exposure (preflight) is authoritative.",
+  "defaultHashProperties": [ "CreatedBy", "LastModifiedBy", "ModifiedBy", "CreatedByUser", "LastModifiedByUser", "WhenChangedBy" ],
+  "dataClasses": {
+    "Configuration": "Tenant settings and policy definitions only. No user content, no activity.",
+    "ConfigurationWithIdentities": "Configuration that names admins, role members or policy scopes. Email addresses and names are pseudonymised by default in review requests.",
+    "Activity": "Audit or activity records. Never included in review requests; collected only by the full review with explicit approval."
+  },
+  "roleBundles": [
+    {
+      "id": "global-reader",
+      "title": "Global Reader",
+      "entraRoles": [ "Global Reader" ],
+      "alsoAccepted": [ "Exchange: View-Only Organization Management role group", "Purview: Global Reader or Compliance Administrator role group" ],
+      "workloads": [ "Graph", "Exchange", "Purview" ],
+      "explanation": "Read-only directory role that can view settings across Microsoft 365 but cannot change anything. Covers the Microsoft Entra, Exchange Online and most Microsoft Purview configuration checks."
+    },
+    {
+      "id": "sharepoint-admin",
+      "title": "SharePoint Administrator",
+      "entraRoles": [ "SharePoint Administrator", "Global Administrator" ],
+      "alsoAccepted": [],
+      "workloads": [ "SharePoint" ],
+      "explanation": "SharePoint Online Management Shell only accepts SharePoint Administrator or Global Administrator; Global Reader cannot sign in to it. Needed for label integration and detailed sharing settings."
+    },
+    {
+      "id": "ediscovery-manager",
+      "title": "eDiscovery Administrator",
+      "entraRoles": [],
+      "alsoAccepted": [ "Purview: eDiscovery Manager role group, added as an eDiscovery Administrator" ],
+      "workloads": [ "Purview" ],
+      "explanation": "eDiscovery cases are only visible to their members. An eDiscovery Administrator can see every case, so the case and hold inventory is complete. Case names are pseudonymised by default and no search queries or results are read."
+    },
+    {
+      "id": "insider-risk",
+      "title": "Insider Risk Management viewer",
+      "entraRoles": [],
+      "alsoAccepted": [ "Purview: Insider Risk Management or Insider Risk Management Admins role group" ],
+      "workloads": [ "Purview" ],
+      "explanation": "Insider Risk policies are only returned to members of the Insider Risk role groups. Only the policy definitions are read, never alerts, cases or user activity."
+    },
+    {
+      "id": "communication-compliance",
+      "title": "Communication Compliance viewer",
+      "entraRoles": [],
+      "alsoAccepted": [ "Purview: Communication Compliance or Communication Compliance Admins role group" ],
+      "workloads": [ "Purview" ],
+      "explanation": "Communication Compliance policies are only returned to members of the Communication Compliance role groups. Only the policy definitions are read, never flagged messages."
+    },
+    {
+      "id": "privileged-role-reader",
+      "title": "Privileged Role reader",
+      "entraRoles": [ "Global Reader", "Privileged Role Administrator", "Security Reader" ],
+      "alsoAccepted": [],
+      "workloads": [ "Graph" ],
+      "explanation": "Reads who holds admin roles, including Privileged Identity Management (PIM) eligible assignments. PIM data needs Microsoft Entra ID P2. Names and sign-in addresses are pseudonymised by default."
+    }
+  ],
+  "checks": [
+    {
+      "id": "Tenant-Organization", "area": "Tenant", "title": "Tenant profile", "workload": "Graph",
+      "graphUri": "/v1.0/organization?$select=id,displayName,countryLetterCode,preferredLanguage,createdDateTime,onPremisesSyncEnabled,verifiedDomains",
+      "graphScopes": [ "Organization.Read.All" ], "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "report header" ], "phcSection": "tenant", "phcFindings": [] },
+      "why": "Identifies the tenant the results belong to."
+    },
+    {
+      "id": "Tenant-VerifiedDomains", "area": "Tenant", "title": "Verified domains", "workload": "Graph",
+      "graphUri": "/v1.0/domains?$select=id,isDefault,isVerified,authenticationType,supportedServices",
+      "graphScopes": [ "Domain.Read.All", "Directory.Read.All" ], "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "DLP external-recipient checks" ], "phcSection": "tenant", "phcFindings": [] },
+      "why": "Separates internal from external domains when reading DLP and sharing settings."
+    },
+    {
+      "id": "Tenant-SharePointSettingsGraph", "area": "Tenant", "title": "SharePoint and OneDrive sharing settings (Graph)", "workload": "Graph",
+      "graphUri": "/v1.0/admin/sharepoint/settings",
+      "graphScopes": [ "SharePointTenantSettings.Read.All" ], "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "sharing baseline" ], "phcSection": "inventory.sharing.graphTenantSettings", "phcFindings": [ "SHR-01", "SHR-02", "SHR-03", "SHR-04", "AI-03" ] },
+      "why": "External sharing level, default link type and guest expiry, readable without SharePoint admin rights."
+    },
+    {
+      "id": "Tenant-SubscribedSkus", "area": "Tenant", "title": "Licences and service plans", "workload": "Graph",
+      "graphUri": "/v1.0/subscribedSkus?$select=skuId,skuPartNumber,capabilityStatus,consumedUnits,prepaidUnits,servicePlans",
+      "graphScopes": [ "Organization.Read.All" ], "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "licence gating" ], "phcSection": "licensing", "phcFindings": [ "AI-01", "AI-02" ] },
+      "why": "Shows which Purview capabilities the tenant is licensed for (counts only, no user assignments)."
+    },
+    {
+      "id": "Tenant-DirectoryRoles", "area": "Tenant", "title": "Activated admin roles", "workload": "Graph",
+      "graphUri": "/v1.0/directoryRoles?$select=id,displayName,roleTemplateId",
+      "graphScopes": [ "RoleManagement.Read.Directory", "Directory.Read.All" ], "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "admin roles" ], "phcSection": "inventory.access.roleDefinitions", "phcFindings": [] },
+      "why": "Lists which admin roles are in use."
+    },
+    {
+      "id": "Tenant-DirectoryRoleMembers", "area": "Tenant", "title": "Admin role members", "workload": "Graph",
+      "graphUri": "/v1.0/directoryRoles/{id}/members?$select=id,displayName,userPrincipalName,accountEnabled",
+      "forEach": { "source": "Tenant-DirectoryRoles", "token": "{id}", "property": "id", "label": "displayName" },
+      "graphScopes": [ "RoleManagement.Read.Directory", "Directory.Read.All" ], "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "hashProperties": [ "displayName" ],
+      "usedBy": { "eci": [ "admin roles" ], "phcSection": "inventory.access.roleAssignments", "phcFindings": [ "PRIV-01", "PRIV-02" ] },
+      "why": "Counts standing admins per role. Names and addresses are pseudonymised in requests."
+    },
+    {
+      "id": "Tenant-PimEligibleRoleAssignments", "area": "Tenant", "title": "PIM eligible role assignments", "workload": "Graph",
+      "graphUri": "/v1.0/roleManagement/directory/roleEligibilityScheduleInstances?$select=roleDefinitionId,principalId,directoryScopeId,memberType,startDateTime,endDateTime",
+      "graphScopes": [ "RoleManagement.Read.Directory" ], "bundle": "privileged-role-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "requiresLicense": "Microsoft Entra ID P2",
+      "usedBy": { "eci": [ "admin roles" ], "phcSection": "inventory.access.roleAssignments", "phcFindings": [ "PRIV-01", "PRIV-02" ] },
+      "why": "Shows whether admin roles are just-in-time (eligible) rather than standing."
+    },
+    {
+      "id": "Tenant-GuestUsers", "area": "Tenant", "title": "Guest accounts (pseudonymised)", "workload": "Graph",
+      "graphUri": "/v1.0/users?$filter=userType eq 'Guest'&$select=id,mail,createdDateTime,externalUserState,externalUserStateChangeDateTime,accountEnabled",
+      "graphScopes": [ "User.Read.All", "Directory.Read.All" ], "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [], "phcSection": "inventory.sharing.guests", "phcFindings": [ "SHR-09" ] },
+      "why": "Counts guests, pending invitations and partner domains. Guest addresses keep only the domain."
+    },
+    {
+      "id": "Exchange-OrganizationConfig", "area": "Exchange", "title": "Exchange organization settings", "workload": "Exchange",
+      "command": "Get-OrganizationConfig", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "audit", "encryption" ], "phcSection": "inventory.audit.config", "phcFindings": [ "AUD-02" ] },
+      "why": "Mailbox auditing default and organization-wide compliance switches."
+    },
+    {
+      "id": "Exchange-AdminAuditLogConfig", "area": "Exchange", "title": "Unified audit log ingestion", "workload": "Exchange",
+      "command": "Get-AdminAuditLogConfig", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "audit" ], "phcSection": "inventory.audit.config", "phcFindings": [ "AUD-01" ] },
+      "why": "Confirms the unified audit log is turned on."
+    },
+    {
+      "id": "Exchange-AcceptedDomains", "area": "Exchange", "title": "Accepted domains", "workload": "Exchange",
+      "command": "Get-AcceptedDomain", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "DLP external-recipient checks" ], "phcSection": "", "phcFindings": [] },
+      "why": "Separates internal from external mail domains."
+    },
+    {
+      "id": "Exchange-IRMConfiguration", "area": "Exchange", "title": "Rights management (encryption) configuration", "workload": "Exchange",
+      "command": "Get-IRMConfiguration", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "encryption" ], "phcSection": "inventory.exchange.irmConfiguration", "phcFindings": [ "IP-07" ] },
+      "why": "Confirms encryption with sensitivity labels and Microsoft Purview Message Encryption can work in Outlook."
+    },
+    {
+      "id": "Exchange-OMEConfiguration", "area": "Exchange", "title": "Message encryption branding", "workload": "Exchange",
+      "command": "Get-OMEConfiguration", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "encryption" ], "phcSection": "inventory.exchange.omeConfigurations", "phcFindings": [] },
+      "why": "Message encryption templates and branding."
+    },
+    {
+      "id": "Exchange-RMSTemplates", "area": "Exchange", "title": "Rights management templates", "workload": "Exchange",
+      "command": "Get-RMSTemplate", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "encryption" ], "phcSection": "", "phcFindings": [] },
+      "why": "Encryption templates available to mail flow and Outlook."
+    },
+    {
+      "id": "Exchange-CustomerKeyMailboxPolicies", "area": "Exchange", "title": "Customer Key (mailbox) policies", "workload": "Exchange",
+      "command": "Get-DataEncryptionPolicy", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "encryption" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether customer-managed encryption keys are in use."
+    },
+    {
+      "id": "Exchange-CustomerKeyMultiWorkloadPolicies", "area": "Exchange", "title": "Customer Key (multi-workload) policies", "workload": "Exchange",
+      "command": "Get-M365DataAtRestEncryptionPolicy", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "encryption" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether customer-managed encryption keys are in use."
+    },
+    {
+      "id": "Exchange-TransportRules", "area": "Exchange", "title": "Mail flow rules", "workload": "Exchange",
+      "command": "Get-TransportRule", "parameters": { "ResultSize": "Unlimited" }, "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "mail flow encryption and DLP overlap" ], "phcSection": "inventory.exchange.transportRules", "phcFindings": [] },
+      "why": "Mail flow rules that encrypt, label or bypass protection."
+    },
+    {
+      "id": "Exchange-JournalRules", "area": "Exchange", "title": "Journal rules", "workload": "Exchange",
+      "command": "Get-JournalRule", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "retention" ], "phcSection": "", "phcFindings": [] },
+      "why": "Third-party archiving that overlaps with Purview retention."
+    },
+    {
+      "id": "Exchange-MRMRetentionPolicies", "area": "Exchange", "title": "Messaging records management policies", "workload": "Exchange",
+      "command": "Get-RetentionPolicy", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "retention" ], "phcSection": "", "phcFindings": [] },
+      "why": "Legacy mailbox retention that interacts with Purview retention."
+    },
+    {
+      "id": "Exchange-MRMRetentionTags", "area": "Exchange", "title": "Messaging records management tags", "workload": "Exchange",
+      "command": "Get-RetentionPolicyTag", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "retention" ], "phcSection": "", "phcFindings": [] },
+      "why": "Legacy mailbox retention tags."
+    },
+    {
+      "id": "Exchange-PAMApprovalPolicies", "area": "Exchange", "title": "Privileged access approval policies", "workload": "Exchange",
+      "command": "Get-ElevatedAccessApprovalPolicy", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "privileged access" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether high-risk admin tasks need approval."
+    },
+    {
+      "id": "Exchange-MailboxAuditBypass", "area": "Exchange", "title": "Mailboxes excluded from auditing", "workload": "Exchange",
+      "command": "Get-MailboxAuditBypassAssociation", "parameters": { "ResultSize": "Unlimited" },
+      "whereEquals": { "AuditBypassEnabled": true }, "includeProperties": [ "Name", "AuditBypassEnabled", "WhenChanged" ], "hashProperties": [ "Name" ],
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [], "phcSection": "inventory.audit.bypassMailboxes", "phcFindings": [ "AUD-03" ] },
+      "why": "Accounts whose mailbox actions are not audited. Only bypassed accounts are kept, pseudonymised."
+    },
+    {
+      "id": "Exchange-RoleGroups", "area": "Exchange", "title": "Exchange admin role groups", "workload": "Exchange",
+      "command": "Get-RoleGroup",       "includeProperties": [ "Name", "DisplayName", "Roles", "RoleGroupType", "Members", "WhenChanged" ], "hashProperties": [ "Members" ],
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [], "phcSection": "inventory.access.exchangeRoleGroups", "phcFindings": [ "PRIV-08" ] },
+      "why": "Who can change Exchange settings. Member names are pseudonymised in requests."
+    },
+    {
+      "id": "Exchange-UALIngestionSample", "area": "Exchange", "title": "Audit log ingestion sample", "workload": "Exchange",
+      "command": "Search-UnifiedAuditLog", "bundle": "global-reader", "dataClass": "Activity", "requestable": false,
+      "usedBy": { "eci": [ "audit" ], "phcSection": "", "phcFindings": [] },
+      "why": "Confirms audit records are arriving. Reads activity records, so it is never part of a review request."
+    },
+    {
+      "id": "Exchange-MailboxComplianceInventory", "area": "Exchange", "title": "Per-mailbox hold and archive inventory", "workload": "Exchange",
+      "command": "Get-EXOMailbox", "optional": true, "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": false,
+      "usedBy": { "eci": [ "retention" ], "phcSection": "", "phcFindings": [] },
+      "why": "Lists every mailbox. Excluded from review requests because it is a full user list."
+    },
+    {
+      "id": "SharePoint-TenantSettings", "area": "SharePoint", "title": "SharePoint tenant settings", "workload": "SharePoint",
+      "command": "Get-SPOTenant", "bundle": "sharepoint-admin", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "label integration", "sharing baseline" ], "phcSection": "inventory.sharing.tenantSettings", "phcFindings": [ "SHR-01", "SHR-02", "SHR-03", "SHR-04", "AI-03" ] },
+      "why": "Sensitivity labels for files in SharePoint and OneDrive, PDF labelling and detailed sharing controls."
+    },
+    {
+      "id": "SharePoint-SiteInventory", "area": "SharePoint", "title": "Site label and sharing inventory", "workload": "SharePoint",
+      "command": "Get-SPOSite", "parameters": { "Limit": "All", "IncludePersonalSite": false }, "optional": true,
+      "includeProperties": [ "Url", "Title", "Template", "SensitivityLabel", "SharingCapability", "LockState", "ConditionalAccessPolicy", "Owner", "GroupId", "IsTeamsConnected", "LastContentModifiedDate" ],
+      "hashProperties": [ "Title" ],
+      "bundle": "sharepoint-admin", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "site labels" ], "phcSection": "inventory.sharing.sites", "phcFindings": [ "SHR-05", "SHR-06", "SHR-07", "SHR-08" ] },
+      "why": "Which sites carry a sensitivity label and which allow wider sharing. Site addresses, titles and owners are pseudonymised."
+    },
+    {
+      "id": "InfoProtection-SensitivityLabels", "area": "InfoProtection", "title": "Sensitivity labels", "workload": "Purview",
+      "command": "Get-Label", "parameters": { "IncludeDetailedLabelActions": true }, "requiredParameters": [ "IncludeDetailedLabelActions" ],
+      "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "label taxonomy", "encryption" ], "phcSection": "inventory.informationProtection.labels", "phcFindings": [ "IP-04", "IP-05" ] },
+      "why": "Label names, order, encryption and marking settings."
+    },
+    {
+      "id": "InfoProtection-LabelPolicies", "area": "InfoProtection", "title": "Label publishing policies", "workload": "Purview",
+      "command": "Get-LabelPolicy", "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "label publishing", "default label" ], "phcSection": "inventory.informationProtection.labelPolicies", "phcFindings": [ "IP-01", "IP-02", "IP-03", "AI-02" ] },
+      "why": "Who receives labels, default label and mandatory labelling."
+    },
+    {
+      "id": "InfoProtection-AutoLabelPolicies", "area": "InfoProtection", "title": "Auto-labelling policies", "workload": "Purview",
+      "command": "Get-AutoSensitivityLabelPolicy", "parameters": { "IncludeTestModeResults": true }, "distributionDetail": true,
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "auto-labelling" ], "phcSection": "inventory.informationProtection.autoLabelPolicies", "phcFindings": [ "IP-06" ] },
+      "why": "Service-side auto-labelling and its simulation state."
+    },
+    {
+      "id": "InfoProtection-AutoLabelRules", "area": "InfoProtection", "title": "Auto-labelling rules", "workload": "Purview",
+      "command": "Get-AutoSensitivityLabelRule", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "auto-labelling" ], "phcSection": "inventory.informationProtection.autoLabelPolicies", "phcFindings": [ "IP-06" ] },
+      "why": "Which sensitive information types trigger auto-labelling."
+    },
+    {
+      "id": "InfoProtection-PolicyConfig", "area": "InfoProtection", "title": "Tenant Purview policy configuration", "workload": "Purview",
+      "command": "Get-PolicyConfig", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "endpoint DLP", "co-authoring" ], "phcSection": "", "phcFindings": [] },
+      "why": "Tenant-wide Purview switches such as endpoint DLP settings."
+    },
+    {
+      "id": "DLP-Policies", "area": "DLP", "title": "DLP policies", "workload": "Purview",
+      "command": "Get-DlpCompliancePolicy", "distributionDetail": true, "requiredParameters": [ "DistributionDetail" ],
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "DLP baseline" ], "phcSection": "inventory.dlp.policies", "phcFindings": [ "DLP-01", "DLP-02", "DLP-03", "DLP-04", "DLP-05", "DLP-06", "DLP-07", "AI-01" ] },
+      "why": "DLP coverage per location, mode (enforce, audit, simulation) and distribution status."
+    },
+    {
+      "id": "DLP-Rules", "area": "DLP", "title": "DLP rules", "workload": "Purview",
+      "command": "Get-DlpComplianceRule", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "DLP baseline" ], "phcSection": "inventory.dlp.policies", "phcFindings": [ "DLP-02", "DLP-03" ] },
+      "why": "Conditions, actions, notifications and incident reports for each DLP policy."
+    },
+    {
+      "id": "DLP-SensitiveInfoTypes", "area": "DLP", "title": "Sensitive information types", "workload": "Purview",
+      "command": "Get-DlpSensitiveInformationType", "includeProperties": [ "Name", "Id", "Publisher", "Type", "RecommendedConfidence", "Description", "State" ],
+      "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "custom SIT inventory" ], "phcSection": "inventory.dlp.customSensitiveInfoTypes", "phcFindings": [] },
+      "why": "Built-in and custom detection types. Pattern definitions are not read."
+    },
+    {
+      "id": "DLP-SITRulePackages", "area": "DLP", "title": "Sensitive information type rule packages", "workload": "Purview",
+      "command": "Get-DlpSensitiveInformationTypeRulePackage", "excludeProperties": [ "SerializedClassificationRuleCollection", "ClassificationRuleCollectionXml" ],
+      "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "custom SIT inventory" ], "phcSection": "", "phcFindings": [] },
+      "why": "Which custom rule packages exist. The pattern XML is excluded."
+    },
+    {
+      "id": "DLP-KeywordDictionaries", "area": "DLP", "title": "Keyword dictionaries (names only)", "workload": "Purview",
+      "command": "Get-DlpKeywordDictionary", "excludeProperties": [ "KeywordDictionary", "SerializedDictionary" ],
+      "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [], "phcSection": "inventory.dlp.keywordDictionaries", "phcFindings": [] },
+      "why": "Whether keyword dictionaries exist. The keywords themselves are excluded."
+    },
+    {
+      "id": "DLP-EdmSchemas", "area": "DLP", "title": "Exact Data Match schemas", "workload": "Purview",
+      "command": "Get-DlpEdmSchema", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "EDM readiness" ], "phcSection": "", "phcFindings": [] },
+      "why": "Column definitions for Exact Data Match. No data rows are read."
+    },
+    {
+      "id": "Lifecycle-RetentionPolicies", "area": "Lifecycle", "title": "Retention policies", "workload": "Purview",
+      "command": "Get-RetentionCompliancePolicy", "parameters": { "RetentionRuleTypes": true }, "distributionDetail": true, "requiredParameters": [ "DistributionDetail" ],
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "retention baseline", "preservation lock" ], "phcSection": "inventory.lifecycle.retentionPolicies", "phcFindings": [ "RET-01", "RET-02", "RET-03" ] },
+      "why": "Retention coverage per workload, Preservation Lock and distribution status."
+    },
+    {
+      "id": "Lifecycle-RetentionRules", "area": "Lifecycle", "title": "Retention rules", "workload": "Purview",
+      "command": "Get-RetentionComplianceRule", "excludeProperties": [ "ContentMatchQuery" ],
+      "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "retention baseline" ], "phcSection": "inventory.lifecycle.retentionPolicies", "phcFindings": [ "RET-01", "RET-02" ] },
+      "why": "Retention period and action for each policy."
+    },
+    {
+      "id": "Lifecycle-AppRetentionPolicies", "area": "Lifecycle", "title": "App retention policies (Teams, Viva Engage, Copilot)", "workload": "Purview",
+      "command": "Get-AppRetentionCompliancePolicy", "distributionDetail": true,
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "Copilot retention" ], "phcSection": "inventory.lifecycle.retentionPolicies", "phcFindings": [ "RET-01" ] },
+      "why": "Retention for Copilot interactions and newer app locations."
+    },
+    {
+      "id": "Lifecycle-AppRetentionRules", "area": "Lifecycle", "title": "App retention rules", "workload": "Purview",
+      "command": "Get-AppRetentionComplianceRule", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "Copilot retention" ], "phcSection": "", "phcFindings": [] },
+      "why": "Retention period for app retention policies."
+    },
+    {
+      "id": "Lifecycle-RetentionLabels", "area": "Lifecycle", "title": "Retention labels", "workload": "Purview",
+      "command": "Get-ComplianceTag", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "records management" ], "phcSection": "inventory.lifecycle.retentionLabels", "phcFindings": [ "RET-04" ] },
+      "why": "Retention labels, record and regulatory record settings."
+    },
+    {
+      "id": "Lifecycle-AdaptiveScopes", "area": "Lifecycle", "title": "Adaptive scopes", "workload": "Purview",
+      "command": "Get-AdaptiveScope", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "retention baseline" ], "phcSection": "inventory.lifecycle.adaptiveScopes", "phcFindings": [] },
+      "why": "Attribute-based scopes used by retention and other policies."
+    },
+    {
+      "id": "Lifecycle-RetentionEventTypes", "area": "Lifecycle", "title": "Event-based retention types", "workload": "Purview",
+      "command": "Get-ComplianceRetentionEventType", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "records management" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether event-based retention is configured."
+    },
+    {
+      "id": "eDiscovery-StandardCases", "area": "eDiscovery", "title": "eDiscovery cases (standard)", "workload": "Purview",
+      "command": "Get-ComplianceCase", "includeProperties": [ "Name", "Identity", "CaseType", "Status", "CreatedDateTime", "ClosedDateTime" ], "hashProperties": [ "Name" ],
+      "bundle": "ediscovery-manager", "alternativeBundles": [ "global-reader" ], "visibilityLimited": true,
+      "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery" ], "phcSection": "inventory.ediscovery.cases", "phcFindings": [ "EDI-01" ] },
+      "why": "How many cases are open or closed. Case names are pseudonymised; descriptions are not read."
+    },
+    {
+      "id": "eDiscovery-PremiumCases", "area": "eDiscovery", "title": "eDiscovery cases (premium)", "workload": "Purview",
+      "command": "Get-ComplianceCase", "parameters": { "CaseType": "AdvancedEdiscovery" },
+      "includeProperties": [ "Name", "Identity", "CaseType", "Status", "CreatedDateTime", "ClosedDateTime" ], "hashProperties": [ "Name" ],
+      "bundle": "ediscovery-manager", "alternativeBundles": [ "global-reader" ], "visibilityLimited": true,
+      "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery" ], "phcSection": "inventory.ediscovery.cases", "phcFindings": [ "EDI-01" ] },
+      "why": "Premium case count and status."
+    },
+    {
+      "id": "eDiscovery-CaseHoldPolicies", "area": "eDiscovery", "title": "eDiscovery case holds", "workload": "Purview",
+      "command": "Get-CaseHoldPolicy", "parameters": { "DistributionDetail": true },
+      "forEach": { "source": "eDiscovery-StandardCases", "parameter": "Case", "property": "Identity", "label": "Name" },
+      "excludeProperties": [ "Comment" ], "hashProperties": [ "Name", "Case", "CaseName", "_Parent" ],
+      "bundle": "ediscovery-manager", "visibilityLimited": true, "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery holds" ], "phcSection": "inventory.ediscovery.cases", "phcFindings": [ "EDI-01" ] },
+      "why": "Which locations are on hold and whether holds applied successfully. Custodian addresses are pseudonymised."
+    },
+    {
+      "id": "eDiscovery-CaseHoldRules", "area": "eDiscovery", "title": "eDiscovery hold rules", "workload": "Purview",
+      "command": "Get-CaseHoldRule", "excludeProperties": [ "ContentMatchQuery", "Comment" ], "hashProperties": [ "Name", "Policy" ],
+      "bundle": "ediscovery-manager", "visibilityLimited": true, "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery holds" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether holds are query-based. The query text is not read."
+    },
+    {
+      "id": "eDiscovery-ComplianceSearches", "area": "eDiscovery", "title": "Content searches (metadata only)", "workload": "Purview",
+      "command": "Get-ComplianceSearch",
+      "includeProperties": [ "Name", "CaseName", "Status", "CreatedTime", "LastModifiedTime", "JobEndTime", "Items", "Size" ], "hashProperties": [ "Name", "CaseName" ],
+      "bundle": "ediscovery-manager", "visibilityLimited": true, "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery" ], "phcSection": "", "phcFindings": [] },
+      "why": "Search volume and age. Search queries, locations and results are not read."
+    },
+    {
+      "id": "eDiscovery-CaseAdmins", "area": "eDiscovery", "title": "eDiscovery Administrators", "workload": "Purview",
+      "command": "Get-eDiscoveryCaseAdmin", "includeProperties": [ "Name", "DisplayName", "RecipientTypeDetails" ], "hashProperties": [ "Name", "DisplayName" ],
+      "bundle": "ediscovery-manager", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery" ], "phcSection": "inventory.access.purviewRoleGroups", "phcFindings": [ "PRIV-08" ] },
+      "why": "How many people can see every eDiscovery case."
+    },
+    {
+      "id": "Audit-AuditRetentionPolicies", "area": "Audit", "title": "Audit log retention policies", "workload": "Purview",
+      "command": "Get-UnifiedAuditLogRetentionPolicy", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "audit retention" ], "phcSection": "inventory.audit.retentionPolicies", "phcFindings": [ "AUD-04" ] },
+      "why": "How long audit records are kept beyond the default."
+    },
+    {
+      "id": "Audit-AlertPolicies", "area": "Audit", "title": "Alert policies", "workload": "Purview",
+      "command": "Get-ProtectionAlert", "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "alerting" ], "phcSection": "inventory.alerts.policies", "phcFindings": [] },
+      "why": "Which alert policies are on and who is notified."
+    },
+    {
+      "id": "Audit-ActivityExplorerSummary", "area": "Audit", "title": "Activity explorer summary", "workload": "Purview",
+      "command": "Export-ActivityExplorerData", "optional": true, "bundle": "global-reader", "dataClass": "Activity", "requestable": false,
+      "usedBy": { "eci": [ "label and DLP activity" ], "phcSection": "", "phcFindings": [ "SHR-10" ] },
+      "why": "Reads user activity records, so it is never part of a review request."
+    },
+    {
+      "id": "Risk-InsiderRiskPolicies", "area": "Risk", "title": "Insider Risk policies", "workload": "Purview",
+      "command": "Get-InsiderRiskPolicy", "bundle": "insider-risk", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "insider risk" ], "phcSection": "inventory.insiderRisk.policies", "phcFindings": [ "IRM-01" ] },
+      "why": "Which Insider Risk policies exist and whether they are active."
+    },
+    {
+      "id": "Risk-CommCompliancePolicies", "area": "Risk", "title": "Communication Compliance policies", "workload": "Purview",
+      "command": "Get-SupervisoryReviewPolicyV2", "bundle": "communication-compliance", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "communication compliance" ], "phcSection": "inventory.communicationCompliance.policies", "phcFindings": [ "CC-01" ] },
+      "why": "Which Communication Compliance policies exist. Reviewer addresses are pseudonymised."
+    },
+    {
+      "id": "Risk-CommComplianceRules", "area": "Risk", "title": "Communication Compliance rules", "workload": "Purview",
+      "command": "Get-SupervisoryReviewRule", "bundle": "communication-compliance", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "communication compliance" ], "phcSection": "", "phcFindings": [] },
+      "why": "Conditions used by Communication Compliance policies."
+    },
+    {
+      "id": "Risk-InfoBarrierPolicies", "area": "Risk", "title": "Information barrier policies", "workload": "Purview",
+      "command": "Get-InformationBarrierPolicy", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "information barriers" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether information barriers are in use."
+    },
+    {
+      "id": "Risk-OrgSegments", "area": "Risk", "title": "Organization segments", "workload": "Purview",
+      "command": "Get-OrganizationSegment", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "information barriers" ], "phcSection": "", "phcFindings": [] },
+      "why": "Segments used by information barriers."
+    },
+    {
+      "id": "Risk-DSPMforAICollectionPolicies", "area": "Risk", "title": "DSPM for AI collection policies", "workload": "Purview",
+      "command": "Get-FeatureConfiguration", "parameters": { "FeatureScenario": "KnowYourData" }, "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "AI readiness" ], "phcSection": "", "phcFindings": [ "AI-01" ] },
+      "why": "Whether prompts and responses in AI apps are captured for Purview."
+    },
+    {
+      "id": "RBAC-PurviewRoleGroups", "area": "RBAC", "title": "Purview role groups", "workload": "Purview",
+      "command": "Get-RoleGroup", "includeProperties": [ "Name", "DisplayName", "Identity", "Roles", "RoleGroupType", "WhenChanged" ],
+      "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "Purview RBAC" ], "phcSection": "inventory.access.purviewRoleGroups", "phcFindings": [ "PRIV-08" ] },
+      "why": "Which Purview role groups exist and the roles they carry."
+    },
+    {
+      "id": "RBAC-PurviewRoleGroupMembers", "area": "RBAC", "title": "Purview role group members", "workload": "Purview",
+      "command": "Get-RoleGroupMember",
+      "forEach": { "source": "RBAC-PurviewRoleGroups", "parameter": "Identity", "property": "Name", "label": "Name" },
+      "includeProperties": [ "Name", "DisplayName", "WindowsLiveID", "PrimarySmtpAddress", "RecipientTypeDetails" ], "hashProperties": [ "Name", "DisplayName" ],
+      "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "usedBy": { "eci": [ "Purview RBAC" ], "phcSection": "inventory.access.purviewRoleGroups", "phcFindings": [ "PRIV-08" ] },
+      "why": "How many people hold each Purview role group. Names and addresses are pseudonymised."
+    },
+    {
+      "id": "RBAC-ComplianceSecurityFilters", "area": "RBAC", "title": "Compliance security filters", "workload": "Purview",
+      "command": "Get-ComplianceSecurityFilter", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
+      "usedBy": { "eci": [ "eDiscovery boundaries" ], "phcSection": "", "phcFindings": [] },
+      "why": "Whether eDiscovery is restricted by region or department."
+    }
+  ]
+}

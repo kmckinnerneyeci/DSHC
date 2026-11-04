@@ -1,0 +1,24 @@
+{
+  "name": "phc-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web app and scan worker for the Microsoft 365 Data Security Health Check",
+  "scripts": {
+    "start": "node web/server.js",
+    "worker": "node worker/worker.js",
+    "rotate": "node worker/rotate.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@azure/data-tables": "^13.3.0",
+    "@azure/identity": "^4.5.0",
+    "@azure/keyvault-secrets": "^4.9.0",
+    "@azure/storage-blob": "^12.26.0",
+    "@azure/storage-queue": "^12.25.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "docx": "^9.5.0",
+    "express": "^4.21.0"
+  }
+}

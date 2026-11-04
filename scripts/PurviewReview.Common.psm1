@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.5
+# ToolkitVersion: 1.6
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -87,13 +87,13 @@ function Get-ReviewGraphData {
       Requires an existing Connect-MgGraph session.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Uri)
+    param([Parameter(Mandatory)][string]$Uri, [switch]$FirstPageOnly)
     $next = $Uri
     while ($next) {
         $resp = Invoke-MgGraphRequest -Method GET -Uri $next -OutputType PSObject -ErrorAction Stop
         if ($resp.PSObject.Properties.Name -contains 'value') {
             foreach ($item in @($resp.value)) { $item }
-            $next = $resp.'@odata.nextLink'
+            $next = if ($FirstPageOnly) { $null } else { $resp.'@odata.nextLink' }
         }
         else {
             $resp

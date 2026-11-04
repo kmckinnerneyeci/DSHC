@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.5
+# ToolkitVersion: 1.6
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -23,6 +23,9 @@
 
 .EXAMPLE
     .\Start-PurviewReview.ps1 -UserPrincipalName kmckinnerney@eci.com -SharePointAdminUrl https://eci-admin.sharepoint.com
+
+.EXAMPLE
+    .\Start-PurviewReview.ps1 -UserPrincipalName kmckinnerney@eci.com -SharePointAdminUrl https://eci-admin.sharepoint.com -PreflightOnly
 
 .EXAMPLE
     .\Start-PurviewReview.ps1 -UserPrincipalName kmckinnerney@eci.com -Phase Purview -IncludeActivityExplorer
@@ -60,13 +63,16 @@ param(
     # Use device code sign-in for Graph (use if the WAM sign-in window is hidden or cancelled)
     [switch]$UseDeviceCode,
 
-    [switch]$SkipSummary
+    [switch]$SkipSummary,
+
+    # Only check access (Test-ReviewAccess.ps1): which checks this account can run, and what to request
+    [switch]$PreflightOnly
 )
 
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '1.5'
+$expectedVersion = '1.6'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -79,6 +85,15 @@ if ($stale) {
            '. Replace the WHOLE ECI-Purview-Review folder (including Collectors and PurviewReview.Common.psm1) from the latest zip.')
 }
 Import-Module (Join-Path $PSScriptRoot 'PurviewReview.Common.psm1') -Force
+
+if ($PreflightOnly) {
+    $pf = @{ Workload = $Phase; TenantLabel = $TenantLabel; OutputRoot = (Join-Path $OutputRoot 'AccessPreflight') }
+    if ($UserPrincipalName)  { $pf['UserPrincipalName']  = $UserPrincipalName }
+    if ($SharePointAdminUrl) { $pf['SharePointAdminUrl'] = $SharePointAdminUrl }
+    if ($UseDeviceCode)      { $pf['UseDeviceCode']      = $true }
+    & (Join-Path $PSScriptRoot 'Test-ReviewAccess.ps1') @pf
+    return
+}
 $runPhases = @($Phase)
 
 # ---------------------------------------------------------------- prerequisites

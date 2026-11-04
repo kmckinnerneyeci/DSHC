@@ -1,0 +1,13 @@
+# Web app image (staff UI + client onboarding pages).
+FROM node:20-alpine
+WORKDIR /app
+COPY app/package.json app/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY app/lib ./lib
+COPY app/web ./web
+COPY app/public ./public
+COPY config/dlp-baselines.json ./config/
+ENV NODE_ENV=production PORT=8080
+EXPOSE 8080
+USER node
+CMD ["node", "web/server.js"]
