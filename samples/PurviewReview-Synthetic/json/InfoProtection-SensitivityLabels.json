@@ -1,0 +1,47 @@
+[
+ {
+  "Guid": "00000000-0000-0000-0000-000000000000",
+  "Name": "Public",
+  "DisplayName": "Public",
+  "ParentId": null,
+  "Priority": 0,
+  "EncryptionEnabled": false,
+  "Disabled": false
+ },
+ {
+  "Guid": "00000001-0000-0000-0000-000000000000",
+  "Name": "Confidential",
+  "DisplayName": "Confidential",
+  "ParentId": null,
+  "Priority": 1,
+  "EncryptionEnabled": false,
+  "Disabled": false
+ },
+ {
+  "Guid": "00000002-0000-0000-0000-000000000000",
+  "Name": "Internal",
+  "DisplayName": "Internal",
+  "ParentId": null,
+  "Priority": 2,
+  "EncryptionEnabled": false,
+  "Disabled": false
+ },
+ {
+  "Guid": "00000003-0000-0000-0000-000000000000",
+  "Name": "HighlyConfidential",
+  "DisplayName": "Highly Confidential",
+  "ParentId": null,
+  "Priority": 3,
+  "EncryptionEnabled": true,
+  "Disabled": false
+ },
+ {
+  "Guid": "00000004-0000-0000-0000-000000000000",
+  "Name": "TestLabel",
+  "DisplayName": "Test Label",
+  "ParentId": null,
+  "Priority": 4,
+  "EncryptionEnabled": false,
+  "Disabled": false
+ }
+]

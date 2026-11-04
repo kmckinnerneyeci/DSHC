@@ -1,0 +1,10 @@
+[
+ {
+  "Name": "Data leaks quick policy",
+  "ExchangeLocation": [
+   {
+    "Name": "jane.doe@contoso.com"
+   }
+  ]
+ }
+]

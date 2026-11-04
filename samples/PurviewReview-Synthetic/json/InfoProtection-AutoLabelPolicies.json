@@ -1,0 +1,27 @@
+[
+ {
+  "Name": "Client Sites",
+  "Mode": "Enable",
+  "SharePointLocation": [
+   {
+    "Name": "https://contoso.sharepoint.com/sites/a",
+    "DisplayName": "Client A"
+   },
+   {
+    "Name": "https://contoso.sharepoint.com/sites/test1",
+    "DisplayName": "test site"
+   }
+  ]
+ },
+ {
+  "Name": "Client Sites 2",
+  "Mode": "TestWithoutNotifications",
+  "WhenChangedUTC": "2023-01-01T00:00:00Z",
+  "SharePointLocation": [
+   {
+    "Name": "https://contoso.sharepoint.com/sites/a",
+    "DisplayName": "Client A"
+   }
+  ]
+ }
+]

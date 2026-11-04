@@ -1,0 +1,12 @@
+# Tenant exports contain personal and client data - never commit
+PurviewReviewOutput/
+PurviewReview-*/
+!samples/PurviewReview-Synthetic/
+PurviewReview-*.zip
+*.7z
+# Python / OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

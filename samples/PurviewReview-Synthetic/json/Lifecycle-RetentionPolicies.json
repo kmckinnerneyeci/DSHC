@@ -1,0 +1,27 @@
+[
+ {
+  "Name": "Exchange 7y",
+  "Enabled": true,
+  "RetentionRuleTypes": [
+   "Default"
+  ],
+  "ExchangeLocation": [
+   {
+    "Name": "All"
+   }
+  ]
+ },
+ {
+  "Name": "zzzz",
+  "Enabled": true,
+  "RetentionRuleTypes": [
+   "Default"
+  ],
+  "RestrictiveRetention": true,
+  "SharePointLocation": [
+   {
+    "Name": "All"
+   }
+  ]
+ }
+]

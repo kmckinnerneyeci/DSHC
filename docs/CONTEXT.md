@@ -1,0 +1,34 @@
+# Project context
+
+**Owner:** Kevin McKinnerney, Microsoft Purview Principal Consultant, ECI (Product Management, Chicago).
+**Sponsor:** Director, Microsoft Modern Work & AI Solutions.
+**Status as of 4 Nov 2026:** review complete for ECI's own tenant; baseline drafted; tooling ready for the next phase.
+
+## The ask
+The director asked for a review of what is configured in ECI's Microsoft Purview "and a list of recommendations/changes ... in the lines of what it would take to have it as a managed service." Separately he wants a catalog of "typical" configurations for customers, and noted that **inforcer** can "print" Purview configurations into tenants once they are built in ECI's base tenant.
+
+So ECI's tenant is intended to become the **reference build** -> captured as an **inforcer template** -> deployed to customers -> with the **ELLA IQ Data Protect** managed service (SOC / Data Protect Service Manager / Sec Ops) running on top.
+
+## Decisions so far
+- Evaluate only the latest export: `PurviewReview-ECI-Scoped-20261027-162016` (27 Oct 2026, 16:20-16:38 CST).
+- The reviewer account has Purview role groups but **not** Global Reader, SharePoint Admin or broad Exchange RBAC, so the access-scoped runner is the one used. Graph, SPO tenant settings, Exchange org/audit/mail-flow and compliance security filters are out of scope until access is granted.
+- The ELLA IQ scenario matrix / storyboards will **not** be available. Recommendations reference only the Onboarding Playbook v2.1 and Operating Model v1.2.
+- Cleaning up the ECI tenant is part of building the standard, not a separate project.
+- The customer-facing recommendations doc ("Purview and AI") stays generic: no ELLA IQ / inforcer content.
+
+## Source documents (in OneDrive / SharePoint, not in this repo)
+| Document | Where | Notes |
+|---|---|---|
+| ELLA IQ Data Protect Onboarding Playbook v2.1 | Kevin's OneDrive | 12-week onboarding, Observe->Warn->Block->Automate, Learn Mode gates (TP >= 80%, FP <= 20%) |
+| ELLA IQ Data Protect Operating Model v1.2 | Kevin's OneDrive | 3-tier SOC/DPSM/Sec Ops; pipeline Defender -> Elastic -> Swimlane -> ServiceNow -> ELLA IQ |
+| Purview and AI.docx (original customer recommendations) | SharePoint: MicrosoftModernWorkplace / Shared Documents / General / Purview | Left unchanged |
+| Purview and AI - ECI Recommended Baseline v2.docx | `docs/deliverables/` + OneDrive | Rewritten customer-facing version |
+| ECI Purview Current State and Repeatable Customer Baseline.docx | `docs/deliverables/` + OneDrive | Current state vs Microsoft, baseline, ECI clean-up, ELLA updates |
+| ECI-Purview-Review-Findings.html | `docs/deliverables/` | Interactive findings (17 opportunities) |
+
+## Where to start in this repo
+1. `docs/FINDINGS-ECI-2026-10-27.md` - what we found.
+2. `docs/BASELINE.md` + `baseline/baseline-definition.json` - the standard.
+3. `docs/ELLA-IQ-ALIGNMENT.md` - proposed changes to the service definition.
+4. `docs/HEALTHCHECK-TOOL-REVIEW.md` - review of a colleague's health-check tool and what to merge.
+5. `docs/BACKLOG.md` - what to build next.

@@ -1,0 +1,367 @@
+#Requires -Version 7.2
+# ToolkitVersion: 1.5
+<#
+.SYNOPSIS
+    Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
+
+.DESCRIPTION
+    Every tenant call the review makes goes through Invoke-ReadOnlyCommand, which refuses any
+    command that is not on the read-only allow list:
+        * Get-*                         (all Exchange / Purview / SharePoint read cmdlets)
+        * Search-UnifiedAuditLog        (read-only audit query)
+        * Export-ActivityExplorerData   (read-only export of Activity explorer data)
+    Microsoft Graph calls go through Get-ReviewGraphData, which can only issue HTTP GET.
+    Nothing in this module creates, changes or removes tenant configuration.
+#>
+
+$script:ReviewOutputPath   = $null
+$script:ReviewLogFile      = $null
+$script:ReviewManifest     = [System.Collections.Generic.List[object]]::new()
+$script:ReadOnlyExceptions = @('Search-UnifiedAuditLog', 'Export-ActivityExplorerData')
+$script:StripProperties    = @('PSComputerName', 'RunspaceId', 'PSShowComputerName', 'PSSourceJobInstanceId')
+
+function Write-ReviewLog {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Message,
+        [ValidateSet('Info', 'Success', 'Warning', 'Error')][string]$Level = 'Info'
+    )
+    $line  = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level.ToUpper(), $Message
+    $color = switch ($Level) { 'Success' { 'Green' } 'Warning' { 'Yellow' } 'Error' { 'Red' } default { 'Gray' } }
+    Write-Host $line -ForegroundColor $color
+    if ($script:ReviewLogFile) { Add-Content -Path $script:ReviewLogFile -Value $line -Encoding utf8 }
+}
+
+function Initialize-PurviewReview {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$OutputRoot,
+        [string]$TenantLabel = 'Tenant'
+    )
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $path  = Join-Path $OutputRoot ('PurviewReview-{0}-{1}' -f $TenantLabel, $stamp)
+    New-Item -ItemType Directory -Path $path -Force | Out-Null
+    foreach ($sub in 'json', 'csv', 'logs') {
+        New-Item -ItemType Directory -Path (Join-Path $path $sub) -Force | Out-Null
+    }
+    $script:ReviewOutputPath = (Resolve-Path -Path $path).Path
+    $script:ReviewLogFile    = Join-Path (Join-Path $script:ReviewOutputPath 'logs') 'collection.log'
+    $script:ReviewManifest.Clear()
+    Write-ReviewLog "Review output folder: $($script:ReviewOutputPath)"
+    return $script:ReviewOutputPath
+}
+
+function Get-ReviewOutputPath { $script:ReviewOutputPath }
+
+function Test-ReadOnlyCommandName {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Command)
+    return ($Command -match '^Get-[A-Za-z0-9]+$') -or ($Command -in $script:ReadOnlyExceptions)
+}
+
+function Invoke-ReadOnlyCommand {
+    <#
+      Runs a single allow-listed read-only command and streams its output.
+      Throws if the command is not allow-listed or not available in this session.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Command,
+        [hashtable]$Parameters = @{}
+    )
+    if (-not (Test-ReadOnlyCommandName -Command $Command)) {
+        throw "Blocked: '$Command' is not on the read-only allow list."
+    }
+    if (-not (Get-Command -Name $Command -ErrorAction SilentlyContinue)) {
+        throw "Command '$Command' is not available in this session."
+    }
+    $p = @{} + $Parameters
+    $p['ErrorAction'] = 'Stop'
+    if (-not $p.ContainsKey('WarningAction')) { $p['WarningAction'] = 'SilentlyContinue' }
+    & $Command @p
+}
+
+function Get-ReviewGraphData {
+    <#
+      Read-only Microsoft Graph helper. Issues HTTP GET only and follows @odata.nextLink paging.
+      Requires an existing Connect-MgGraph session.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Uri)
+    $next = $Uri
+    while ($next) {
+        $resp = Invoke-MgGraphRequest -Method GET -Uri $next -OutputType PSObject -ErrorAction Stop
+        if ($resp.PSObject.Properties.Name -contains 'value') {
+            foreach ($item in @($resp.value)) { $item }
+            $next = $resp.'@odata.nextLink'
+        }
+        else {
+            $resp
+            $next = $null
+        }
+    }
+}
+
+function ConvertTo-SafeValue {
+    <#
+      Normalises any value (deserialized remote objects, hashtables with non-string keys, nested
+      collections) into plain strings / numbers / ordered dictionaries / arrays so it can always be
+      written to JSON. Dictionary keys are forced to strings and case-only duplicates are renamed.
+    #>
+    param($Value, [int]$Depth = 0, [int]$MaxDepth = 8)
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [System.Management.Automation.PSObject] -and $null -ne $Value.PSObject.BaseObject -and
+        $Value.PSObject.BaseObject -isnot [System.Management.Automation.PSCustomObject]) {
+        $base = $Value.PSObject.BaseObject
+        if ($base -is [string] -or $base -is [System.Collections.IEnumerable]) { $Value = $base }
+    }
+    if ($Value -is [string] -or $Value -is [bool] -or $Value -is [datetime] -or $Value -is [datetimeoffset] -or
+        $Value -is [decimal] -or $Value.GetType().IsPrimitive) { return $Value }
+    if ($Value -is [guid] -or $Value -is [enum] -or $Value -is [timespan] -or $Value -is [version] -or $Value -is [uri]) { return $Value.ToString() }
+    if ($Value -is [byte[]]) { return "<binary: $($Value.Length) bytes>" }
+    if ($Depth -ge $MaxDepth) { return "$Value" }
+
+    if ($Value -is [System.Collections.IDictionary]) {
+        $o = [ordered]@{}
+        foreach ($k in @($Value.Keys)) {
+            $key = if ($null -eq $k) { '(null)' } else { "$k" }
+            $n = 2
+            while ($o.Contains($key)) { $key = '{0}_{1}' -f "$k", $n; $n++ }
+            try { $o[$key] = ConvertTo-SafeValue -Value $Value[$k] -Depth ($Depth + 1) -MaxDepth $MaxDepth }
+            catch { $o[$key] = '<unreadable>' }
+        }
+        return $o
+    }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $list = [System.Collections.Generic.List[object]]::new()
+        foreach ($i in $Value) { $list.Add((ConvertTo-SafeValue -Value $i -Depth ($Depth + 1) -MaxDepth $MaxDepth)) }
+        return , $list.ToArray()
+    }
+
+    $props = @($Value.PSObject.Properties | Where-Object { $_.MemberType -in 'NoteProperty', 'Property', 'AliasProperty', 'ScriptProperty', 'CodeProperty' -and $_.Name -notin $script:StripProperties })
+    if ($props.Count -eq 0) { return "$Value" }
+    $o = [ordered]@{}
+    foreach ($p in $props) {
+        $key = $p.Name
+        $n = 2
+        while ($o.Contains($key)) { $key = '{0}_{1}' -f $p.Name, $n; $n++ }
+        try { $o[$key] = ConvertTo-SafeValue -Value $p.Value -Depth ($Depth + 1) -MaxDepth $MaxDepth }
+        catch { $o[$key] = '<unreadable>' }
+    }
+    return $o
+}
+
+function ConvertTo-FlatRecord {
+    <# Flattens a safe (ordered dictionary) record into single-level values for CSV. #>
+    [CmdletBinding()]
+    param([Parameter(ValueFromPipeline)]$InputObject)
+    process {
+        if ($null -eq $InputObject) { return }
+        $out = [ordered]@{}
+        $pairs = if ($InputObject -is [System.Collections.IDictionary]) { $InputObject.GetEnumerator() } else { $InputObject.PSObject.Properties | ForEach-Object { [pscustomobject]@{ Key = $_.Name; Value = $_.Value } } }
+        foreach ($pair in $pairs) {
+            $v = $pair.Value
+            $out[[string]$pair.Key] = if ($null -eq $v) { $null }
+                elseif ($v -is [string] -or $v -is [ValueType]) { $v }
+                elseif ($v -is [System.Collections.IDictionary]) { ConvertTo-Json -InputObject $v -Depth 6 -Compress -WarningAction SilentlyContinue }
+                elseif ($v -is [System.Collections.IEnumerable]) {
+                    (@($v) | ForEach-Object { if ($_ -is [System.Collections.IDictionary]) { ConvertTo-Json -InputObject $_ -Depth 6 -Compress -WarningAction SilentlyContinue } else { "$_" } }) -join '; '
+                }
+                else { "$v" }
+        }
+        [pscustomobject]$out
+    }
+}
+
+function Add-ReviewManifestEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Area,
+        [Parameter(Mandatory)][string]$Name,
+        [string]$Source = '',
+        [ValidateSet('Success', 'Failed', 'Skipped', 'Blocked')][string]$Status = 'Success',
+        [int]$Count = 0,
+        [string]$Note = '',
+        [string]$File = ''
+    )
+    $script:ReviewManifest.Add([pscustomobject]@{
+        Area        = $Area
+        Name        = $Name
+        Status      = $Status
+        ItemCount   = $Count
+        Source      = $Source
+        File        = $File
+        Note        = $Note
+        CollectedAt = (Get-Date).ToString('s')
+    })
+}
+
+function Export-ReviewData {
+    <# Writes a data set to json\ and csv\. Never throws: an export problem is logged and recorded as Failed. #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Area,
+        [Parameter(Mandatory)][string]$Name,
+        [AllowNull()][AllowEmptyCollection()][object[]]$Data,
+        [string]$Source = '',
+        [int]$JsonDepth = 8,
+        [string]$Note = ''
+    )
+    $base = ('{0}-{1}' -f $Area, $Name) -replace '[^\w\-]', '_'
+    try {
+        $items = @($Data | Where-Object { $null -ne $_ })
+        $safe  = [System.Collections.Generic.List[object]]::new()
+        foreach ($item in $items) {
+            $s = ConvertTo-SafeValue -Value $item -MaxDepth $JsonDepth
+            if ($s -isnot [System.Collections.IDictionary]) { $s = [ordered]@{ Value = $s } }
+            $safe.Add($s)
+        }
+        $jsonPath = Join-Path (Join-Path $script:ReviewOutputPath 'json') "$base.json"
+        $csvPath  = Join-Path (Join-Path $script:ReviewOutputPath 'csv')  "$base.csv"
+
+        ConvertTo-Json -InputObject $safe.ToArray() -Depth ($JsonDepth + 2) -WarningAction SilentlyContinue |
+            Set-Content -Path $jsonPath -Encoding utf8
+        if ($safe.Count -gt 0) {
+            try { $safe | ConvertTo-FlatRecord | Export-Csv -Path $csvPath -NoTypeInformation -Encoding utf8 }
+            catch { Write-ReviewLog "$Area/$Name - CSV copy not written ($($_.Exception.Message)); JSON is complete." -Level Warning }
+        }
+        Add-ReviewManifestEntry -Area $Area -Name $Name -Source $Source -Status 'Success' -Count $safe.Count -Note $Note -File "json/$base.json"
+        Write-ReviewLog ('{0}/{1}: {2} item(s) exported' -f $Area, $Name, $safe.Count) -Level Success
+    }
+    catch {
+        Write-ReviewLog "$Area/$Name EXPORT FAILED - $($_.Exception.Message)" -Level Error
+        Add-ReviewManifestEntry -Area $Area -Name $Name -Source $Source -Status 'Failed' -Note "Export error: $($_.Exception.Message)"
+    }
+}
+
+function Invoke-ReviewDistributionCollection {
+    <#
+      For policy cmdlets that support -DistributionDetail (DLP, retention, app retention, auto-labeling).
+      Lists the policies, then re-reads each one by Identity with -DistributionDetail, which is the
+      accurate way to get distribution status. Falls back to the list item if a per-policy read fails.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Area,
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Command,
+        [hashtable]$ListParameters = @{},
+        [int]$JsonDepth = 8,
+        [switch]$PassThru
+    )
+    $source = "$Command -Identity <each> -DistributionDetail"
+    if (-not (Test-ReadOnlyCommandName -Command $Command)) {
+        Add-ReviewManifestEntry -Area $Area -Name $Name -Source $source -Status 'Blocked' -Note 'Not on read-only allow list'
+        return
+    }
+    if (-not (Get-Command -Name $Command -ErrorAction SilentlyContinue)) {
+        Write-ReviewLog "$Area/$Name skipped - $Command is not available to this account in this session." -Level Warning
+        Add-ReviewManifestEntry -Area $Area -Name $Name -Source $source -Status 'Skipped' -Note 'Cmdlet not available (RBAC role not assigned, service not connected, feature not licensed, or cmdlet retired)'
+        return
+    }
+    Write-ReviewLog "Collecting $Area/$Name  ($source)"
+    try { $list = @(Invoke-ReadOnlyCommand -Command $Command -Parameters $ListParameters) }
+    catch {
+        try { $list = @(Invoke-ReadOnlyCommand -Command $Command) }
+        catch {
+            Write-ReviewLog "$Area/$Name FAILED - $($_.Exception.Message)" -Level Error
+            Add-ReviewManifestEntry -Area $Area -Name $Name -Source $source -Status 'Failed' -Note $_.Exception.Message
+            return
+        }
+    }
+    $fallbacks = 0
+    $detailed = foreach ($item in $list) {
+        $id = if ($item.Guid) { "$($item.Guid)" } elseif ($item.Identity) { "$($item.Identity)" } else { "$($item.Name)" }
+        $p  = @{} + $ListParameters
+        $p['Identity'] = $id
+        $p['DistributionDetail'] = $true
+        try { Invoke-ReadOnlyCommand -Command $Command -Parameters $p | Select-Object -First 1 }
+        catch {
+            $fallbacks++
+            Write-ReviewLog "$Area/$Name - distribution detail not read for '$($item.Name)': $($_.Exception.Message)" -Level Warning
+            $item
+        }
+    }
+    $note = if ($fallbacks) { "$fallbacks item(s) without distribution detail" } else { '' }
+    Export-ReviewData -Area $Area -Name $Name -Data @($detailed) -Source $source -JsonDepth $JsonDepth -Note $note
+    if ($PassThru) { $detailed }
+}
+
+function Invoke-ReviewCollection {
+    <#
+      Runs one allow-listed read-only command, exports results to JSON + CSV and records the
+      outcome in the manifest. Missing cmdlets are recorded as Skipped; errors as Failed.
+      If a parameter is rejected (older module / retired switch), it retries once without
+      parameters unless -NoParameterFallback is set.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Area,
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Command,
+        [hashtable]$Parameters = @{},
+        [string[]]$IncludeProperty,
+        [string[]]$ExcludeProperty,
+        [int]$JsonDepth = 8,
+        [switch]$NoParameterFallback,
+        [switch]$PassThru
+    )
+    $source = $Command
+    if ($Parameters.Count -gt 0) {
+        $source += ' ' + (($Parameters.GetEnumerator() | Sort-Object Key | ForEach-Object { "-$($_.Key) $($_.Value)" }) -join ' ')
+    }
+
+    if (-not (Test-ReadOnlyCommandName -Command $Command)) {
+        Write-ReviewLog "BLOCKED $Command - not on the read-only allow list." -Level Error
+        Add-ReviewManifestEntry -Area $Area -Name $Name -Source $source -Status 'Blocked' -Note 'Not on read-only allow list'
+        return
+    }
+    if (-not (Get-Command -Name $Command -ErrorAction SilentlyContinue)) {
+        Write-ReviewLog "$Area/$Name skipped - $Command is not available to this account in this session." -Level Warning
+        Add-ReviewManifestEntry -Area $Area -Name $Name -Source $source -Status 'Skipped' -Note 'Cmdlet not available (RBAC role not assigned, service not connected, feature not licensed, or cmdlet retired)'
+        return
+    }
+
+    Write-ReviewLog "Collecting $Area/$Name  ($source)"
+    $note = ''
+    $data = $null
+    try {
+        $data = @(Invoke-ReadOnlyCommand -Command $Command -Parameters $Parameters)
+    }
+    catch {
+        $errorText = $_.Exception.Message
+        if ($Parameters.Count -gt 0 -and -not $NoParameterFallback -and $errorText -match 'parameter') {
+            Write-ReviewLog "$Area/$Name - parameter rejected, retrying without parameters ($errorText)" -Level Warning
+            try {
+                $data = @(Invoke-ReadOnlyCommand -Command $Command)
+                $note = "Collected without parameters after: $errorText"
+            }
+            catch { $errorText = $_.Exception.Message }
+        }
+        if ($null -eq $data) {
+            Write-ReviewLog "$Area/$Name FAILED - $errorText" -Level Error
+            Add-ReviewManifestEntry -Area $Area -Name $Name -Source $source -Status 'Failed' -Note $errorText
+            return
+        }
+    }
+
+    if ($IncludeProperty)  { $data = @($data | Select-Object -Property $IncludeProperty) }
+    if ($ExcludeProperty) { $data = @($data | Select-Object -Property * -ExcludeProperty $ExcludeProperty) }
+
+    Export-ReviewData -Area $Area -Name $Name -Data $data -Source $source -JsonDepth $JsonDepth -Note $note
+    if ($PassThru) { $data }
+}
+
+function Save-ReviewManifest {
+    [CmdletBinding()]
+    param()
+    $items = $script:ReviewManifest.ToArray()
+    $items | Export-Csv -Path (Join-Path $script:ReviewOutputPath 'manifest.csv') -NoTypeInformation -Encoding utf8
+    ConvertTo-Json -InputObject $items -Depth 3 | Set-Content -Path (Join-Path $script:ReviewOutputPath 'manifest.json') -Encoding utf8
+    $byStatus = $items | Group-Object Status | ForEach-Object { '{0}={1}' -f $_.Name, $_.Count }
+    Write-ReviewLog ('Manifest saved ({0})' -f ($byStatus -join ', ')) -Level Success
+}
+
+Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
+    Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
+    Invoke-ReviewCollection, Save-ReviewManifest

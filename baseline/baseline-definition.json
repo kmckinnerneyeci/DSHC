@@ -1,0 +1,71 @@
+{
+  "name": "ECI Purview Customer Baseline",
+  "version": "0.1-draft",
+  "status": "Draft - label structure and naming convention pending agreement",
+  "namingPrefix": "BL-",
+  "principles": [
+    "One label structure for every customer",
+    "Baseline objects use the BL- prefix; customer additions do not",
+    "Rules select content automatically (SITs, labels, site properties) - no fixed site/user lists in the template",
+    "Every protective policy starts in Observe (enabled, audit-only actions + alerts) and is enforced with customer agreement",
+    "All alerts go to a monitored shared mailbox or the SOC, never an individual",
+    "No test or proof-of-concept objects in the template"
+  ],
+  "labels": [
+    {"name": "Public", "parent": null, "order": 1, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "none"},
+    {"name": "Internal", "parent": null, "order": 2, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "none"},
+    {"name": "Internal - General", "parent": "Internal", "order": 3, "scope": ["File", "Email"], "protection": "footer marking", "default": true},
+    {"name": "Confidential", "parent": null, "order": 4, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "none"},
+    {"name": "Confidential - General", "parent": "Confidential", "order": 5, "scope": ["File", "Email"], "protection": "marking; DLP warn on external"},
+    {"name": "Confidential - Client Data", "parent": "Confidential", "order": 6, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "marking; DLP encrypt or warn on external email"},
+    {"name": "Confidential - Regulated", "parent": "Confidential", "order": 7, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "marking; DLP encrypt; excluded from Copilot"},
+    {"name": "Highly Confidential", "parent": null, "order": 8, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "none"},
+    {"name": "Highly Confidential - Internal Only", "parent": "Highly Confidential", "order": 9, "scope": ["File", "Email", "Site", "UnifiedGroup"], "protection": "encrypt to all employees; DLP block external; excluded from Copilot"},
+    {"name": "Highly Confidential - Specific People", "parent": "Highly Confidential", "order": 10, "scope": ["File", "Email"], "protection": "user-defined encryption"}
+  ],
+  "labelPolicy": {
+    "name": "BL-LabelPolicy-AllUsers",
+    "scope": "All users",
+    "defaultLabelDocuments": "Internal - General",
+    "defaultLabelEmail": "Internal - General",
+    "requireDowngradeJustification": true,
+    "mandatory": "optional - enable after adoption",
+    "helpPageUrl": "<customer input>"
+  },
+  "policies": [
+    {"name": "BL-AL-Regulated-SIT", "type": "AutoLabel", "label": "Confidential - Regulated", "condition": "Personal/financial SITs (high confidence)", "locations": ["Exchange", "SharePoint", "OneDrive"], "initialMode": "Simulation"},
+    {"name": "BL-AL-ClientData-Sites", "type": "AutoLabel", "label": "Confidential - Client Data", "condition": "Sites matching customer client-site rule (adaptive scope)", "locations": ["SharePoint"], "initialMode": "Simulation"},
+    {"name": "BL-DLP-Personal-Information", "type": "DLP", "locations": ["Exchange", "SharePoint", "OneDrive", "Teams", "Devices"], "actions": "low volume: tip + override w/ justification; high volume: block external", "initialMode": "Observe"},
+    {"name": "BL-DLP-Financial-Information", "type": "DLP", "locations": ["Exchange", "SharePoint", "OneDrive", "Teams", "Devices"], "actions": "same pattern as personal information", "initialMode": "Observe"},
+    {"name": "BL-DLP-Credentials", "type": "DLP", "locations": ["Exchange", "SharePoint", "OneDrive", "Teams"], "actions": "block + alert", "initialMode": "Observe"},
+    {"name": "BL-DLP-Labeled-External", "type": "DLP", "locations": ["Exchange", "SharePoint", "OneDrive"], "actions": "Confidential: encrypt/warn; Highly Confidential: block", "initialMode": "Observe"},
+    {"name": "BL-DLP-Anonymous-Links", "type": "DLP", "locations": ["SharePoint", "OneDrive"], "actions": "block anyone links for Confidential and above", "initialMode": "Observe"},
+    {"name": "BL-DLP-Endpoint-AI-Sites", "type": "DLP", "locations": ["Devices"], "actions": "audit then warn/block sensitive content to unapproved AI sites", "initialMode": "Observe"},
+    {"name": "BL-DLP-Copilot-Labeled", "type": "DLP", "locations": ["CopilotExperiences"], "actions": "exclude Highly Confidential + Regulated from processing", "initialMode": "Observe"},
+    {"name": "BL-DLP-Copilot-Prompts", "type": "DLP", "locations": ["CopilotExperiences"], "actions": "block prompts containing sensitive SITs", "initialMode": "Observe"},
+    {"name": "BL-RET-Exchange", "type": "Retention", "locations": ["Exchange"], "period": "<customer input>"},
+    {"name": "BL-RET-SharePoint-OneDrive-Groups", "type": "Retention", "locations": ["SharePoint", "OneDrive", "ModernGroup"], "period": "<customer input>"},
+    {"name": "BL-RET-Teams", "type": "Retention", "locations": ["TeamsChat", "TeamsChannel"], "period": "<customer input>"},
+    {"name": "BL-RET-Copilot", "type": "Retention", "locations": ["CopilotExperiences"], "period": "<customer input>"},
+    {"name": "BL-IRM-Departing-Users", "type": "InsiderRisk", "scope": "All users"},
+    {"name": "BL-IRM-Data-Leaks", "type": "InsiderRisk", "scope": "All users"},
+    {"name": "BL-IRM-Risky-AI", "type": "InsiderRisk", "scope": "All users"},
+    {"name": "BL-CC-AI-Interactions", "type": "CommunicationCompliance", "sampling": "managed (e.g. 10%)"},
+    {"name": "BL-CC-Regulated-Content", "type": "CommunicationCompliance", "sampling": "per regulatory need"}
+  ],
+  "tenantSettings": {
+    "unifiedAuditLog": "On",
+    "builtInAlertPolicies": "All on, including 'Creation of forwarding/redirect rule'",
+    "alertRecipients": "Shared mailbox or SOC only",
+    "dspmForAI": "On",
+    "sensitivityLabelsInSPO": "On (EnableAIPIntegration)",
+    "coAuthoringEncryptedFiles": "Evaluate (changes label metadata location)"
+  },
+  "optionalAddOns": [
+    "Records management (record labels, disposition review)",
+    "Extended audit retention",
+    "Collection policies for third-party AI apps (pay-as-you-go via Azure)",
+    "OCR for DLP (pay-as-you-go via Azure)",
+    "Information Barriers, Customer Key, Exact Data Match"
+  ]
+}

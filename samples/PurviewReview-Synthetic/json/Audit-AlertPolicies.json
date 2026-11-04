@@ -1,0 +1,16 @@
+[
+ {
+  "Name": "Creation of forwarding/redirect rule",
+  "Disabled": true,
+  "NotifyUser": [
+   "TenantAdmins"
+  ]
+ },
+ {
+  "Name": "DLP-Block external",
+  "Disabled": false,
+  "NotifyUser": [
+   "jane.doe@contoso.com"
+  ]
+ }
+]

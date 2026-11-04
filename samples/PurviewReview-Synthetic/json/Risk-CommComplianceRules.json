@@ -1,0 +1,7 @@
+[
+ {
+  "Name": "Everything",
+  "SamplingRate": 100,
+  "Condition": "Reviewee:AllUsersGroupsOfTenant"
+ }
+]

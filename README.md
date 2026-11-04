@@ -1,2 +1,53 @@
-# DSHC
-M365 Data Security Health Check
+# Purview baseline development kit
+
+Read-only Microsoft Purview review toolkit, offline analysis tools, and design docs for ECI's repeatable customer baseline (inforcer template) and the ELLA IQ Data Protect service.
+
+> Start with **`.github/copilot-instructions.md`** (rules GitHub Copilot follows in this repo) and **`docs/CONTEXT.md`**.
+
+## Quick start
+
+### 1. Collect (Windows, PowerShell 7.2+)
+```powershell
+Install-Module ExchangeOnlineManagement -Scope CurrentUser   # 3.4+
+cd scripts
+# Access-scoped run (what the current reviewer account can read)
+.\Start-PurviewReview-AccessScoped.ps1 -UserPrincipalName you@eci.com
+# Full run (needs Global Reader; SharePoint Admin for SPO)
+.\Start-PurviewReview.ps1 -UserPrincipalName you@eci.com -SharePointAdminUrl https://<tenant>-admin.sharepoint.com -UseDeviceCode
+```
+Output lands in `scripts/PurviewReviewOutput/PurviewReview-*` (git-ignored). Details: `scripts/TOOLKIT-README.md`.
+
+### 2. Analyze (any OS, Python 3.9+, no packages)
+```bash
+python tools/analyze_export.py <export folder or .zip>            # deeper checks we ran by hand
+python tools/check_baseline.py <export folder or .zip>            # baseline gap/drift check
+python tools/analyze_export.py samples/PurviewReview-Synthetic    # try it on synthetic data
+```
+
+### 3. Report
+- `scripts/Build-ReviewSummary.ps1 -ReviewPath <export>` -> `Findings.csv` + `ReviewSummary.md`
+- `python tools/build_findings_html.py out.html` -> interactive HTML (content is curated in the script's data lists)
+
+## Repo map
+| Path | What |
+|---|---|
+| `scripts/` | Toolkit v1.5: runners, shared module (read-only allow list), 10 collectors, summary builder |
+| `tools/` | `analyze_export.py`, `check_baseline.py`, `build_findings_html.py`, shared `_export.py` |
+| `baseline/` | `baseline-definition.json` (draft standard), `customer-inputs-template.json` |
+| `docs/` | Context, ECI findings, baseline, ELLA IQ alignment, health-check tool review, known issues, backlog |
+| `docs/deliverables/` | Reports already delivered (HTML + Word) |
+| `samples/` | Synthetic export for testing - never put real tenant data here |
+| `.github/` | Copilot instructions and reusable prompts (`/add-collector-check`, `/analyze-export`) |
+
+## Picking up in GitHub Copilot
+1. Create a **private** repo, unzip this package into it, commit.
+2. Open in VS Code with GitHub Copilot Chat; agent mode reads `.github/copilot-instructions.md` automatically.
+3. Good first prompts:
+   - "Read docs/CONTEXT.md and docs/BACKLOG.md and propose a plan for backlog item 1."
+   - `/analyze-export` with the path to a new export.
+   - `/add-collector-check` to add a read-only data set.
+4. Keep tenant exports outside the repo (or in the git-ignored output folder).
+
+## Safety
+- The toolkit only reads. Changes to any tenant belong in a separate, reviewed project.
+- Exports and deliverables contain internal configuration detail - keep the repo private and share deliverables only with authorized staff.

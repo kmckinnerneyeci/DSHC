@@ -1,0 +1,16 @@
+{
+  "customerName": "",
+  "alertMailbox": "",
+  "labelHelpPageUrl": "",
+  "departmentSublabels": [{"name": "HR", "group": ""}],
+  "clientSiteRule": {"type": "SitePropertyOrNamingRule", "value": ""},
+  "approvedPartnerDomains": [],
+  "excludeClientDataFromCopilot": false,
+  "approvedAIApps": [],
+  "retention": {"periodYears": 7, "deleteAtEnd": true},
+  "auditRetention": "license default",
+  "irmInvestigatorGroup": "",
+  "ccReviewerGroup": "",
+  "regulatoryObligations": [],
+  "deviceOnboarding": "unknown"
+}

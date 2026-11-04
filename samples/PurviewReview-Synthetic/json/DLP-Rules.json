@@ -1,0 +1,16 @@
+[
+ {
+  "Name": "Block external",
+  "ParentPolicyName": "Highly Confidential - Block External",
+  "GenerateAlert": [
+   "jane.doe@contoso.com"
+  ]
+ },
+ {
+  "Name": "Warn",
+  "ParentPolicyName": "Confidential - Exchange",
+  "NotifyUser": [
+   "LastModifier"
+  ]
+ }
+]

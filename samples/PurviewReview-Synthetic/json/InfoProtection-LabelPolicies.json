@@ -1,0 +1,20 @@
+[
+ {
+  "Name": "Global",
+  "Labels": [
+   "Public",
+   "Confidential",
+   "HighlyConfidential"
+  ],
+  "Settings": [
+   "[mandatory, false]"
+  ]
+ },
+ {
+  "Name": "asdf test",
+  "Labels": [
+   "TestLabel"
+  ],
+  "Settings": []
+ }
+]

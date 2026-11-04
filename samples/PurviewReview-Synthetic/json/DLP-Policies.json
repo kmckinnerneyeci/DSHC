@@ -1,0 +1,17 @@
+[
+ {
+  "Name": "Confidential - Exchange",
+  "Mode": "TestWithNotifications",
+  "DistributionStatus": "Success"
+ },
+ {
+  "Name": "Test DLP policy",
+  "Mode": "Enable",
+  "DistributionStatus": "Success"
+ },
+ {
+  "Name": "Highly Confidential - Block External",
+  "Mode": "Enable",
+  "DistributionStatus": "Success"
+ }
+]
