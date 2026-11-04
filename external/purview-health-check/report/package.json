@@ -1,0 +1,8 @@
+{
+  "name": "phc-report",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Branded Word report for the Purview, privileged access and oversharing health check",
+  "main": "generate-report.js",
+  "dependencies": { "docx": "^9.5.0" }
+}

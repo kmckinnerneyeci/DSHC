@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.5
+# ToolkitVersion: 1.6
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -87,13 +87,13 @@ function Get-ReviewGraphData {
       Requires an existing Connect-MgGraph session.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Uri)
+    param([Parameter(Mandatory)][string]$Uri, [switch]$FirstPageOnly)
     $next = $Uri
     while ($next) {
         $resp = Invoke-MgGraphRequest -Method GET -Uri $next -OutputType PSObject -ErrorAction Stop
         if ($resp.PSObject.Properties.Name -contains 'value') {
             foreach ($item in @($resp.value)) { $item }
-            $next = $resp.'@odata.nextLink'
+            $next = if ($FirstPageOnly) { $null } else { $resp.'@odata.nextLink' }
         }
         else {
             $resp
@@ -362,6 +362,30 @@ function Save-ReviewManifest {
     Write-ReviewLog ('Manifest saved ({0})' -f ($byStatus -join ', ')) -Level Success
 }
 
+function Get-ReviewSignInParameters {
+    <#
+      Adds sign-in options for Connect-ExchangeOnline / Connect-IPPSSession when the run was started from
+      the local web UI ($env:PURVIEW_REVIEW_SIGNIN). The UI's PowerShell process has no console window, so
+      the Windows sign-in broker (WAM) cannot show its dialog:
+        Browser     -DisableWAM: sign-in opens in the default browser on this computer
+        DeviceCode  -Device where supported (Exchange Online); otherwise -DisableWAM
+      Without the variable the parameters are returned unchanged (normal console behaviour).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][hashtable]$Parameters)
+    $mode = $env:PURVIEW_REVIEW_SIGNIN
+    $p = $Parameters.Clone()
+    if ($mode -notin 'Browser', 'DeviceCode') { return $p }
+    $cmd = Get-Command -Name $Command -ErrorAction SilentlyContinue
+    if (-not $cmd) { return $p }
+    if ($mode -eq 'DeviceCode' -and $cmd.Parameters.ContainsKey('Device')) {
+        $p.Remove('UserPrincipalName')
+        $p['Device'] = $true
+    }
+    elseif ($cmd.Parameters.ContainsKey('DisableWAM')) { $p['DisableWAM'] = $true }
+    return $p
+}
+
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters

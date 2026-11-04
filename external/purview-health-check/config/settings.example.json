@@ -1,0 +1,148 @@
+{
+  "msp": {
+    "companyName": "Your MSP Name",
+    "technicianDomains": ["yourmsp.com"],
+    "technicianAccounts": [],
+    "reportColor": "1F4E79",
+    "accentColor": "2E75B6",
+    "logoPath": "",
+    "contact": "security@yourmsp.com"
+  },
+  "auth": {
+    "partnerTenantId": "00000000-0000-0000-0000-000000000000",
+    "appId": "00000000-0000-0000-0000-000000000000",
+    "secretSource": "KeyVault",
+    "keyVaultName": "kv-phc-prod",
+    "appSecretName": "phc-app-secret",
+    "refreshTokenName": "phc-refresh-token",
+    "directAppId": "00000000-0000-0000-0000-000000000000",
+    "directAppSecretName": "phc-direct-app-secret",
+    "consentGrants": [
+      {
+        "enterpriseApplicationId": "00000003-0000-0000-c000-000000000000",
+        "scopes": [
+          "Organization.Read.All",
+          "RoleManagement.Read.Directory",
+          "Group.Read.All",
+          "User.Read.All",
+          "AuditLog.Read.All",
+          "AuditLogsQuery.Read.All",
+          "SharePointTenantSettings.Read.All",
+          "InformationProtectionPolicy.Read",
+          "SecurityAlert.Read.All"
+        ]
+      },
+      { "enterpriseApplicationId": "00000002-0000-0ff1-ce00-000000000000", "scopes": ["Exchange.Manage"] },
+      { "enterpriseApplicationId": "00000003-0000-0ff1-ce00-000000000000", "scopes": ["AllSites.Read"] }
+    ]
+  },
+  "run": {
+    "throttleLimit": 3,
+    "dataRoot": "./data",
+    "nightlyWindowMinutes": 120,
+    "excludeTenantIds": []
+  },
+  "collect": {
+    "exchange": true,
+    "purview": true,
+    "access": true,
+    "sharePoint": true,
+    "history": true
+  },
+  "sharePoint": { "maxSites": 0 },
+  "deepScan": {
+    "_note": "Second app, consented by the CLIENT's Global Administrator (not GDAP). Graph application permission Sites.Read.All; SharePoint Sites.FullControl.All only if dagReports is true.",
+    "appId": "00000000-0000-0000-0000-000000000000",
+    "certificateThumbprint": "",
+    "certificatePath": "",
+    "includeOneDrive": false,
+    "maxItemsPerSite": 50000,
+    "dagReports": false,
+    "maxAgeDays": 120
+  },
+  "history": {
+    "firstScanLookbackDays": 180,
+    "waitMinutes": 10,
+    "keepDays": 400,
+    "operations": {
+      "Purview": [
+        "New-DlpCompliancePolicy", "Set-DlpCompliancePolicy", "Remove-DlpCompliancePolicy",
+        "New-DlpComplianceRule", "Set-DlpComplianceRule", "Remove-DlpComplianceRule",
+        "New-Label", "Set-Label", "Remove-Label",
+        "New-LabelPolicy", "Set-LabelPolicy", "Remove-LabelPolicy",
+        "New-AutoSensitivityLabelPolicy", "Set-AutoSensitivityLabelPolicy", "Remove-AutoSensitivityLabelPolicy",
+        "New-RetentionCompliancePolicy", "Set-RetentionCompliancePolicy", "Remove-RetentionCompliancePolicy",
+        "New-RetentionComplianceRule", "Set-RetentionComplianceRule", "Remove-RetentionComplianceRule",
+        "New-ComplianceTag", "Set-ComplianceTag", "Remove-ComplianceTag",
+        "New-UnifiedAuditLogRetentionPolicy", "Set-UnifiedAuditLogRetentionPolicy", "Remove-UnifiedAuditLogRetentionPolicy",
+        "New-ProtectionAlert", "Set-ProtectionAlert", "Remove-ProtectionAlert",
+        "New-ComplianceCase", "Set-ComplianceCase", "Remove-ComplianceCase",
+        "New-CaseHoldPolicy", "Set-CaseHoldPolicy", "Remove-CaseHoldPolicy",
+        "Set-AdminAuditLogConfig", "Set-OrganizationConfig", "Set-MailboxAuditBypassAssociation",
+        "New-TransportRule", "Set-TransportRule", "Remove-TransportRule", "Disable-TransportRule", "Enable-TransportRule",
+        "Set-IRMConfiguration"
+      ],
+      "PrivilegedAccess": [
+        "Add member to role.", "Remove member from role.",
+        "Add eligible member to role in PIM completed (permanent)",
+        "Add eligible member to role in PIM completed (timebound)",
+        "Add member to role in PIM completed (permanent)",
+        "Add member to role in PIM completed (timebound)",
+        "Remove eligible member from role in PIM completed",
+        "Add member to group.", "Remove member from group.",
+        "Add owner to group.", "Remove owner from group.",
+        "Add-RoleGroupMember", "Remove-RoleGroupMember", "Update-RoleGroupMember"
+      ],
+      "Sharing": [
+        "SharingSet", "SharingRevoked", "SharingInvitationCreated",
+        "AnonymousLinkCreated", "AnonymousLinkUpdated", "AnonymousLinkRemoved",
+        "CompanyLinkCreated", "SecureLinkCreated", "AddedToSecureLink",
+        "SiteCollectionAdminAdded", "SiteCollectionAdminRemoved",
+        "SharingPolicyChanged", "AddedToGroup", "RemovedFromGroup"
+      ]
+    }
+  },
+  "diff": {
+    "ignoreFields": [
+      "storageMB", "lastContentModifiedUtc", "lastSignInUtc", "LastStatusUpdateTime",
+      "WhenChanged", "WhenChangedUTC", "DistributionResults", "LastModifiedTime"
+    ]
+  },
+  "thresholds": {
+    "simulationDays": 30,
+    "staleCaseDays": 365,
+    "minGlobalAdmins": 2,
+    "maxGlobalAdmins": 4,
+    "staleAdminDays": 90,
+    "staleGuestDays": 90,
+    "inactiveSiteDays": 180,
+    "maxRoleGroupMembers": 5,
+    "oversharedSiteUsers": 1000
+  },
+  "privilegedAccess": {
+    "breakGlassAccounts": [],
+    "sensitiveRoleGroups": ["ComplianceAdministrator", "ComplianceDataAdministrator", "eDiscoveryManager", "OrganizationManagement", "Organization Management", "Discovery Management"]
+  },
+  "privilegedRoleTemplateIds": {
+    "Global Administrator": "62e90394-69f5-4237-9190-012177145e10",
+    "Privileged Role Administrator": "e8611ab8-c189-46e8-94e1-60213ab1f814",
+    "Privileged Authentication Administrator": "7be44c8a-adaf-4e2a-84d6-ab2649e08a13",
+    "Security Administrator": "194ae4cb-b126-40b2-bd5b-6091b380977d",
+    "Exchange Administrator": "29232cdf-9323-42fd-ade2-1d097af3e4de",
+    "SharePoint Administrator": "f28a1f50-f6e7-4571-818b-6a12f2af6b6c",
+    "Compliance Administrator": "17315797-102d-40b4-93e0-432062caca18",
+    "Compliance Data Administrator": "e6d1a23a-da11-4be4-9570-befc86d067a7",
+    "User Administrator": "fe930be7-5e62-47db-91af-98c3a49a38b1",
+    "Authentication Administrator": "c4e39bd9-1100-46d3-8c65-fb160da0071f",
+    "Application Administrator": "9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3",
+    "Cloud Application Administrator": "158c047a-c907-4556-b7ef-446551a6b5f7",
+    "Conditional Access Administrator": "b1be1c3e-b65d-4f19-8427-f6fa0d97feb9",
+    "Intune Administrator": "3a2c62db-5318-420d-8d74-23affee5d9d5",
+    "Helpdesk Administrator": "729827e3-9c14-49f7-bb1b-9608f156bbb8"
+  },
+  "report": {
+    "maxInstancesPerFinding": 25,
+    "maxTimelineRows": 150,
+    "maxInventoryRowsPerTable": 500
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "_note": "Baselines for the DLP coverage grid. 'match' is a case-insensitive regular expression tested against sensitive information type names in rules. Add your own baselines or data types here.",
+  "dataTypes": {
+    "creditCard":  { "label": "Credit card numbers",              "match": "credit card" },
+    "ssn":         { "label": "Social Security numbers",          "match": "social security|\\bssn\\b" },
+    "bankAccount": { "label": "Bank account numbers",             "match": "bank account" },
+    "aba":         { "label": "ABA routing numbers",              "match": "aba routing|routing number" },
+    "driversLic":  { "label": "Driver's license numbers",         "match": "driver.?s licen[cs]e" },
+    "passport":    { "label": "Passport numbers",                 "match": "passport" },
+    "itin":        { "label": "Taxpayer ID numbers (ITIN)",       "match": "taxpayer identification|\\bitin\\b" },
+    "dea":         { "label": "DEA numbers",                      "match": "drug enforcement|\\bdea\\b" },
+    "icd":         { "label": "Medical codes (ICD-9 / ICD-10)",   "match": "icd-?10|icd-?9|classification of diseases" }
+  },
+  "locations": ["Exchange", "SharePoint", "OneDrive", "Teams", "Devices", "Copilot"],
+  "_practiceNote": "Best-practice targets for the Expected-vs-actual alignment view. 'practice' here is the default; any baseline may override part of it. confidence 1=low 2=medium 3=high; maxCount is the instance count a rule should trigger at or below; share 'both' = flag external AND anyone-with-the-link; encrypt true = expect an encrypt/label action; enforced true = expect the policy out of test mode. weights sum to 100 and set how much each step is worth in the score.",
+  "practice": {
+    "confidence": 3,
+    "maxCount": 1,
+    "share": "both",
+    "action": "block",
+    "encrypt": true,
+    "alert": true,
+    "enforced": true,
+    "weights": { "scope": 18, "confidence": 9, "count": 9, "share": 14, "action": 20, "encrypt": 9, "alert": 9, "state": 12 }
+  },
+  "baselines": {
+    "general-us": {
+      "name": "General US privacy",
+      "description": "Personal identifiers and payment cards, for any US client.",
+      "dataTypes": ["ssn", "driversLic", "passport", "itin", "creditCard"],
+      "locations": ["Exchange", "SharePoint", "OneDrive", "Teams", "Devices", "Copilot"],
+      "practice": { "encrypt": false }
+    },
+    "healthcare": {
+      "name": "Healthcare (HIPAA)",
+      "description": "General US privacy plus health identifiers, for medical, dental and other covered entities.",
+      "dataTypes": ["ssn", "driversLic", "passport", "itin", "creditCard", "dea", "icd"],
+      "locations": ["Exchange", "SharePoint", "OneDrive", "Teams", "Devices", "Copilot"],
+      "practice": { "encrypt": true }
+    },
+    "financial": {
+      "name": "Financial (PCI, GLBA)",
+      "description": "Payment cards and account data, for finance, insurance and anyone taking card payments.",
+      "dataTypes": ["creditCard", "bankAccount", "aba", "ssn", "itin"],
+      "locations": ["Exchange", "SharePoint", "OneDrive", "Teams", "Devices", "Copilot"],
+      "practice": { "encrypt": true }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "_note": "DLP deep scan settings. activityMap maps Activity Explorer / audit log activity names to what the analyzer counts; confirm names in the pilot (scan output keeps a sample of raw records).",
+  "activityDays": 30,
+  "maxActivityRecords": 50000,
+  "auditWaitMinutes": 10,
+  "activityMap": {
+    "match": ["DLPRuleMatch", "DlpRuleMatch"],
+    "enforce": ["DLPRuleEnforce", "DlpRuleEnforce"],
+    "override": ["DLPRuleUndo", "DlpRuleUndo"],
+    "falsePositive": ["DLPInfo", "DlpInfo"]
+  },
+  "auditRecordTypes": ["complianceDLPExchange", "complianceDLPSharePoint", "dlpEndpoint"],
+  "noise": {
+    "minMatches": 20,
+    "overrideRate": 0.5,
+    "falsePositiveRate": 0.2,
+    "singleAlertMinMatches": 50,
+    "benignAlertShare": 0.5,
+    "staleAlertDays": 7,
+    "commonTypesPattern": "credit card|social security|ssn|bank account|passport|driver"
+  },
+  "custody": {
+    "investigationWindowDays": 365
+  }
+}

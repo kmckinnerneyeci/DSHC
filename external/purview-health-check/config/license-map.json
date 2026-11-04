@@ -1,0 +1,15 @@
+{
+  "_note": "Feature flags used by findings.json 'license'. A feature is on when the tenant has any listed service plan (enabled) or a SKU whose part number contains a listed string. Service plan names change; check them against data/<tenant>/<scan>/scan.json -> licensing.servicePlans from your pilot tenants and adjust here.",
+  "features": {
+    "AdvancedInfoProtection": { "servicePlans": ["MIP_S_CLP2", "ML_CLASSIFICATION"], "skuContains": [] },
+    "TeamsDlp":               { "servicePlans": ["COMMUNICATIONS_DLP"], "skuContains": [] },
+    "EndpointDlp":            { "servicePlans": ["MICROSOFTENDPOINTDLP"], "skuContains": [] },
+    "AuditPremium":           { "servicePlans": ["M365_ADVANCED_AUDITING"], "skuContains": [] },
+    "InsiderRisk":            { "servicePlans": ["INSIDER_RISK", "INSIDER_RISK_MANAGEMENT"], "skuContains": [] },
+    "CommCompliance":         { "servicePlans": ["MICROSOFT_COMMUNICATION_COMPLIANCE", "COMMUNICATIONS_COMPLIANCE"], "skuContains": [] },
+    "EntraP1":                { "servicePlans": ["AAD_PREMIUM", "AAD_PREMIUM_P2"], "skuContains": [] },
+    "EntraP2":                { "servicePlans": ["AAD_PREMIUM_P2"], "skuContains": [] },
+    "Copilot":                { "servicePlans": [], "skuContains": ["COPILOT"] },
+    "SharePointAdvancedManagement": { "servicePlans": ["SHAREPOINT_ADVANCED_MANAGEMENT"], "skuContains": [], "impliedBy": ["Copilot"] }
+  }
+}

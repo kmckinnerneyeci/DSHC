@@ -10,3 +10,12 @@ __pycache__/
 .venv/
 .DS_Store
 Thumbs.db
+
+# Vendored health-check tool runtime artifacts (scan data contains tenant details)
+external/purview-health-check/data/
+external/purview-health-check/config/settings.json
+node_modules/
+# Read-only review request packages and preflight output (contain tenant names)
+ReviewRequests/
+AccessPreflight/
+external/purview-health-check/tests/output/
