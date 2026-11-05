@@ -246,7 +246,7 @@ async function viewSetup(refresh) {
       <h2>How sign-in works</h2>
       <ul>
         <li><strong>Browser window</strong> (default): each service opens the Microsoft sign-in page in your browser. Single sign-on usually means you only type your password once.</li>
-        <li><strong>Device code</strong>: a code appears at the top of this page; open the link, enter the code and sign in. Use this if pop-ups are blocked or you sign in from another device. SharePoint still opens its own window.</li>
+        <li><strong>Device code</strong>: a code appears at the top of this page; open the link, enter the code and sign in. Use this if pop-ups are blocked or you sign in from another device. SharePoint has no device code option; it signs in through your browser and is retried for up to 5 minutes if the sign-in does not complete.</li>
         <li><strong>Windows account picker</strong>: uses the account already signed in to Windows.</li>
       </ul>
       <p class="muted">Sign-in tokens stay inside the PowerShell process and are discarded when the task ends. This interface never sees your password.</p>

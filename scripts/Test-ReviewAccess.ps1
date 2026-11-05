@@ -169,7 +169,7 @@ if ('SharePoint' -in $Workload) {
         try {
             try { Import-Module Microsoft.Online.SharePoint.PowerShell -ErrorAction Stop -WarningAction SilentlyContinue }
             catch { if ($IsWindows) { Import-Module Microsoft.Online.SharePoint.PowerShell -UseWindowsPowerShell -ErrorAction Stop -WarningAction SilentlyContinue } else { throw } }
-            Connect-SPOService -Url $SharePointAdminUrl -ErrorAction Stop
+            Connect-ReviewSharePoint -Url $SharePointAdminUrl
             $session.Workloads['SharePoint'] = @{ Connected = $true }
             Read-CommandExposure 'SharePoint'
             Invoke-CheckProbe ($catalog.checks | Where-Object id -eq 'SharePoint-TenantSettings')

@@ -386,6 +386,40 @@ function Get-ReviewSignInParameters {
     return $p
 }
 
+function Connect-ReviewSharePoint {
+    <#
+      Connect-SPOService with a sign-in time budget. Connect-SPOService has no timeout of its own; when its sign-in
+      window closes early ("User canceled authentication" / "No valid OAuth 2.0 authentication session exists"),
+      it is retried until the budget runs out. When started from the web UI, sign-in uses the system browser
+      (-UseSystemBrowser) because the embedded window cannot be shown reliably from a windowless process.
+      Budget: -TimeoutSeconds, else $env:PURVIEW_REVIEW_SPO_TIMEOUT, else 300 seconds.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Url, [int]$TimeoutSeconds, [int]$MaxAttempts = 5)
+    if (-not $TimeoutSeconds) { $TimeoutSeconds = if ([int]$env:PURVIEW_REVIEW_SPO_TIMEOUT -gt 0) { [int]$env:PURVIEW_REVIEW_SPO_TIMEOUT } else { 300 } }
+    $p = @{ Url = $Url; ErrorAction = 'Stop' }
+    $cmd = Get-Command Connect-SPOService -ErrorAction Stop
+    if ($env:PURVIEW_REVIEW_SIGNIN -in 'Browser', 'DeviceCode' -and $cmd.Parameters.ContainsKey('UseSystemBrowser')) { $p['UseSystemBrowser'] = $true }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $attempt = 0
+    while ($true) {
+        $attempt++
+        try {
+            $how = if ($p.UseSystemBrowser) { 'in your browser' } else { 'in the sign-in window' }
+            Write-ReviewLog ("SharePoint sign-in {0} (attempt {1}; up to {2}s in total)" -f $how, $attempt, $TimeoutSeconds)
+            Connect-SPOService @p
+            return
+        }
+        catch {
+            $msg = $_.Exception.Message
+            $retryable = $msg -match 'cancel|OAuth|timed? ?out|window|interactive'
+            if (-not $retryable -or $attempt -ge $MaxAttempts -or (Get-Date).AddSeconds(5) -ge $deadline) { throw }
+            Write-ReviewLog "SharePoint sign-in did not complete ($msg). Trying again; complete the sign-in when it opens." -Level Warning
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
 function Get-ReviewModuleFolder {
     <#
       Folder for the toolkit's PowerShell modules, outside OneDrive. When Documents is synced by OneDrive,
@@ -410,4 +444,4 @@ Add-ReviewModulePath
 
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewModuleFolder, Add-ReviewModulePath
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Get-ReviewModuleFolder, Add-ReviewModulePath

@@ -213,7 +213,7 @@ if ('SharePoint' -in $runPhases) {
                 if ($IsWindows) { Import-Module Microsoft.Online.SharePoint.PowerShell -UseWindowsPowerShell -ErrorAction Stop -WarningAction SilentlyContinue }
                 else { throw }
             }
-            Connect-SPOService -Url $SharePointAdminUrl -ErrorAction Stop
+            Connect-ReviewSharePoint -Url $SharePointAdminUrl
             Invoke-Collector '03-SPO-TenantSettings.ps1'
         }
         catch {
