@@ -1,4 +1,4 @@
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 #Requires -Version 7.2
 <#
 .SYNOPSIS
@@ -9,18 +9,27 @@
       Microsoft.Graph.Authentication     2.0.0+  (Graph phase)
       Microsoft.Online.SharePoint.PowerShell     (SharePoint phase, only with -IncludeSharePoint)
     Also reports whether Python 3.9+ is available (optional, for the offline analysis tools in tools/).
+
+    Modules are saved to %LOCALAPPDATA%\PurviewReview\Modules (override with $env:PURVIEW_REVIEW_MODULES), which the
+    toolkit adds to PSModulePath when it loads. This avoids OneDrive: when Documents is synced, OneDrive can rename
+    Documents\PowerShell to PowerShell-<COMPUTERNAME>, and modules installed there are then not found.
 .PARAMETER IncludeSharePoint
     Also install Microsoft.Online.SharePoint.PowerShell.
 .PARAMETER CheckOnly
     Report what is installed or missing without installing anything.
+.PARAMETER UseCurrentUserScope
+    Use Install-Module -Scope CurrentUser (Documents\PowerShell\Modules) instead of the toolkit module folder.
 #>
 [CmdletBinding()]
 param(
     [switch]$IncludeSharePoint,
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$UseCurrentUserScope
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'PurviewReview.Common.psm1') -Force
+$moduleFolder = Get-ReviewModuleFolder
 
 $required = @(
     @{ Name = 'ExchangeOnlineManagement';       Min = [version]'3.4.0'; Optional = $false }
@@ -52,7 +61,14 @@ if ($missing -and -not $CheckOnly) {
     foreach ($m in $missing) {
         Write-Host ("Installing {0} ..." -f $m.Name)
         try {
-            Install-Module -Name $m.Name -MinimumVersion $m.Min -Scope CurrentUser -Repository PSGallery -Force -AllowClobber
+            if ($UseCurrentUserScope) {
+                Install-Module -Name $m.Name -MinimumVersion $m.Min -Scope CurrentUser -Repository PSGallery -Force -AllowClobber
+            }
+            else {
+                New-Item -ItemType Directory -Path $moduleFolder -Force | Out-Null
+                Save-Module -Name $m.Name -MinimumVersion $m.Min -Path $moduleFolder -Repository PSGallery -Force
+                Add-ReviewModulePath
+            }
             $now = Get-Module -ListAvailable -Name $m.Name | Sort-Object Version -Descending | Select-Object -First 1
             Write-Host ("[ok]      {0} {1}" -f $m.Name, $now.Version) -ForegroundColor Green
         } catch {
@@ -75,4 +91,5 @@ else     { Write-Host '[info]    Python 3.9+ not found (optional; needed only fo
 
 if ($failed) { exit 1 }
 if ($missing -and $CheckOnly) { exit 2 }
+if (-not $UseCurrentUserScope) { Write-Host "Toolkit module folder: $moduleFolder" }
 Write-Host 'Prerequisites ready.' -ForegroundColor Green

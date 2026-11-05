@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 <#
 .SYNOPSIS
     Access catalog helpers for the access preflight (Test-ReviewAccess.ps1) and read-only review

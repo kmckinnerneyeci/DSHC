@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -386,6 +386,28 @@ function Get-ReviewSignInParameters {
     return $p
 }
 
+function Get-ReviewModuleFolder {
+    <#
+      Folder for the toolkit's PowerShell modules, outside OneDrive. When Documents is synced by OneDrive,
+      OneDrive can rename Documents\PowerShell to PowerShell-<COMPUTERNAME>, so modules installed with
+      Install-Module -Scope CurrentUser are never found again. Override with $env:PURVIEW_REVIEW_MODULES.
+    #>
+    if ($env:PURVIEW_REVIEW_MODULES) { return $env:PURVIEW_REVIEW_MODULES }
+    $base = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME '.local/share' }
+    Join-Path $base 'PurviewReview/Modules'
+}
+
+function Add-ReviewModulePath {
+    # Puts the toolkit module folder first on PSModulePath for this process (if it exists).
+    $dir = Get-ReviewModuleFolder
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    $sep = [IO.Path]::PathSeparator
+    $parts = @($env:PSModulePath -split [regex]::Escape($sep) | Where-Object { $_ })
+    if ($parts -notcontains $dir) { $env:PSModulePath = (@($dir) + $parts) -join $sep }
+}
+
+Add-ReviewModulePath
+
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewModuleFolder, Add-ReviewModulePath

@@ -1,6 +1,6 @@
 {
   "catalogVersion": "1.0",
-  "toolkitVersion": "1.6",
+  "toolkitVersion": "1.7",
   "description": "One entry per data set the review reads. Drives the access preflight (Test-ReviewAccess.ps1) and read-only review requests (New-ReadOnlyReviewRequest.ps1). 'id' matches the export file name (json/<id>.json). 'usedBy.phcSection' / 'usedBy.phcFindings' map to the Data Security Health Check engine (external/purview-health-check). Role bundles are suggestions to verify; runtime cmdlet exposure (preflight) is authoritative.",
   "defaultHashProperties": [ "CreatedBy", "LastModifiedBy", "ModifiedBy", "CreatedByUser", "LastModifiedByUser", "WhenChangedBy" ],
   "dataClasses": {

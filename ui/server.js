@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ToolkitVersion: 1.6
+// ToolkitVersion: 1.7
 /*
   Purview Review local web UI server. Zero dependencies (Node 18+).
 
@@ -46,7 +46,18 @@ const MODULES = [
   { name: 'Microsoft.Graph.Authentication', min: '2.0.0', for: 'Microsoft Graph (tenant, roles, licensing)' },
   { name: 'Microsoft.Online.SharePoint.PowerShell', min: '16.0.0', for: 'SharePoint Online (optional)' },
 ];
-for (const d of Object.values(DIRS)) fs.mkdirSync(d, { recursive: true });
+// Toolkit module folder outside OneDrive (OneDrive can rename Documents\PowerShell, hiding CurrentUser modules).
+// Must match Get-ReviewModuleFolder in scripts\PurviewReview.Common.psm1.
+const MODULE_DIR = process.env.PURVIEW_REVIEW_MODULES
+  || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'), 'PurviewReview', 'Modules');
+function pwshEnv(extra = {}) {
+  const env = { ...process.env, ...extra };
+  const key = Object.keys(env).find(k => k.toUpperCase() === 'PSMODULEPATH') || 'PSModulePath';
+  const parts = (env[key] || '').split(path.delimiter).filter(Boolean).filter(p => p.toLowerCase() !== MODULE_DIR.toLowerCase());
+  env[key] = [MODULE_DIR, ...parts].join(path.delimiter);
+  return env;
+}
+for (const d of [...Object.values(DIRS), MODULE_DIR]) fs.mkdirSync(d, { recursive: true });
 let port = REQUESTED_PORT;
 
 // ------------------------------------------------------------------ catalog
@@ -181,11 +192,11 @@ const ACTIONS = {
     build(p) { return { kind: 'python', args: [path.join(TOOLS, 'check_baseline.py'), insideDir(DIRS.reviews, p.review)] }; },
   },
   'install-modules': {
-    title: 'Install PowerShell modules (current user)', connects: false,
+    title: 'Install PowerShell modules (toolkit module folder)', connects: false,
     build(p) {
       const names = vList(p.modules, new Set(MODULES.map(m => m.name)), 'Modules');
       if (!names.length) throw new BadRequest('choose at least one module');
-      return { kind: 'pwsh-inline', command: 'Install-Module -Name $env:PRV_MODULES.Split(",") -Scope CurrentUser -Force -AllowClobber -Repository PSGallery -Verbose', env: { PRV_MODULES: names.join(',') } };
+      return { kind: 'pwsh-inline', command: 'Save-Module -Name $env:PRV_MODULES.Split(",") -Path $env:PRV_MODULE_DIR -Repository PSGallery -Force -Verbose', env: { PRV_MODULES: names.join(','), PRV_MODULE_DIR: MODULE_DIR } };
     },
   },
 };
@@ -216,7 +227,7 @@ function startJob(actionId, params) {
     if (busy) { const e = new Error(`"${busy.title}" is still running. Wait for it to finish, or cancel it, before starting another sign-in.`); e.status = 409; throw e; }
   }
   let cmd, args;
-  const env = { ...process.env, ...(spec.env || {}) };
+  const env = spec.kind === 'python' ? { ...process.env, ...(spec.env || {}) } : pwshEnv(spec.env || {});
   if (spec.kind === 'pwsh') {
     cmd = PWSH;
     env.PRV_SCRIPT = spec.script;
@@ -263,7 +274,7 @@ function describe(spec) {
     const parts = Object.entries(spec.args).map(([k, v]) => (v === true ? `-${k}` : `-${k} ${Array.isArray(v) ? v.join(',') : `'${v}'`}`));
     return `${path.basename(spec.script)} ${parts.join(' ')}`;
   }
-  if (spec.kind === 'pwsh-inline') return spec.command.replace('$env:PRV_MODULES.Split(",")', spec.env.PRV_MODULES);
+  if (spec.kind === 'pwsh-inline') return spec.command.replace('$env:PRV_MODULES.Split(",")', spec.env.PRV_MODULES).replace('$env:PRV_MODULE_DIR', `'${spec.env.PRV_MODULE_DIR}'`);
   return `python ${spec.args.map(a => path.basename(a)).join(' ')}`;
 }
 
@@ -369,7 +380,7 @@ let envCache = null;
 function getEnvironment(refresh) {
   if (envCache && !refresh && Date.now() - envCache.at < 60000) return envCache.data;
   const script = PS_PRELUDE + '$m = foreach ($n in $env:PRV_MODULES.Split(",")) { $x = Get-Module -ListAvailable -Name $n | Sort-Object Version -Descending | Select-Object -First 1; [pscustomobject]@{ Name = $n; Version = if ($x) { "$($x.Version)" } else { $null } } }; [pscustomobject]@{ PSVersion = "$($PSVersionTable.PSVersion)"; Modules = @($m) } | ConvertTo-Json -Depth 3 -Compress';
-  const r = spawnSync(PWSH, ['-NoProfile', '-Command', script], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PRV_MODULES: MODULES.map(m => m.name).join(',') }, timeout: 60000 });
+  const r = spawnSync(PWSH, ['-NoProfile', '-Command', script], { encoding: 'utf8', windowsHide: true, env: pwshEnv({ PRV_MODULES: MODULES.map(m => m.name).join(',') }), timeout: 60000 });
   let ps = null;
   try { ps = JSON.parse((r.stdout || '').trim()); } catch { /* PowerShell 7 not available */ }
   const py = findPython();
@@ -385,6 +396,7 @@ function getEnvironment(refresh) {
     modules: MODULES.map(m => { const v = ps && (ps.Modules || []).find(x => x.Name === m.name); const version = v ? v.Version : null; return { ...m, version, ok: verOk(version, m.min) }; }),
     python: py ? { version: py.version, ok: true } : { version: null, ok: false },
     dataFolder: DATA,
+    moduleFolder: MODULE_DIR,
     platform: process.platform,
   };
   envCache = { at: Date.now(), data };

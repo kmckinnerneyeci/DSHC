@@ -230,8 +230,9 @@ async function viewSetup(refresh) {
         <tr><td>Node.js</td><td>This interface</td><td>${esc(env.node)}</td><td>${ok(true)}</td></tr>
       </tbody></table>
       ${!env.powershell.ok ? '<p class="error">Install PowerShell 7: <code>winget install Microsoft.PowerShell</code>, then restart this interface.</p>' : ''}
-      ${env.powershell.ok && missing.length ? `<p>Missing or old modules can be installed for your user account only (no administrator rights needed) from the PowerShell Gallery.</p>
+      ${env.powershell.ok && missing.length ? `<p>Missing or old modules can be downloaded from the PowerShell Gallery into the toolkit's own module folder (no administrator rights needed). This folder is outside OneDrive, which can otherwise rename <code>Documents\\PowerShell</code> and hide installed modules.</p>
         <button id="install">Install ${missing.length} module(s)</button>` : ''}
+      <p class="muted">Module folder: <span class="mono">${esc(env.moduleFolder || '')}</span></p>
       ${!env.python.ok ? '<p class="muted">Python is optional; without it the Analyze and Baseline buttons will not work.</p>' : ''}
       <button class="secondary" id="recheck">Check again</button>
     </section>
@@ -253,7 +254,7 @@ async function viewSetup(refresh) {
   $('#open-data').onclick = () => openFolder('');
   $('#recheck').onclick = () => viewSetup(true);
   const ib = $('#install');
-  if (ib) ib.onclick = () => runJob('install-modules', { modules: missing.map(m => m.name) }, `Install ${missing.map(m => m.name).join(', ')} for your user account from the PowerShell Gallery?`);
+  if (ib) ib.onclick = () => runJob('install-modules', { modules: missing.map(m => m.name) }, `Download ${missing.map(m => m.name).join(', ')} from the PowerShell Gallery into the toolkit module folder?`);
 }
 
 const WORKLOADS = ['Graph', 'Exchange', 'Purview', 'SharePoint'];

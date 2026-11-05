@@ -10,12 +10,12 @@ pwsh ui\Start-ReviewUI.ps1                     # opens http://127.0.0.1:8765/?to
 pwsh ui\Start-ReviewUI.ps1 -DataFolder D:\Reviews -Port 9000 -NoBrowser
 ```
 
-Needs PowerShell 7.2+, Node.js 18+ (`winget install OpenJS.NodeJS.LTS`) and, for Analyze and Baseline, Python 3.9+. No npm packages. The **Setup** page checks the PowerShell modules and can install any that are missing for the current user.
+Needs PowerShell 7.2+, Node.js 18+ (`winget install OpenJS.NodeJS.LTS`) and, for Analyze and Baseline, Python 3.9+. No npm packages. The **Setup** page checks the PowerShell modules and can download any that are missing into the toolkit module folder (`%LOCALAPPDATA%\PurviewReview\Modules`, outside OneDrive).
 
 ## What it does
 | Page | Runs |
 |---|---|
-| Setup | Checks PowerShell, modules and Python; installs modules with `Install-Module -Scope CurrentUser` after you confirm |
+| Setup | Checks PowerShell, modules and Python; installs modules with `Save-Module` into the toolkit module folder after you confirm (OneDrive can rename `Documents\PowerShell`, hiding `-Scope CurrentUser` installs) |
 | Access preflight | `Test-ReviewAccess.ps1`; shows each check as Ready, Partial or Not available, grouped by the role that grants it |
 | Review requests | `New-ReadOnlyReviewRequest.ps1`; lists packages, shows the explanation, cover note and script, and downloads a zip to send |
 | Collect | `Start-PurviewReview-AccessScoped.ps1` or `Start-PurviewReview.ps1` |
