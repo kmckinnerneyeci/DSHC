@@ -11,7 +11,7 @@ Double-click **`ui\Start-ReviewUI.cmd`** (or run `pwsh ui\Start-ReviewUI.ps1`). 
 
 ### 1. Collect (Windows, PowerShell 7.2+)
 ```powershell
-.\scripts\Install-Prerequisites.ps1 -IncludeSharePoint   # modules go to %LOCALAPPDATA%\PurviewReview\Modules (OneDrive-safe)
+.\scripts\Install-Prerequisites.ps1   # modules (incl. SharePoint) go to %LOCALAPPDATA%\PurviewReview\Modules (OneDrive-safe); add -SkipSharePoint to omit SharePoint
 cd scripts
 # Access preflight first: what this account can read, and which role to ask for the rest
 .\Test-ReviewAccess.ps1 -TenantLabel Contoso -UserPrincipalName you@eci.com -SharePointAdminUrl https://<tenant>-admin.sharepoint.com
@@ -39,7 +39,7 @@ python tools/analyze_export.py samples/PurviewReview-Synthetic    # try it on sy
 ## Repo map
 | Path | What |
 |---|---|
-| `scripts/` | Toolkit v1.8: runners, shared module (read-only allow list), 10 collectors, summary builder, access preflight (`Test-ReviewAccess.ps1`), review request generator, `access-catalog.json`, offline tests |
+| `scripts/` | Toolkit v1.9: runners, shared module (read-only allow list), 10 collectors, summary builder, access preflight (`Test-ReviewAccess.ps1`), review request generator, `access-catalog.json`, offline tests |
 | `tools/` | `analyze_export.py`, `check_baseline.py`, `build_exec_report.py` (assessment rules in `_exec_model.py`, Word writer `_docx.py`), `build_findings_html.py`, shared `_export.py` |
 | `ui/` | Local web interface (`Start-ReviewUI.cmd`): zero-dependency Node server on 127.0.0.1 that runs the scripts and tools, plus the browser front end and its tests |
 | `baseline/` | `baseline-definition.json` (draft standard), `customer-inputs-template.json` |

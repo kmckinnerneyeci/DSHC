@@ -1,6 +1,6 @@
 @echo off
 rem Double-click to install what the Purview review toolkit needs (PowerShell 7 and the required modules).
-rem Options are passed through, e.g.  Install-Prerequisites.cmd -IncludeSharePoint   or   -CheckOnly
+rem Options are passed through, e.g.  Install-Prerequisites.cmd -SkipSharePoint   or   -CheckOnly
 set "PWSH=pwsh"
 where pwsh >nul 2>nul
 if errorlevel 1 (

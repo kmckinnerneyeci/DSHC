@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.8
+# ToolkitVersion: 1.9
 <#
     Offline tests for the access preflight and read-only review requests. No tenant connection.
     Run:  pwsh -NoProfile -File .\scripts\Tests\Test-ReviewAccess.Offline.ps1
@@ -130,9 +130,9 @@ try {
 
     Write-Host 'Version stamps'
     $stale = Get-ChildItem $root -Recurse -Include *.ps1, *.psm1 | Where-Object {
-        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 1\.8$' -Quiet)
+        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 1\.9$' -Quiet)
     }
-    Assert (-not $stale) "every script carries ToolkitVersion 1.8 $(($stale.Name) -join ', ')"
+    Assert (-not $stale) "every script carries ToolkitVersion 1.9 $(($stale.Name) -join ', ')"
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

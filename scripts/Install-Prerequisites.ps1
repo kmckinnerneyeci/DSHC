@@ -1,4 +1,4 @@
-# ToolkitVersion: 1.8
+# ToolkitVersion: 1.9
 #Requires -Version 7.2
 <#
 .SYNOPSIS
@@ -7,14 +7,16 @@
     Installs (current user scope, from the PowerShell Gallery) any module that is missing or older than the minimum:
       ExchangeOnlineManagement           3.4.0+  (Exchange and Purview phases)
       Microsoft.Graph.Authentication     2.0.0+  (Graph phase)
-      Microsoft.Online.SharePoint.PowerShell     (SharePoint phase, only with -IncludeSharePoint)
+      Microsoft.Online.SharePoint.PowerShell 16.0.0+ (SharePoint phase; the phase itself needs the SharePoint Administrator role)
     Also installs Node.js LTS with winget if missing (needed for the web interface in ui/), and reports whether Python 3.9+ is available (optional, for the offline analysis tools in tools/).
 
     Modules are saved to %LOCALAPPDATA%\PurviewReview\Modules (override with $env:PURVIEW_REVIEW_MODULES), which the
     toolkit adds to PSModulePath when it loads. This avoids OneDrive: when Documents is synced, OneDrive can rename
     Documents\PowerShell to PowerShell-<COMPUTERNAME>, and modules installed there are then not found.
+.PARAMETER SkipSharePoint
+    Do not install Microsoft.Online.SharePoint.PowerShell (for reviewers who will not run the SharePoint phase).
 .PARAMETER IncludeSharePoint
-    Also install Microsoft.Online.SharePoint.PowerShell.
+    Kept for older instructions; SharePoint is now installed by default.
 .PARAMETER CheckOnly
     Report what is installed or missing without installing anything.
 .PARAMETER UseCurrentUserScope
@@ -23,6 +25,7 @@
 [CmdletBinding()]
 param(
     [switch]$IncludeSharePoint,
+    [switch]$SkipSharePoint,
     [switch]$CheckOnly,
     [switch]$UseCurrentUserScope
 )
@@ -34,9 +37,9 @@ $moduleFolder = Get-ReviewModuleFolder
 $required = @(
     @{ Name = 'ExchangeOnlineManagement';       Min = [version]'3.4.0'; Optional = $false }
     @{ Name = 'Microsoft.Graph.Authentication'; Min = [version]'2.0.0'; Optional = $false }
-    @{ Name = 'Microsoft.Online.SharePoint.PowerShell'; Min = [version]'0.0.0'; Optional = $true }
+    @{ Name = 'Microsoft.Online.SharePoint.PowerShell';     Min = [version]'16.0.0'; Optional = $true }
 )
-if (-not $IncludeSharePoint) { $required = $required | Where-Object { -not $_.Optional } }
+    if ($SkipSharePoint) { $required = $required | Where-Object { -not $_.Optional } }
 
 $missing = @()
 foreach ($m in $required) {
