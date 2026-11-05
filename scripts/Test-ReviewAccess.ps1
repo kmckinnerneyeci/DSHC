@@ -76,11 +76,16 @@ function Invoke-CheckProbe($Check) {
     if (-not $session.Commands[$Check.workload].ContainsKey($Check.command)) { return }
     $params = @{}
     if ($Check.parameters) { foreach ($p in $Check.parameters.PSObject.Properties) { $params[$p.Name] = $p.Value } }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
     try {
         Invoke-ReadOnlyCommand -Command $Check.command -Parameters $params | Select-Object -First 1 | Out-Null
         $session.Probes[$Check.id] = @{ Ok = $true; Message = '' }
+        Write-ReviewLog ('  {0}: readable ({1:n0}s)' -f $Check.title, $sw.Elapsed.TotalSeconds)
     }
-    catch { $session.Probes[$Check.id] = @{ Ok = $false; Message = $_.Exception.Message } }
+    catch {
+        $session.Probes[$Check.id] = @{ Ok = $false; Message = $_.Exception.Message }
+        Write-ReviewLog ('  {0}: not readable ({1:n0}s)' -f $Check.title, $sw.Elapsed.TotalSeconds) -Level Warning
+    }
 }
 
 function Resolve-MissingRoles([string]$Name) {
@@ -193,6 +198,7 @@ if ('Purview' -in $Workload) {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
         $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $exoParams; Connect-IPPSSession @sp
         $session.Workloads['Purview'] = @{ Connected = $true; Account = $UserPrincipalName }
+        Write-ReviewLog 'Signed in to Security & Compliance; checking which settings this account can read (this can take a few minutes)'
         Read-CommandExposure 'Purview'
         if ($Probe) { foreach ($c in Get-WorkloadChecks 'Purview') { Invoke-CheckProbe $c } }
         Resolve-MissingRoles 'Purview'
