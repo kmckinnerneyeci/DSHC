@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.7
+# ToolkitVersion: 1.8
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).

@@ -1,4 +1,4 @@
-# ToolkitVersion: 1.7
+# ToolkitVersion: 1.8
 <#
 .SYNOPSIS
     Starts the Purview Review web interface on this computer (http://127.0.0.1 only) and opens it in the browser.

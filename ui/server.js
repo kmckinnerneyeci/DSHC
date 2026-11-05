@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ToolkitVersion: 1.7
+// ToolkitVersion: 1.8
 /*
   Purview Review local web UI server. Zero dependencies (Node 18+).
 

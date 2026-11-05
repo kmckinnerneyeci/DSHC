@@ -1,4 +1,4 @@
-# ToolkitVersion: 1.7
+# ToolkitVersion: 1.8
 #Requires -Version 7.2
 <#
 .SYNOPSIS
@@ -8,7 +8,7 @@
       ExchangeOnlineManagement           3.4.0+  (Exchange and Purview phases)
       Microsoft.Graph.Authentication     2.0.0+  (Graph phase)
       Microsoft.Online.SharePoint.PowerShell     (SharePoint phase, only with -IncludeSharePoint)
-    Also reports whether Python 3.9+ is available (optional, for the offline analysis tools in tools/).
+    Also installs Node.js LTS with winget if missing (needed for the web interface in ui/), and reports whether Python 3.9+ is available (optional, for the offline analysis tools in tools/).
 
     Modules are saved to %LOCALAPPDATA%\PurviewReview\Modules (override with $env:PURVIEW_REVIEW_MODULES), which the
     toolkit adds to PSModulePath when it loads. This avoids OneDrive: when Documents is synced, OneDrive can rename
@@ -75,6 +75,32 @@ if ($missing -and -not $CheckOnly) {
             Write-Host ("[failed]  {0}: {1}" -f $m.Name, $_.Exception.Message) -ForegroundColor Red
             $failed = $true
         }
+    }
+}
+
+$nodeOk = $false
+$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+if ($nodeCmd) {
+    $nodeVer = (& $nodeCmd.Source --version 2>&1 | Out-String).Trim()
+    if ($nodeVer -match '^v(\d+)' -and [int]$Matches[1] -ge 18) {
+        Write-Host "[ok]      Node.js $nodeVer (web interface)" -ForegroundColor Green
+        $nodeOk = $true
+    } else {
+        Write-Host "[missing] Node.js 18+ (found $nodeVer)" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host '[missing] Node.js 18+ (needed for the web interface in ui/)' -ForegroundColor Yellow
+}
+if (-not $nodeOk) {
+    if ($CheckOnly) { $missing += @{ Name = 'Node.js' } }
+    elseif (Get-Command winget -ErrorAction SilentlyContinue) {
+        Write-Host 'Installing Node.js LTS with winget ...'
+        winget install --id OpenJS.NodeJS.LTS --source winget --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -eq 0) { Write-Host '[ok]      Node.js installed. Open a new window before starting the web interface.' -ForegroundColor Green }
+        else { Write-Host '[failed]  Node.js install failed.' -ForegroundColor Red; $failed = $true }
+    } else {
+        Write-Host '[failed]  winget not available. Install Node.js LTS from https://nodejs.org' -ForegroundColor Red
+        $failed = $true
     }
 }
 
