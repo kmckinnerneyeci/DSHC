@@ -18,6 +18,13 @@ $script:ReviewOutputPath   = $null
 $script:ReviewLogFile      = $null
 $script:ReviewManifest     = [System.Collections.Generic.List[object]]::new()
 $script:ReadOnlyExceptions = @('Search-UnifiedAuditLog', 'Export-ActivityExplorerData')
+# Errors from Microsoft's service (not permissions): worth retrying, and not a reason to request another role.
+$script:TransientErrorPattern = 'server side error|try again|temporarily|timed? ?out|throttl|\b50[0234]\b|ServiceUnavailable|InternalServerError'
+
+function Test-ReviewServiceError {
+    param([string]$Message)
+    [bool]($Message -match $script:TransientErrorPattern)
+}
 $script:StripProperties    = @('PSComputerName', 'RunspaceId', 'PSShowComputerName', 'PSSourceJobInstanceId')
 
 function Write-ReviewLog {
@@ -330,7 +337,13 @@ function Invoke-ReviewCollection {
     }
     catch {
         $errorText = $_.Exception.Message
-        if ($Parameters.Count -gt 0 -and -not $NoParameterFallback -and $errorText -match 'parameter') {
+        for ($try = 1; $try -le 2 -and $errorText -match $script:TransientErrorPattern; $try++) {
+            Write-ReviewLog "$Area/$Name - service error, retrying in $(10 * $try)s ($errorText)" -Level Warning
+            Start-Sleep -Seconds (10 * $try)
+            try { $data = @(Invoke-ReadOnlyCommand -Command $Command -Parameters $Parameters); $note = "Collected after retry: $errorText"; break }
+            catch { $errorText = $_.Exception.Message }
+        }
+        if ($null -eq $data -and $Parameters.Count -gt 0 -and -not $NoParameterFallback -and $errorText -match 'parameter') {
             Write-ReviewLog "$Area/$Name - parameter rejected, retrying without parameters ($errorText)" -Level Warning
             try {
                 $data = @(Invoke-ReadOnlyCommand -Command $Command)
@@ -444,4 +457,4 @@ Add-ReviewModulePath
 
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Get-ReviewModuleFolder, Add-ReviewModulePath
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath

@@ -77,14 +77,22 @@ function Invoke-CheckProbe($Check) {
     $params = @{}
     if ($Check.parameters) { foreach ($p in $Check.parameters.PSObject.Properties) { $params[$p.Name] = $p.Value } }
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    try {
-        Invoke-ReadOnlyCommand -Command $Check.command -Parameters $params | Select-Object -First 1 | Out-Null
-        $session.Probes[$Check.id] = @{ Ok = $true; Message = '' }
-        Write-ReviewLog ('  {0}: readable ({1:n0}s)' -f $Check.title, $sw.Elapsed.TotalSeconds)
-    }
-    catch {
-        $session.Probes[$Check.id] = @{ Ok = $false; Message = $_.Exception.Message }
-        Write-ReviewLog ('  {0}: not readable ({1:n0}s)' -f $Check.title, $sw.Elapsed.TotalSeconds) -Level Warning
+    for ($try = 1; ; $try++) {
+        try {
+            Invoke-ReadOnlyCommand -Command $Check.command -Parameters $params | Select-Object -First 1 | Out-Null
+            $session.Probes[$Check.id] = @{ Ok = $true; Message = '' }
+            Write-ReviewLog ('  {0}: readable ({1:n0}s)' -f $Check.title, $sw.Elapsed.TotalSeconds)
+            return
+        }
+        catch {
+            $msg = $_.Exception.Message
+            $isService = Test-ReviewServiceError $msg
+            if ($isService -and $try -lt 3) { Start-Sleep -Seconds (5 * $try); continue }
+            $session.Probes[$Check.id] = @{ Ok = $false; Message = $msg; ServiceError = $isService }
+            $what = if ($isService) { 'service error, not a permissions problem' } else { 'not readable' }
+            Write-ReviewLog ('  {0}: {1} ({2:n0}s)' -f $Check.title, $what, $sw.Elapsed.TotalSeconds) -Level Warning
+            return
+        }
     }
 }
 

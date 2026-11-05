@@ -47,6 +47,12 @@ try {
     Assert ($dlp.requiredParameters.Count -eq 0 -or $r.Status -eq 'Partial') 'missing required parameter -> Partial'
     $session.Commands.Purview = @{}
     Assert ((Get-ReviewCheckAvailability -Check $dlp -Session $session).Status -eq 'NotAvailable') 'cmdlet not exposed -> NotAvailable'
+    $session.Commands.Purview = @{ $dlp.command = @('Identity', 'DistributionDetail') }
+    $session.Probes[$dlp.id] = @{ Ok = $false; Message = 'A server side error has occurred because of which the operation could not be completed.'; ServiceError = $true }
+    $r = Get-ReviewCheckAvailability -Check $dlp -Session $session
+    Assert ($r.Status -eq 'Partial' -and $r.Reason -like 'Service error:*') 'service error on probe -> Partial, not a permissions gap'
+    $session.Probes.Remove($dlp.id)
+    $session.Commands.Purview = @{}
     $exo = $catalog.checks | Where-Object workload -eq 'Exchange' | Select-Object -First 1
     $r = Get-ReviewCheckAvailability -Check $exo -Session $session
     Assert ($r.Status -eq 'NotChecked' -and $r.Reason -match 'cancelled') 'workload not connected -> NotChecked with reason'

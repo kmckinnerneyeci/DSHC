@@ -62,7 +62,7 @@ $skipped = [System.Collections.Generic.List[object]]::new()
 $selected = switch ($PSCmdlet.ParameterSetName) {
     'Preflight' {
         $pf = Get-Content -Path $PreflightPath -Raw -Encoding utf8 | ConvertFrom-Json -Depth 10
-        foreach ($r in @($pf.Checks | Where-Object { $_.Status -in 'NotAvailable', 'Partial', 'NotChecked' })) {
+        foreach ($r in @($pf.Checks | Where-Object { $_.Status -in 'NotAvailable', 'Partial', 'NotChecked' -and "$($_.Reason)" -notlike 'Service error:*' })) {
             if ($byId.ContainsKey($r.Id)) { $byId[$r.Id] }
         }
     }
