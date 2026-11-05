@@ -33,13 +33,14 @@ python tools/analyze_export.py samples/PurviewReview-Synthetic    # try it on sy
 
 ### 3. Report
 - `scripts/Build-ReviewSummary.ps1 -ReviewPath <export>` -> `Findings.csv` + `ReviewSummary.md`
+- `python tools/build_exec_report.py <export> [--customer NAME]` -> **executive report**: `ExecutiveReport.html` (interactive; prints to PDF) and `ExecutiveReport.docx` (editable Word) in the export folder. Shows overall posture, status per area, prioritized recommendations (current state, why it matters, action, Microsoft Learn links, licensing model, effort), a Now/Next/Later roadmap and scope. Contains customer configuration names: handle like the export, never commit.
 - `python tools/build_findings_html.py out.html` -> interactive HTML (content is curated in the script's data lists)
 
 ## Repo map
 | Path | What |
 |---|---|
 | `scripts/` | Toolkit v1.7: runners, shared module (read-only allow list), 10 collectors, summary builder, access preflight (`Test-ReviewAccess.ps1`), review request generator, `access-catalog.json`, offline tests |
-| `tools/` | `analyze_export.py`, `check_baseline.py`, `build_findings_html.py`, shared `_export.py` |
+| `tools/` | `analyze_export.py`, `check_baseline.py`, `build_exec_report.py` (assessment rules in `_exec_model.py`, Word writer `_docx.py`), `build_findings_html.py`, shared `_export.py` |
 | `ui/` | Local web interface (`Start-ReviewUI.cmd`): zero-dependency Node server on 127.0.0.1 that runs the scripts and tools, plus the browser front end and its tests |
 | `baseline/` | `baseline-definition.json` (draft standard), `customer-inputs-template.json` |
 | `docs/` | Context, ECI findings, baseline, ELLA IQ alignment, health-check tool review and code review, known issues, backlog |

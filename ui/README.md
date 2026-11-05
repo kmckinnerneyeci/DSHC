@@ -19,7 +19,7 @@ Needs PowerShell 7.2+, Node.js 18+ (`winget install OpenJS.NodeJS.LTS`) and, for
 | Access preflight | `Test-ReviewAccess.ps1`; shows each check as Ready, Partial or Not available, grouped by the role that grants it |
 | Review requests | `New-ReadOnlyReviewRequest.ps1`; lists packages, shows the explanation, cover note and script, and downloads a zip to send |
 | Collect | `Start-PurviewReview-AccessScoped.ps1` or `Start-PurviewReview.ps1` |
-| Results | `Build-ReviewSummary.ps1`, `tools/analyze_export.py`, `tools/check_baseline.py`, with viewers for the outputs |
+| Results | `Build-ReviewSummary.ps1`, `tools/analyze_export.py`, `tools/check_baseline.py`, `tools/build_exec_report.py` (opens the executive report in a new tab and downloads the Word version), with viewers for the outputs |
 | Activity | Live log for every task, cancel, and the sign-in code when device-code sign-in is used |
 
 ## Sign-in
@@ -35,6 +35,7 @@ Tokens stay inside the PowerShell process started for the task and are discarded
 - Every API call needs a random token created at each start and included in the address that opens; other users and websites cannot drive it. Cross-origin POSTs are refused.
 - Only the fixed actions in `server.js` (`ACTIONS`) can run. Parameters are validated (tenant label, UPN, SharePoint admin URL, roles and checks from `access-catalog.json`) and passed to PowerShell as JSON in an environment variable, never through a shell.
 - File viewing and zip download are limited to the data folder. Strict Content Security Policy; no external scripts.
+- Executive reports are served only by exact file name (`ExecutiveReport.html` / `.docx`) from a review folder. The HTML runs under a CSP sandbox (opaque origin, no network access), so it cannot read the UI's session storage or call the API.
 - The scripts keep their own read-only allow lists; the server does not call Microsoft 365 itself.
 
 ## Where data goes

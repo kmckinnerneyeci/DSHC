@@ -191,6 +191,15 @@ const ACTIONS = {
     title: 'Baseline check', connects: false,
     build(p) { return { kind: 'python', args: [path.join(TOOLS, 'check_baseline.py'), insideDir(DIRS.reviews, p.review)] }; },
   },
+  'exec-report': {
+    title: 'Build executive report (HTML and Word)', connects: false,
+    build(p) {
+      const args = [path.join(TOOLS, 'build_exec_report.py'), insideDir(DIRS.reviews, p.review)];
+      const customer = vText(p.customer, 'Customer name', { max: 80, rx: /^[\w .,&'()-]+$/ });
+      if (customer) args.push('--customer', customer);
+      return { kind: 'python', args };
+    },
+  },
   'install-modules': {
     title: 'Install PowerShell modules (toolkit module folder)', connects: false,
     build(p) {
@@ -372,7 +381,7 @@ function listReviews() {
     const counts = {};
     for (const s of readManifestStatuses(d.full)) if (s) counts[s] = (counts[s] || 0) + 1;
     const has = f => fs.existsSync(path.join(d.full, f));
-    return { name: d.name, rel: relData(d.full), created: new Date(d.mtime).toISOString(), counts, summary: has('ReviewSummary.md'), findings: has('Findings.csv'), analysis: has('analysis.json') };
+    return { name: d.name, rel: relData(d.full), created: new Date(d.mtime).toISOString(), counts, summary: has('ReviewSummary.md'), findings: has('Findings.csv'), analysis: has('analysis.json'), execReport: has('ExecutiveReport.html') };
   });
 }
 
@@ -442,6 +451,18 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+// Executive reports are self-contained generated files with inline script. They are served in a CSP sandbox
+// (opaque origin, no network access) so they can never read the UI's session token storage or call the API.
+const REPORT_FILES = {
+  'ExecutiveReport.html': {
+    type: 'text/html; charset=utf-8',
+    headers: () => ({ 'Content-Security-Policy': "sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }),
+  },
+  'ExecutiveReport.docx': {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    headers: review => ({ 'Content-Disposition': `attachment; filename="${review.replace(/[^\w.-]/g, '')}-ExecutiveReport.docx"` }),
+  },
 };
 function send(res, status, body, type = 'application/json; charset=utf-8', extra = {}) {
   const payload = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
@@ -523,6 +544,12 @@ async function route(req, res) {
   }
   if (req.method === 'GET' && p === '/api/requests') return send(res, 200, listRequests());
   if (req.method === 'GET' && p === '/api/reviews') return send(res, 200, listReviews());
+  if ((mm = /^\/api\/report\/([\w.-]+)\/([\w.]+)$/.exec(p)) && req.method === 'GET') {
+    if (!REPORT_FILES[mm[2]]) return send(res, 400, { error: 'Only the executive report files can be opened here' });
+    const full = path.join(insideDir(DIRS.reviews, mm[1]), mm[2]);
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, { error: 'Report not built yet; choose Build executive report first' });
+    return send(res, 200, fs.readFileSync(full), REPORT_FILES[mm[2]].type, REPORT_FILES[mm[2]].headers(mm[1]));
+  }
   if (req.method === 'GET' && p === '/api/file') {
     const full = resolveData(url.searchParams.get('path'));
     const ext = path.extname(full).toLowerCase();

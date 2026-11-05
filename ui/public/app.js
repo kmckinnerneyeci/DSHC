@@ -207,7 +207,7 @@ async function showJob(id) {
 }
 function nextStep(j) {
   if (j.status !== 'succeeded') return j.status === 'failed' ? '<span class="error">The task did not finish. Check the last lines of the log.</span>' : '';
-  const go = { preflight: '#preflight', requests: '#requests', 'review-scoped': '#results', 'review-full': '#results', summary: '#results', analyze: '#results', baseline: '#results', 'install-modules': '#setup' }[j.action];
+  const go = { preflight: '#preflight', requests: '#requests', 'review-scoped': '#results', 'review-full': '#results', summary: '#results', analyze: '#results', baseline: '#results', 'exec-report': '#results', 'install-modules': '#setup' }[j.action];
   return go ? `<a class="button" href="${go}">See results</a>` : '';
 }
 
@@ -429,6 +429,9 @@ async function viewResults() {
             <button class="secondary" data-i="${i}" data-a="analyze">Analyze</button>
             ${r.analysis ? `<button class="secondary" data-i="${i}" data-a="view-analysis">Analysis</button>` : ''}
             <button class="secondary" data-i="${i}" data-a="baseline">Baseline check</button>
+            <button data-i="${i}" data-a="exec-report">${r.execReport ? 'Rebuild' : 'Build'} executive report</button>
+            ${r.execReport ? `<a class="button secondary" target="_blank" rel="noopener" href="${esc(withToken(`/api/report/${encodeURIComponent(r.name)}/ExecutiveReport.html`))}">Executive report</a>
+            <a class="button secondary" href="${esc(withToken(`/api/report/${encodeURIComponent(r.name)}/ExecutiveReport.docx`))}">Word</a>` : ''}
             <button class="secondary" data-i="${i}" data-a="open">Folder</button>
           </td></tr>`).join('')}
       </tbody></table>` : '<p class="muted">No exports yet. Use Collect to create one, or copy an export folder (PurviewReview-...) into the PurviewReviewOutput folder.</p>'}
@@ -437,7 +440,7 @@ async function viewResults() {
     b.onclick = () => {
       const r = list[Number(b.dataset.i)];
       const a = b.dataset.a;
-      if (a === 'summary' || a === 'analyze' || a === 'baseline') runJob(a, { review: r.name });
+      if (a === 'summary' || a === 'analyze' || a === 'baseline' || a === 'exec-report') runJob(a, { review: r.name });
       if (a === 'view-summary') viewFile(`${r.rel}/ReviewSummary.md`, 'Review summary');
       if (a === 'view-findings') viewFile(`${r.rel}/Findings.csv`, 'Findings');
       if (a === 'view-analysis') viewFile(`${r.rel}/analysis.json`, 'Analysis');
