@@ -23,6 +23,8 @@ Install-Module ExchangeOnlineManagement, Microsoft.Graph.Authentication -Scope C
 Install-Module Microsoft.Online.SharePoint.PowerShell -Scope CurrentUser   # optional
 ```
 
+Or run `Install-Prerequisites.cmd` (double-click; installs PowerShell 7 via winget if missing, then the modules). From PowerShell 7: `./Install-Prerequisites.ps1 [-IncludeSharePoint] [-CheckOnly]`. It only installs local software; it does not touch any tenant.
+
 ## Web interface
 
 `ui\Start-ReviewUI.cmd` starts a local page that runs these scripts without the command line (Node.js 18+ is needed; the launcher explains how to install it). See `ui\README.md`. Sign-in for a script started from the page is controlled by `PURVIEW_REVIEW_SIGNIN`, which `Get-ReviewSignInParameters` reads: `Browser` adds `-DisableWAM` (sign-in opens in the browser), `DeviceCode` uses `-Device` where the cmdlet supports it and `-UseDeviceCode` for Graph. When it is not set, the scripts behave exactly as before.
