@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 <#
 .SYNOPSIS
     Access preflight: signs in, checks what the signed-in account can read, and predicts which review
@@ -76,11 +76,24 @@ function Invoke-CheckProbe($Check) {
     if (-not $session.Commands[$Check.workload].ContainsKey($Check.command)) { return }
     $params = @{}
     if ($Check.parameters) { foreach ($p in $Check.parameters.PSObject.Properties) { $params[$p.Name] = $p.Value } }
-    try {
-        Invoke-ReadOnlyCommand -Command $Check.command -Parameters $params | Select-Object -First 1 | Out-Null
-        $session.Probes[$Check.id] = @{ Ok = $true; Message = '' }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    for ($try = 1; ; $try++) {
+        try {
+            Invoke-ReadOnlyCommand -Command $Check.command -Parameters $params | Select-Object -First 1 | Out-Null
+            $session.Probes[$Check.id] = @{ Ok = $true; Message = '' }
+            Write-ReviewLog ('  {0}: readable ({1:n0}s)' -f $Check.title, $sw.Elapsed.TotalSeconds)
+            return
+        }
+        catch {
+            $msg = $_.Exception.Message
+            $isService = Test-ReviewServiceError $msg
+            if ($isService -and $try -lt 3) { Start-Sleep -Seconds (5 * $try); continue }
+            $session.Probes[$Check.id] = @{ Ok = $false; Message = $msg; ServiceError = $isService }
+            $what = if ($isService) { 'service error, not a permissions problem' } else { 'not readable' }
+            Write-ReviewLog ('  {0}: {1} ({2:n0}s)' -f $Check.title, $what, $sw.Elapsed.TotalSeconds) -Level Warning
+            return
+        }
     }
-    catch { $session.Probes[$Check.id] = @{ Ok = $false; Message = $_.Exception.Message } }
 }
 
 function Resolve-MissingRoles([string]$Name) {
@@ -169,7 +182,7 @@ if ('SharePoint' -in $Workload) {
         try {
             try { Import-Module Microsoft.Online.SharePoint.PowerShell -ErrorAction Stop -WarningAction SilentlyContinue }
             catch { if ($IsWindows) { Import-Module Microsoft.Online.SharePoint.PowerShell -UseWindowsPowerShell -ErrorAction Stop -WarningAction SilentlyContinue } else { throw } }
-            Connect-SPOService -Url $SharePointAdminUrl -ErrorAction Stop
+            Connect-ReviewSharePoint -Url $SharePointAdminUrl
             $session.Workloads['SharePoint'] = @{ Connected = $true }
             Read-CommandExposure 'SharePoint'
             Invoke-CheckProbe ($catalog.checks | Where-Object id -eq 'SharePoint-TenantSettings')
@@ -193,6 +206,7 @@ if ('Purview' -in $Workload) {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
         $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $exoParams; Connect-IPPSSession @sp
         $session.Workloads['Purview'] = @{ Connected = $true; Account = $UserPrincipalName }
+        Write-ReviewLog 'Signed in to Security & Compliance; checking which settings this account can read (this can take a few minutes)'
         Read-CommandExposure 'Purview'
         if ($Probe) { foreach ($c in Get-WorkloadChecks 'Purview') { Invoke-CheckProbe $c } }
         Resolve-MissingRoles 'Purview'
@@ -236,7 +250,7 @@ $summary = [ordered]@{}
 foreach ($s in 'Ready', 'Partial', 'NotAvailable', 'NotChecked') { $summary[$s] = @($rows | Where-Object Status -eq $s).Count }
 $result = [ordered]@{
     Tool           = 'Test-ReviewAccess'
-    ToolkitVersion = '1.6'
+    ToolkitVersion = '1.7'
     RunAt          = (Get-Date).ToString('s')
     TenantLabel    = $TenantLabel
     Accounts       = $accountInfo

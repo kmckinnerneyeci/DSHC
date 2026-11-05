@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -18,6 +18,13 @@ $script:ReviewOutputPath   = $null
 $script:ReviewLogFile      = $null
 $script:ReviewManifest     = [System.Collections.Generic.List[object]]::new()
 $script:ReadOnlyExceptions = @('Search-UnifiedAuditLog', 'Export-ActivityExplorerData')
+# Errors from Microsoft's service (not permissions): worth retrying, and not a reason to request another role.
+$script:TransientErrorPattern = 'server side error|try again|temporarily|timed? ?out|throttl|\b50[0234]\b|ServiceUnavailable|InternalServerError'
+
+function Test-ReviewServiceError {
+    param([string]$Message)
+    [bool]($Message -match $script:TransientErrorPattern)
+}
 $script:StripProperties    = @('PSComputerName', 'RunspaceId', 'PSShowComputerName', 'PSSourceJobInstanceId')
 
 function Write-ReviewLog {
@@ -330,7 +337,13 @@ function Invoke-ReviewCollection {
     }
     catch {
         $errorText = $_.Exception.Message
-        if ($Parameters.Count -gt 0 -and -not $NoParameterFallback -and $errorText -match 'parameter') {
+        for ($try = 1; $try -le 2 -and $errorText -match $script:TransientErrorPattern; $try++) {
+            Write-ReviewLog "$Area/$Name - service error, retrying in $(10 * $try)s ($errorText)" -Level Warning
+            Start-Sleep -Seconds (10 * $try)
+            try { $data = @(Invoke-ReadOnlyCommand -Command $Command -Parameters $Parameters); $note = "Collected after retry: $errorText"; break }
+            catch { $errorText = $_.Exception.Message }
+        }
+        if ($null -eq $data -and $Parameters.Count -gt 0 -and -not $NoParameterFallback -and $errorText -match 'parameter') {
             Write-ReviewLog "$Area/$Name - parameter rejected, retrying without parameters ($errorText)" -Level Warning
             try {
                 $data = @(Invoke-ReadOnlyCommand -Command $Command)
@@ -386,6 +399,62 @@ function Get-ReviewSignInParameters {
     return $p
 }
 
+function Connect-ReviewSharePoint {
+    <#
+      Connect-SPOService with a sign-in time budget. Connect-SPOService has no timeout of its own; when its sign-in
+      window closes early ("User canceled authentication" / "No valid OAuth 2.0 authentication session exists"),
+      it is retried until the budget runs out. When started from the web UI, sign-in uses the system browser
+      (-UseSystemBrowser) because the embedded window cannot be shown reliably from a windowless process.
+      Budget: -TimeoutSeconds, else $env:PURVIEW_REVIEW_SPO_TIMEOUT, else 300 seconds.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Url, [int]$TimeoutSeconds, [int]$MaxAttempts = 5)
+    if (-not $TimeoutSeconds) { $TimeoutSeconds = if ([int]$env:PURVIEW_REVIEW_SPO_TIMEOUT -gt 0) { [int]$env:PURVIEW_REVIEW_SPO_TIMEOUT } else { 300 } }
+    $p = @{ Url = $Url; ErrorAction = 'Stop' }
+    $cmd = Get-Command Connect-SPOService -ErrorAction Stop
+    if ($env:PURVIEW_REVIEW_SIGNIN -in 'Browser', 'DeviceCode' -and $cmd.Parameters.ContainsKey('UseSystemBrowser')) { $p['UseSystemBrowser'] = $true }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $attempt = 0
+    while ($true) {
+        $attempt++
+        try {
+            $how = if ($p.UseSystemBrowser) { 'in your browser' } else { 'in the sign-in window' }
+            Write-ReviewLog ("SharePoint sign-in {0} (attempt {1}; up to {2}s in total)" -f $how, $attempt, $TimeoutSeconds)
+            Connect-SPOService @p
+            return
+        }
+        catch {
+            $msg = $_.Exception.Message
+            $retryable = $msg -match 'cancel|OAuth|timed? ?out|window|interactive'
+            if (-not $retryable -or $attempt -ge $MaxAttempts -or (Get-Date).AddSeconds(5) -ge $deadline) { throw }
+            Write-ReviewLog "SharePoint sign-in did not complete ($msg). Trying again; complete the sign-in when it opens." -Level Warning
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
+function Get-ReviewModuleFolder {
+    <#
+      Folder for the toolkit's PowerShell modules, outside OneDrive. When Documents is synced by OneDrive,
+      OneDrive can rename Documents\PowerShell to PowerShell-<COMPUTERNAME>, so modules installed with
+      Install-Module -Scope CurrentUser are never found again. Override with $env:PURVIEW_REVIEW_MODULES.
+    #>
+    if ($env:PURVIEW_REVIEW_MODULES) { return $env:PURVIEW_REVIEW_MODULES }
+    $base = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME '.local/share' }
+    Join-Path $base 'PurviewReview/Modules'
+}
+
+function Add-ReviewModulePath {
+    # Puts the toolkit module folder first on PSModulePath for this process (if it exists).
+    $dir = Get-ReviewModuleFolder
+    if (-not (Test-Path -LiteralPath $dir)) { return }
+    $sep = [IO.Path]::PathSeparator
+    $parts = @($env:PSModulePath -split [regex]::Escape($sep) | Where-Object { $_ })
+    if ($parts -notcontains $dir) { $env:PSModulePath = (@($dir) + $parts) -join $sep }
+}
+
+Add-ReviewModulePath
+
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath

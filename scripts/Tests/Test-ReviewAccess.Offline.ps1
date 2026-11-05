@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 <#
     Offline tests for the access preflight and read-only review requests. No tenant connection.
     Run:  pwsh -NoProfile -File .\scripts\Tests\Test-ReviewAccess.Offline.ps1
@@ -47,6 +47,12 @@ try {
     Assert ($dlp.requiredParameters.Count -eq 0 -or $r.Status -eq 'Partial') 'missing required parameter -> Partial'
     $session.Commands.Purview = @{}
     Assert ((Get-ReviewCheckAvailability -Check $dlp -Session $session).Status -eq 'NotAvailable') 'cmdlet not exposed -> NotAvailable'
+    $session.Commands.Purview = @{ $dlp.command = @('Identity', 'DistributionDetail') }
+    $session.Probes[$dlp.id] = @{ Ok = $false; Message = 'A server side error has occurred because of which the operation could not be completed.'; ServiceError = $true }
+    $r = Get-ReviewCheckAvailability -Check $dlp -Session $session
+    Assert ($r.Status -eq 'Partial' -and $r.Reason -like 'Service error:*') 'service error on probe -> Partial, not a permissions gap'
+    $session.Probes.Remove($dlp.id)
+    $session.Commands.Purview = @{}
     $exo = $catalog.checks | Where-Object workload -eq 'Exchange' | Select-Object -First 1
     $r = Get-ReviewCheckAvailability -Check $exo -Session $session
     Assert ($r.Status -eq 'NotChecked' -and $r.Reason -match 'cancelled') 'workload not connected -> NotChecked with reason'
@@ -124,9 +130,9 @@ try {
 
     Write-Host 'Version stamps'
     $stale = Get-ChildItem $root -Recurse -Include *.ps1, *.psm1 | Where-Object {
-        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 1\.6$' -Quiet)
+        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 1\.7$' -Quiet)
     }
-    Assert (-not $stale) "every script carries ToolkitVersion 1.6 $(($stale.Name) -join ', ')"
+    Assert (-not $stale) "every script carries ToolkitVersion 1.7 $(($stale.Name) -join ', ')"
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

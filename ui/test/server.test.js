@@ -106,6 +106,38 @@ test('file and zip endpoints stay inside the data folder', async () => {
   assert.strictEqual((await api('GET', `/api/zip?path=${encodeURIComponent('ui-jobs')}`)).status, 400);
 });
 
+test('builds and serves the executive report in a sandbox', { timeout: 120000 }, async () => {
+  const name = 'PurviewReview-Synthetic';
+  fs.cpSync(path.join(__dirname, '..', '..', 'samples', name), path.join(data, 'PurviewReviewOutput', name), { recursive: true });
+  assert.strictEqual((await api('POST', '/api/jobs', { body: { action: 'exec-report', params: { review: name, customer: 'bad; name' } } })).status, 400);
+  const start = await api('POST', '/api/jobs', { body: { action: 'exec-report', params: { review: name, customer: 'Contoso' } } });
+  assert.strictEqual(start.status, 202, JSON.stringify(start.json));
+  let job;
+  for (let i = 0; i < 240; i++) {
+    job = (await api('GET', `/api/jobs/${start.json.id}`)).json;
+    if (job.status !== 'running') break;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  assert.strictEqual(job.status, 'succeeded', job.lines.map(l => l.text).join('\n'));
+  assert.ok((await api('GET', '/api/reviews')).json.find(r => r.name === name).execReport);
+
+  const page = await request('GET', `/api/report/${name}/ExecutiveReport.html?token=${token}`);
+  assert.strictEqual(page.status, 200);
+  assert.match(page.headers['content-security-policy'], /^sandbox allow-scripts/);
+  assert.match(page.headers['content-security-policy'], /connect-src 'none'/);
+  assert.match(page.buf.toString(), /Contoso/);
+  const doc = await api('GET', `/api/report/${name}/ExecutiveReport.docx`);
+  assert.strictEqual(doc.status, 200);
+  assert.match(doc.headers['content-disposition'], /attachment/);
+  assert.strictEqual(doc.buf.subarray(0, 2).toString(), 'PK');
+
+  assert.strictEqual((await request('GET', `/api/report/${name}/ExecutiveReport.html`)).status, 401);
+  assert.strictEqual((await api('GET', `/api/report/${name}/manifest.csv`)).status, 400);
+  for (const bad of ['/api/report/../ExecutiveReport.html', '/api/report/%2E%2E/ExecutiveReport.html', '/api/report/..%5C..%5CWindows/ExecutiveReport.html', '/api/report/../../ExecutiveReport.html']) {
+    assert.ok([400, 404].includes((await api('GET', bad)).status), bad);
+  }
+});
+
 test('generates read-only review requests end to end', { timeout: 120000 }, async () => {
   const start = await api('POST', '/api/jobs', { body: { action: 'requests', params: { tenantLabel: 'UiTest', source: 'all', requestedBy: 'Test runner' } } });
   assert.strictEqual(start.status, 202, JSON.stringify(start.json));

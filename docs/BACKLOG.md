@@ -7,7 +7,7 @@
    - Web UI (`ui/`): validate browser and device-code sign-in end to end on a live tenant; add an "import returned request zip" page; when merging, mount the `ui/server.js` actions as routes in the health check tool's Express app instead of running two servers. A Graph-only static (serverless) page using MSAL.js is possible later, but Exchange Online and Purview cmdlets need PowerShell, so a local process stays necessary for them.
 3. **Per-user licensing check**: map Purview service plans to users and report coverage per capability (DLP Teams/endpoint, IRM, auto-label, Copilot DLP).
 4. **New checks**: Preservation Lock; keep-forever retention; alert recipients outside the tenant domain; simulation-mode DLP with alerting expectations; test-named objects across all areas; label order; Copilot retention location; distribution status for label policies (per-policy read).
-5. **Scoring + roadmap output** (severity weights, "Not assessed" never scored, no double counting) and **scan-to-scan diff** (drift) - port `tools/analyze_export.py` checks into `Build-ReviewSummary.ps1` or call Python from it.
+5. **Scoring + roadmap output**: first version done in `tools/build_exec_report.py` (area status, overall posture, prioritized recommendations with Microsoft Learn links, Now/Next/Later roadmap, HTML + Word). Still to do: port more `analyze_export.py` checks into `_exec_model.py`, per-user licensing coverage (item 3), and **scan-to-scan diff** (drift) between two exports.
 6. **Discovery mode** for ELLA IQ: SIT baseline counts (Content explorer / Activity explorer, read-only) for the Crown Jewels workshop.
 
 ## Baseline / inforcer

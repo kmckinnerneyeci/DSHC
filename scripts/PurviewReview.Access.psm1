@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.6
+# ToolkitVersion: 1.7
 <#
 .SYNOPSIS
     Access catalog helpers for the access preflight (Test-ReviewAccess.ps1) and read-only review
@@ -79,7 +79,7 @@ function Get-ReviewCheckAvailability {
       Decides whether one check can run, from a description of the signed-in sessions:
         $Session.Workloads   hashtable  workload -> @{ Connected = bool; Account = ''; Error = '' }
         $Session.Commands    hashtable  workload -> hashtable(commandName -> string[] parameter names)
-        $Session.Probes      hashtable  checkId  -> @{ Ok = bool; Message = '' }   (optional)
+        $Session.Probes      hashtable  checkId  -> @{ Ok = bool; Message = ''; ServiceError = bool }   (optional)
         $Session.GrantedScopes string[] Graph delegated scopes granted to the session
       Status: Ready | Partial | NotAvailable | NotChecked
     #>
@@ -125,6 +125,12 @@ function Get-ReviewCheckAvailability {
         return [pscustomobject]$result
     }
     if ($probe -and -not $probe.Ok) {
+        if ($probe.ServiceError) {
+            # The account can run the cmdlet; the service failed. Not a permissions gap, so no review request.
+            $result.Status = 'Partial'
+            $result.Reason = "Service error: $($Check.command) is available to this account, but Microsoft's service returned an error (not a permissions problem; the review will try again): $($probe.Message)"
+            return [pscustomobject]$result
+        }
         $result.Status = 'NotAvailable'
         $result.Reason = "Test read failed: $($probe.Message)"
         return [pscustomobject]$result

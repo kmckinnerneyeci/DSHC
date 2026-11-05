@@ -19,15 +19,18 @@ These scripts collect the configuration data needed for a full Microsoft Purview
 | SharePoint | SharePoint Online PowerShell requires the **SharePoint Administrator** role; Global Reader returns *unauthorized*. The scripts run only `Get-SPOTenant` and `Get-SPOSite`. Without that role, sharing settings still come through Graph, but the label integration settings need a portal check. |
 
 ```powershell
-Install-Module ExchangeOnlineManagement, Microsoft.Graph.Authentication -Scope CurrentUser
-Install-Module Microsoft.Online.SharePoint.PowerShell -Scope CurrentUser   # optional
+./Install-Prerequisites.ps1 -IncludeSharePoint   # recommended
 ```
 
-Or run `Install-Prerequisites.cmd` (double-click; installs PowerShell 7 via winget if missing, then the modules). From PowerShell 7: `./Install-Prerequisites.ps1 [-IncludeSharePoint] [-CheckOnly]`. It only installs local software; it does not touch any tenant.
+Or double-click `Install-Prerequisites.cmd` (installs PowerShell 7 via winget if missing, then the modules). Options: `-IncludeSharePoint`, `-CheckOnly`, `-UseCurrentUserScope`. It only installs local software; it does not touch any tenant.
+
+Modules are saved to `%LOCALAPPDATA%\PurviewReview\Modules` (override with `$env:PURVIEW_REVIEW_MODULES`); the toolkit adds that folder to `PSModulePath` when it loads. **Why:** when Documents is synced by OneDrive, OneDrive can rename `Documents\PowerShell` to `PowerShell-<COMPUTERNAME>`, so `Install-Module -Scope CurrentUser` reports success but the modules are never found. Modules already installed in the normal locations are still used.
 
 ## Web interface
 
 `ui\Start-ReviewUI.cmd` starts a local page that runs these scripts without the command line (Node.js 18+ is needed; the launcher explains how to install it). See `ui\README.md`. Sign-in for a script started from the page is controlled by `PURVIEW_REVIEW_SIGNIN`, which `Get-ReviewSignInParameters` reads: `Browser` adds `-DisableWAM` (sign-in opens in the browser), `DeviceCode` uses `-Device` where the cmdlet supports it and `-UseDeviceCode` for Graph. When it is not set, the scripts behave exactly as before.
+
+SharePoint sign-in goes through `Connect-ReviewSharePoint`. `Connect-SPOService` has no timeout of its own and fails at once if its sign-in window closes ("User canceled authentication" / "No valid OAuth 2.0 authentication session exists"). The helper retries for up to 300 seconds (set `$env:PURVIEW_REVIEW_SPO_TIMEOUT` to change this) and, when started from the page, signs in through the system browser (`-UseSystemBrowser`).
 
 ## Access preflight and read-only review requests
 

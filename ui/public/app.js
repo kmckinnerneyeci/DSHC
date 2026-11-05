@@ -207,7 +207,7 @@ async function showJob(id) {
 }
 function nextStep(j) {
   if (j.status !== 'succeeded') return j.status === 'failed' ? '<span class="error">The task did not finish. Check the last lines of the log.</span>' : '';
-  const go = { preflight: '#preflight', requests: '#requests', 'review-scoped': '#results', 'review-full': '#results', summary: '#results', analyze: '#results', baseline: '#results', 'install-modules': '#setup' }[j.action];
+  const go = { preflight: '#preflight', requests: '#requests', 'review-scoped': '#results', 'review-full': '#results', summary: '#results', analyze: '#results', baseline: '#results', 'exec-report': '#results', 'install-modules': '#setup' }[j.action];
   return go ? `<a class="button" href="${go}">See results</a>` : '';
 }
 
@@ -230,8 +230,9 @@ async function viewSetup(refresh) {
         <tr><td>Node.js</td><td>This interface</td><td>${esc(env.node)}</td><td>${ok(true)}</td></tr>
       </tbody></table>
       ${!env.powershell.ok ? '<p class="error">Install PowerShell 7: <code>winget install Microsoft.PowerShell</code>, then restart this interface.</p>' : ''}
-      ${env.powershell.ok && missing.length ? `<p>Missing or old modules can be installed for your user account only (no administrator rights needed) from the PowerShell Gallery.</p>
+      ${env.powershell.ok && missing.length ? `<p>Missing or old modules can be downloaded from the PowerShell Gallery into the toolkit's own module folder (no administrator rights needed). This folder is outside OneDrive, which can otherwise rename <code>Documents\\PowerShell</code> and hide installed modules.</p>
         <button id="install">Install ${missing.length} module(s)</button>` : ''}
+      <p class="muted">Module folder: <span class="mono">${esc(env.moduleFolder || '')}</span></p>
       ${!env.python.ok ? '<p class="muted">Python is optional; without it the Analyze and Baseline buttons will not work.</p>' : ''}
       <button class="secondary" id="recheck">Check again</button>
     </section>
@@ -245,7 +246,7 @@ async function viewSetup(refresh) {
       <h2>How sign-in works</h2>
       <ul>
         <li><strong>Browser window</strong> (default): each service opens the Microsoft sign-in page in your browser. Single sign-on usually means you only type your password once.</li>
-        <li><strong>Device code</strong>: a code appears at the top of this page; open the link, enter the code and sign in. Use this if pop-ups are blocked or you sign in from another device. SharePoint still opens its own window.</li>
+        <li><strong>Device code</strong>: a code appears at the top of this page; open the link, enter the code and sign in. Use this if pop-ups are blocked or you sign in from another device. SharePoint has no device code option; it signs in through your browser and is retried for up to 5 minutes if the sign-in does not complete.</li>
         <li><strong>Windows account picker</strong>: uses the account already signed in to Windows.</li>
       </ul>
       <p class="muted">Sign-in tokens stay inside the PowerShell process and are discarded when the task ends. This interface never sees your password.</p>
@@ -253,7 +254,7 @@ async function viewSetup(refresh) {
   $('#open-data').onclick = () => openFolder('');
   $('#recheck').onclick = () => viewSetup(true);
   const ib = $('#install');
-  if (ib) ib.onclick = () => runJob('install-modules', { modules: missing.map(m => m.name) }, `Install ${missing.map(m => m.name).join(', ')} for your user account from the PowerShell Gallery?`);
+  if (ib) ib.onclick = () => runJob('install-modules', { modules: missing.map(m => m.name) }, `Download ${missing.map(m => m.name).join(', ')} from the PowerShell Gallery into the toolkit module folder?`);
 }
 
 const WORKLOADS = ['Graph', 'Exchange', 'Purview', 'SharePoint'];
@@ -428,6 +429,9 @@ async function viewResults() {
             <button class="secondary" data-i="${i}" data-a="analyze">Analyze</button>
             ${r.analysis ? `<button class="secondary" data-i="${i}" data-a="view-analysis">Analysis</button>` : ''}
             <button class="secondary" data-i="${i}" data-a="baseline">Baseline check</button>
+            <button data-i="${i}" data-a="exec-report">${r.execReport ? 'Rebuild' : 'Build'} executive report</button>
+            ${r.execReport ? `<a class="button secondary" target="_blank" rel="noopener" href="${esc(withToken(`/api/report/${encodeURIComponent(r.name)}/ExecutiveReport.html`))}">Executive report</a>
+            <a class="button secondary" href="${esc(withToken(`/api/report/${encodeURIComponent(r.name)}/ExecutiveReport.docx`))}">Word</a>` : ''}
             <button class="secondary" data-i="${i}" data-a="open">Folder</button>
           </td></tr>`).join('')}
       </tbody></table>` : '<p class="muted">No exports yet. Use Collect to create one, or copy an export folder (PurviewReview-...) into the PurviewReviewOutput folder.</p>'}
@@ -436,7 +440,7 @@ async function viewResults() {
     b.onclick = () => {
       const r = list[Number(b.dataset.i)];
       const a = b.dataset.a;
-      if (a === 'summary' || a === 'analyze' || a === 'baseline') runJob(a, { review: r.name });
+      if (a === 'summary' || a === 'analyze' || a === 'baseline' || a === 'exec-report') runJob(a, { review: r.name });
       if (a === 'view-summary') viewFile(`${r.rel}/ReviewSummary.md`, 'Review summary');
       if (a === 'view-findings') viewFile(`${r.rel}/Findings.csv`, 'Findings');
       if (a === 'view-analysis') viewFile(`${r.rel}/analysis.json`, 'Analysis');
