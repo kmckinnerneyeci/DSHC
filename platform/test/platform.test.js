@@ -125,3 +125,19 @@ test('api: create customer, import, snapshot, licensing, token enforced', async 
     assert.notStrictEqual(page.status, 200);
   } finally { app.server.close(); }
 });
+
+test('licensing: raw Graph rows, guests excluded, disabled plans respected', () => {
+  const skus = [{ skuId: 'sku-1', skuPartNumber: 'SPE_E5', capabilityStatus: 'Enabled', prepaidUnits: { enabled: 10 }, consumedUnits: 3,
+    servicePlans: [{ servicePlanName: 'INSIDER_RISK', servicePlanId: 'plan-ir', provisioningStatus: 'Success' }] }];
+  const users = [
+    { userPrincipalName: 'a', accountEnabled: true, userType: 'Member', assignedLicenses: [{ skuId: 'sku-1', disabledPlans: [] }] },
+    { userPrincipalName: 'b', accountEnabled: true, userType: 'Member', assignedLicenses: [{ skuId: 'sku-1', disabledPlans: ['plan-ir'] }] },
+    { userPrincipalName: 'c', accountEnabled: true, userType: 'Member', assignedLicenses: [] },
+    { userPrincipalName: 'd', accountEnabled: true, userType: 'Guest', assignedLicenses: [] },
+    { userPrincipalName: 'e', accountEnabled: false, userType: 'Member', assignedLicenses: [] },
+  ];
+  const r = licensing.review((a, n) => (n === 'SubscribedSkus' ? skus : n === 'UserLicenses' ? users : undefined));
+  assert.deepStrictEqual(r.population, { members: 3, unlicensed: 1, guests: 1 });
+  const ir = r.features.find((f) => f.id === 'InsiderRisk');
+  assert.strictEqual(ir.users, 1);
+});

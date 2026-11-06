@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 1.9
+# ToolkitVersion: 2.0
 <#
 .SYNOPSIS
     Builds a first-pass findings summary from a Purview review output folder (offline - no tenant calls).

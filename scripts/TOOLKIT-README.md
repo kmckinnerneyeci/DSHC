@@ -115,6 +115,8 @@ PurviewReview-ECI-<timestamp>\
 ```
 A **Skipped** data set means the cmdlet was not present in the session: the service is not connected, the role is not assigned, the feature is not licensed or the cmdlet has been retired. A **Failed** data set records the error message. An empty result in a role-gated area does not prove that the feature is unconfigured.
 
+`Tenant-UserLicenses` (toolkit 2.0) lists each user's UPN, enabled state, member/guest type, assigned SKU ids and disabled service plans (Graph `/users`, read only, no extra scope beyond `Directory.Read.All`). It lets the platform assess licence coverage per user.
+
 > **Handling:** the output contains admin and user names, UPNs and policy scopes. Store it in the ECI engagement location and do not email it.
 
 ## Items to capture manually in the portals (no supported read cmdlet)

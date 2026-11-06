@@ -46,7 +46,8 @@ class Store {
     for (const k of ['primaryDomain', 'contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], k === 'primaryDomain' ? 120 : 2000);
     if (f.tier !== undefined) c.tier = cleanTier(f.tier);
     if (f.inputs !== undefined) c.inputs = cleanInputs(f.inputs);
-    if (f.labelPlan !== undefined) c.labelPlan = cleanLabelPlan(f.labelPlan);(path.join(this.dir(id), 'customer.json'), c);
+    if (f.labelPlan !== undefined) c.labelPlan = cleanLabelPlan(f.labelPlan);
+    this.writeJson(path.join(this.dir(id), 'customer.json'), c);
     return c;
   }
 

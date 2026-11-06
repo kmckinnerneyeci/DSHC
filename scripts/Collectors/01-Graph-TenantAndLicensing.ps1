@@ -1,4 +1,4 @@
-# ToolkitVersion: 1.9
+# ToolkitVersion: 2.0
 <#
   Phase: Graph  -  tenant profile, Purview-relevant licensing, Entra admin roles, PIM eligibility.
   READ-ONLY: every call is an HTTP GET through Get-ReviewGraphData.
@@ -44,6 +44,29 @@ $planRows = foreach ($sku in $skus) {
 }
 if ($skus.Count -gt 0) {
     Export-ReviewData -Area $area -Name 'PurviewServicePlans' -Data @($planRows) -Source 'Derived from /v1.0/subscribedSkus'
+}
+
+# ---- Per-user licence assignments (read-only GET; Directory.Read.All already covers it).
+# Purview licensing is per user, so coverage is judged on who holds a licence, not on what the tenant owns.
+# Only the sign-in name, account state, user type and the assigned SKU ids are kept.
+try {
+    $users = @(Invoke-ReadOnlyCommand -Command 'Get-ReviewGraphData' -Parameters @{
+        Uri = '/v1.0/users?$select=id,userPrincipalName,accountEnabled,userType,assignedLicenses&$top=999'
+    })
+    $userRows = foreach ($u in $users) {
+        [pscustomobject]@{
+            UserPrincipalName = $u.userPrincipalName
+            AccountEnabled    = $u.accountEnabled
+            UserType          = $u.userType
+            SkuIds            = @($u.assignedLicenses | ForEach-Object { $_.skuId })
+            DisabledPlans     = @($u.assignedLicenses | ForEach-Object { $_.disabledPlans } | Where-Object { $_ } | Select-Object -Unique)
+        }
+    }
+    Export-ReviewData -Area $area -Name 'UserLicenses' -Data @($userRows) -Source '/v1.0/users (assignedLicenses)'
+}
+catch {
+    Write-ReviewLog "Per-user licence assignments not collected: $($_.Exception.Message)" -Level Warning
+    Add-ReviewManifestEntry -Area $area -Name 'UserLicenses' -Status 'Failed' -Note $_.Exception.Message
 }
 
 # ---- Entra directory roles (active members)

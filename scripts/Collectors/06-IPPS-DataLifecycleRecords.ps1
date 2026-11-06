@@ -1,4 +1,4 @@
-# ToolkitVersion: 1.9
+# ToolkitVersion: 2.0
 <#
   Phase: Purview  -  Data Lifecycle & Records Management: retention policies/rules (incl. Teams, Viva Engage,
   Copilot via app retention), retention labels, adaptive scopes, file plan descriptors, event-based retention.

@@ -88,6 +88,14 @@
       "why": "Shows which Purview capabilities the tenant is licensed for (counts only, no user assignments)."
     },
     {
+      "id": "Tenant-UserLicenses", "area": "Tenant", "title": "Per-user licence assignments (pseudonymised)", "workload": "Graph",
+      "graphUri": "/v1.0/users?$select=id,userPrincipalName,accountEnabled,userType,assignedLicenses&$top=999",
+      "graphScopes": [ "User.Read.All", "Directory.Read.All" ], "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
+      "includeProperties": [ "userPrincipalName", "accountEnabled", "userType", "assignedLicenses" ],
+      "usedBy": { "eci": [ "licensing review" ], "phcSection": "licensing", "phcFindings": [] },
+      "why": "Purview licensing is per user. Shows how many users hold a licence for each capability. Sign-in names are pseudonymised in requests."
+    },
+    {
       "id": "Tenant-DirectoryRoles", "area": "Tenant", "title": "Activated admin roles", "workload": "Graph",
       "graphUri": "/v1.0/directoryRoles?$select=id,displayName,roleTemplateId",
       "graphScopes": [ "RoleManagement.Read.Directory", "Directory.Read.All" ], "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,

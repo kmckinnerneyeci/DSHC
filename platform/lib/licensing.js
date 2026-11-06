@@ -31,7 +31,17 @@ function review(get) {
 
   const usersRaw = get('Licensing', 'UserLicenses');
   const users = usersRaw === undefined ? null : arr(usersRaw);
-  const enabledUsers = users ? users.filter((u) => u.AccountEnabled !== false) : null;
+  // Accepts the collector shape (SkuIds, DisabledPlans) or raw Graph (assignedLicenses[{skuId, disabledPlans}]).
+  const licOf = (u) => {
+    const raw = Array.isArray(u.assignedLicenses) ? u.assignedLicenses : null;
+    if (raw) return raw.map((a) => ({ sku: a.skuId, off: a.disabledPlans || [] }));
+    return (u.SkuIds || []).map((id) => ({ sku: id, off: u.DisabledPlans || [] }));
+  };
+  const isEnabled = (u) => (u.AccountEnabled !== undefined ? u.AccountEnabled : u.accountEnabled) !== false;
+  const isGuest = (u) => String(u.UserType || u.userType || '').toLowerCase() === 'guest';
+  const enabledUsers = users ? users.filter((u) => isEnabled(u) && !isGuest(u)).map((u) => ({ lic: licOf(u) })) : null;
+  const unlicensed = enabledUsers ? enabledUsers.filter((u) => u.lic.length === 0).length : null;
+  const guests = users ? users.filter(isGuest).length : null;
 
   const features = MAP.features.map((f) => {
     const grantingSkus = skus.filter((s) =>
@@ -40,8 +50,16 @@ function review(get) {
         s.plans.some((p) => f.servicePlans.includes(p.servicePlanName) && (!p.provisioningStatus || p.provisioningStatus === 'Success'))));
     const out = { id: f.id, label: f.label, licensed: grantingSkus.length > 0, skus: grantingSkus.map((s) => s.part), users: null, coverage: null };
     if (enabledUsers) {
-      const ids = new Set(grantingSkus.map((s) => s.skuId));
-      out.users = enabledUsers.filter((u) => (u.SkuIds || []).some((id) => ids.has(id))).length;
+      const bySku = new Map(grantingSkus.map((s) => [s.skuId, s]));
+      const covers = (l) => {
+        const s = bySku.get(l.sku);
+        if (!s) return false;
+        const matched = s.plans.filter((p) => f.servicePlans.includes(p.servicePlanName));
+        // A plan switched off for the user does not grant the feature; SKU-name matches have no plan detail.
+        if (matched.length && matched.every((p) => p.servicePlanId && l.off.includes(p.servicePlanId))) return false;
+        return true;
+      };
+      out.users = enabledUsers.filter((u) => u.lic.some(covers)).length;
       out.coverage = enabledUsers.length ? Math.round((out.users / enabledUsers.length) * 100) : 0;
     }
     return { ...out, _cfg: f.configuredBy };
@@ -62,7 +80,8 @@ function review(get) {
   return {
     assessed: true,
     perUser: Boolean(enabledUsers),
-    perUserNote: enabledUsers ? `${enabledUsers.length} enabled users with assignments collected.` : 'Per-user assignments were not collected, so coverage by user is not assessed. Purview licensing is per user; a tenant owning a licence does not mean every user has it.',
+    population: enabledUsers ? { members: enabledUsers.length, unlicensed, guests } : null,
+    perUserNote: enabledUsers ? `${enabledUsers.length} enabled member users with assignments collected (${unlicensed} with no licence; ${guests} guests excluded).` : 'Per-user assignments were not collected, so coverage by user is not assessed. Purview licensing is per user; a tenant owning a licence does not mean every user has it.',
     skus,
     features: features.map(({ _cfg, ...f }) => f),
     alignment,
