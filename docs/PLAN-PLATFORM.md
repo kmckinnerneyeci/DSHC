@@ -24,6 +24,15 @@ Goal: move from independent local runs to an Azure-hosted service where each cus
 ## Phase 3 - Reports
 - Server-side generation of the HTML and Word deliverables, driven by a single finding library (move F-xx text out of one-off scripts into config).
 - Follow-up reports: progress since baseline, resolved items, remaining items, next roadmap.
+- The Environment Review becomes a live view inside the app (engineer-focused: evidence, configuration detail, remediation steps). The executive overview and the Environment Review are exports (HTML, Word) generated from the customer page, from the same data, with the same five sections: Executive summary, Current state, Recommendations, Roadmap, Scope and method.
+- The standalone `build-html.js` prototype (outside the repo) defines the target layout and should be ported into the app as the in-app view and export template.
+
+## Modular collection and import
+- Collection is split by area (for example Graph and licensing, Exchange, Security and Compliance, SharePoint), each runnable on its own by an engineer who holds the needed role, without the rest of the toolkit.
+- Each module writes a self-describing JSON package: schema version, module name, tenant ID, collector account, collection time, toolkit version and the data sets. It stays read-only and contains no secrets.
+- The app imports a package into the matching customer, validates the tenant ID against the customer project, and fills only the gaps for that area. Each data set records its source (app-run or imported, who, when) so the snapshot shows what is current and what is stale.
+- Re-importing a newer package for the same area replaces the earlier one and is tracked as a new run for baseline comparison.
+- Findings that depend on a missing area show as "not assessed" until its package is imported, rather than as a pass.
 
 ## Phase 4 - Look and navigation
 - Shared stylesheet based on the executive overview, with a left side navigation rail instead of top tabs, in both the review UI (`ui/`) and the executive overview HTML.
