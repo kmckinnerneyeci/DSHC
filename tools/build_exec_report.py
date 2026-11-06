@@ -34,18 +34,20 @@ HTML = r"""<!DOCTYPE html>
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:"Segoe UI",-apple-system,Roboto,Helvetica,Arial,sans-serif;line-height:1.55}
 a{color:var(--accent)}
-header.top{background:#0f5ea8;color:#fff;padding:28px 24px 22px}
-header.top .wrap,main{max-width:1180px;margin-inline:auto}
-header.top h1{margin:0 0 2px;font-size:1.75rem;font-weight:650}
-header.top .cust{font-size:1.15rem;opacity:.95}
-.meta{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:10px;font-size:.85rem;opacity:.92}
-.tools{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-.tools button,.tools a{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:6px 12px;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none}
-.tools button:hover,.tools a:hover{background:rgba(255,255,255,.28)}
-main{padding:18px 24px 60px}
-nav.tabs{display:flex;gap:4px;border-bottom:2px solid var(--border);margin:6px 0 18px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
-nav.tabs button{background:none;border:0;padding:10px 16px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
-nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
+aside.side{background:#0f3d6b;color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+aside.side h1{margin:0;font-size:1.15rem;font-weight:650;line-height:1.3}
+aside.side .cust{font-size:1rem;font-weight:600;opacity:.95}
+.meta{display:flex;flex-direction:column;gap:2px;font-size:.78rem;opacity:.85}
+nav.tabs{display:flex;flex-direction:column;gap:2px;margin:6px 0}
+nav.tabs button{background:none;border:0;border-left:4px solid transparent;border-radius:0 8px 8px 0;padding:10px 14px;font:inherit;font-weight:600;color:rgba(255,255,255,.8);cursor:pointer;text-align:left;width:100%}
+nav.tabs button:hover{background:rgba(255,255,255,.1);color:#fff}
+nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.18);color:#fff;border-left-color:#fff}
+.tools{display:flex;flex-direction:column;gap:8px;margin-top:auto}
+.tools button,.tools a{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:7px 12px;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none;text-align:center}
+.tools button:hover,.tools a:hover{background:rgba(255,255,255,.25)}
+main{padding:24px 32px 60px;max-width:1180px;width:100%}
+@media (max-width:900px){.shell{grid-template-columns:1fr}aside.side{position:static;height:auto}nav.tabs{flex-direction:row;flex-wrap:wrap}nav.tabs button{width:auto;border-left:0;border-bottom:3px solid transparent;border-radius:6px}nav.tabs button[aria-selected="true"]{border-bottom-color:#fff}.tools{flex-direction:row;margin-top:0}}
 button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 section.panel[hidden]{display:none}
 h2{font-size:1.3rem;margin:4px 0 12px}
@@ -100,7 +102,8 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
 .printonly{display:none}
 @media print{
  body{background:#fff;color:#000;font-size:10.5pt}
- header.top{background:#0f5ea8 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .shell{display:block}
+ aside.side{position:static;height:auto;background:#0f3d6b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  nav.tabs,.tools,.filters,.noprint{display:none !important}
  section.panel,section.panel[hidden]{display:block !important;break-before:page}
  section.panel:first-of-type{break-before:auto}
@@ -113,20 +116,21 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
+<div class="shell">
+<aside class="side">
  <h1>Microsoft Purview Executive Review</h1>
  <div class="cust" id="cust"></div>
- <div class="meta" id="meta"></div>
- <div class="tools"><button type="button" id="print">Print / Save as PDF</button><a id="docx" href="ExecutiveReport.docx" download>Download Word version</a></div>
-</div></header>
-<main>
- <nav class="tabs" role="tablist" aria-label="Report sections">
+ <nav class="tabs" role="tablist" aria-label="Report sections" aria-orientation="vertical">
   <button role="tab" data-tab="summary">Executive summary</button>
   <button role="tab" data-tab="state">Current state</button>
   <button role="tab" data-tab="recs">Recommendations</button>
   <button role="tab" data-tab="roadmap">Roadmap</button>
   <button role="tab" data-tab="scope">Scope &amp; method</button>
  </nav>
+ <div class="meta" id="meta"></div>
+ <div class="tools"><button type="button" id="print">Print / Save as PDF</button><a id="docx" href="ExecutiveReport.docx" download>Download Word version</a></div>
+</aside>
+<main>
  <section class="panel" id="summary" role="tabpanel"></section>
  <section class="panel" id="state" role="tabpanel"></section>
  <section class="panel" id="recs" role="tabpanel"></section>
@@ -134,6 +138,7 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
  <section class="panel" id="scope" role="tabpanel"></section>
  <footer id="foot"></footer>
 </main>
+</div>
 <script type="application/json" id="data">__DATA__</script>
 <script>
 (function(){

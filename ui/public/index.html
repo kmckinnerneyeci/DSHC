@@ -7,31 +7,36 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="brand">Purview Review <span class="muted">read-only toolkit</span></div>
-    <div class="settings">
-      <label>Tenant label <input id="s-label" placeholder="Contoso" maxlength="40"></label>
-      <label>Account <input id="s-upn" placeholder="reviewer@contoso.com"></label>
-      <label>Sign-in
-        <select id="s-signin">
-          <option value="browser">Browser window</option>
-          <option value="devicecode">Device code (paste a code)</option>
-          <option value="wam">Windows account picker</option>
-        </select>
-      </label>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">Purview Review <span class="muted">read-only toolkit</span></div>
+      <nav id="nav" aria-label="Review steps">
+        <a href="#setup">1. Setup</a>
+        <a href="#preflight">2. Access preflight</a>
+        <a href="#requests">3. Review requests</a>
+        <a href="#collect">4. Collect</a>
+        <a href="#results">5. Results</a>
+        <a href="#jobs">Activity <span id="running-count" class="badge hidden"></span></a>
+      </nav>
+      <div class="settings">
+        <label>Tenant label <input id="s-label" placeholder="Contoso" maxlength="40"></label>
+        <label>Account <input id="s-upn" placeholder="reviewer@contoso.com"></label>
+        <label>Sign-in
+          <select id="s-signin">
+            <option value="browser">Browser window</option>
+            <option value="devicecode">Device code (paste a code)</option>
+            <option value="wam">Windows account picker</option>
+          </select>
+        </label>
+      </div>
+    </aside>
+    <div class="content">
+      <div id="signin-banner" class="signin hidden"></div>
+      <main id="view"></main>
+      <footer>Runs on this computer only. Every tenant call is a read (Get-* or Graph GET). Data is kept in <span id="data-folder"></span>.</footer>
     </div>
-  </header>
-  <nav id="nav">
-    <a href="#setup">1. Setup</a>
-    <a href="#preflight">2. Access preflight</a>
-    <a href="#requests">3. Review requests</a>
-    <a href="#collect">4. Collect</a>
-    <a href="#results">5. Results</a>
-    <a href="#jobs">Activity <span id="running-count" class="badge hidden"></span></a>
-  </nav>
-  <div id="signin-banner" class="signin hidden"></div>
-  <main id="view"></main>
-  <footer>Runs on this computer only. Every tenant call is a read (Get-* or Graph GET). Data is kept in <span id="data-folder"></span>.</footer>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
+
