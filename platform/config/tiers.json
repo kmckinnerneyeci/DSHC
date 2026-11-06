@@ -3,7 +3,8 @@
   "tiers": [
     { "id": "essentials", "rank": 1, "label": "Essentials", "bestFor": "Customers starting from nothing; most of the customer base", "licensing": "Microsoft 365 E3 or Business Premium level, per user" },
     { "id": "standard", "rank": 2, "label": "Standard", "bestFor": "Customers adopting Microsoft 365 Copilot or with E5-level licensing", "licensing": "Microsoft 365 E5 or E5 Compliance level, per user" },
-    { "id": "regulated", "rank": 3, "label": "Regulated Financial Services", "bestFor": "Investment managers and other SEC/FINRA-regulated firms", "licensing": "E5 level, per user; some capabilities are billed by Microsoft pay-as-you-go through Azure" }
+    { "id": "advanced", "rank": 3, "label": "Advanced", "bestFor": "Customers that want the full control set tailored to a general company; vertical packages can be selected on top (planned)", "licensing": "Microsoft 365 E5 or E5 Compliance level, per user; some capabilities are billed by Microsoft pay-as-you-go through Azure", "verticals": [] },
+    { "id": "regulated", "rank": 4, "label": "Regulated", "bestFor": "Investment managers and other SEC/FINRA-regulated firms", "licensing": "E5 level, per user; some capabilities are billed by Microsoft pay-as-you-go through Azure" }
   ],
   "stages": [
     { "n": 1, "label": "Discover", "meaning": "Configuration data collected and reviewed" },

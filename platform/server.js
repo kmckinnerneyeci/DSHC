@@ -21,6 +21,8 @@ const pkgLib = require('./lib/package');
 const snapshot = require('./lib/snapshot');
 const licensing = require('./lib/licensing');
 const checks = require('./lib/checks');
+const catalogLib = require('./lib/catalog');
+const { execFile } = require('child_process');
 const { Runner } = require('./lib/runner');
 
 const MAX_BODY = 100 * 1024 * 1024;
@@ -79,6 +81,32 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
       return send(res, 200, checks.run(get, v.customer, licensing.review(get)));
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/catalog\.(html|docx)$/)) && req.method === 'GET') {
+      const v = view(r[1]);
+      const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
+      const model = catalogLib.build(v.customer, get, licensing.review(get));
+      const safe = String(v.customer.name).replace(/[^\w.-]+/g, '-');
+      if (r[2] === 'html') {
+        const b = Buffer.from(catalogLib.html(model));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-BaselineCatalog.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
+        return res.end(b);
+      }
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
+      try {
+        fs.writeFileSync(path.join(tmp, 'model.json'), JSON.stringify(model));
+        await new Promise((ok, fail) => {
+          const tryPy = (cmds) => execFile(cmds[0], [path.join(__dirname, '..', 'tools', 'build_catalog_docx.py'), path.join(tmp, 'model.json'), path.join(tmp, 'out.docx')], { timeout: 60000, windowsHide: true }, (err) => {
+            if (!err) return ok();
+            if (err.code === 'ENOENT' && cmds.length > 1) return tryPy(cmds.slice(1));
+            fail(httpError(500, err.code === 'ENOENT' ? 'Python 3 was not found, so the Word report cannot be built. The HTML report is still available.' : 'The Word report could not be built.'));
+          });
+          tryPy(['python', 'py']);
+        });
+        const b = fs.readFileSync(path.join(tmp, 'out.docx'));
+        res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-BaselineCatalog.docx"` });
+        return res.end(b);
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/run$/)) && req.method === 'POST') {
       const b = await body(req);
       return send(res, 202, runner.start(view(r[1]).customer, b.kind, b));
@@ -86,7 +114,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/jobs$/)) && req.method === 'GET') { view(r[1]); return send(res, 200, runner.list(r[1])); }
     if ((r = m(/^\/api\/jobs\/([a-f0-9]+)$/)) && req.method === 'GET') return send(res, 200, runner.get(r[1], url.searchParams.get('since')));
     if ((r = m(/^\/api\/jobs\/([a-f0-9]+)\/cancel$/)) && req.method === 'POST') return send(res, 200, runner.cancel(r[1]));
-    if (req.method === 'GET' && url.pathname === '/api/tiers') return send(res, 200, { tiers: checks.TIERS.tiers, inputs: checks.TIERS.inputs });
+    if (req.method === 'GET' && url.pathname === '/api/tiers') return send(res, 200, { tiers: checks.TIERS.tiers, inputs: checks.TIERS.inputs, labels: catalogLib.CAT.labels.map((l) => ({ name: l.name, tiers: l.tiers })) });
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/baseline$/)) && req.method === 'POST') {
       const v = view(r[1]);
       const refs = {};
@@ -103,7 +131,8 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host.' });
       const url = new URL(req.url, 'http://127.0.0.1');
       if (url.pathname.startsWith('/api/')) {
-        const given = Buffer.from(String(req.headers['x-platform-token'] || ''));
+        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/catalog\.(html|docx)$/.test(url.pathname) ? url.searchParams.get('token') : '');
+        const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
         if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'Missing or invalid token.' });
         return await route(req, res, url);

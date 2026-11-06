@@ -1,0 +1,62 @@
+{
+  "_note": "Content of the ECI Purview Baseline Catalog: Label Posture and DLP Controls (v2, draft). Each label and control carries a match pattern used to find the customer's equivalent in collected data. Edit here when the catalog changes.",
+  "title": "Purview Baseline Catalog",
+  "subtitle": "Label Posture and DLP Controls",
+  "labels": [
+    { "name": "Public", "match": "^public$", "use": "Content formally approved for public release. Published only to approved publishers.", "marking": "None", "encryption": "None", "sharing": "Allowed", "tiers": "All (scoped)", "dlp": "Allow and record", "devices": "Record only" },
+    { "name": "General", "match": "^general$", "use": "Everyday business content not intended for public release. Default label for documents and email.", "marking": "Optional footer", "encryption": "None", "sharing": "Allowed; bulk sharing monitored", "tiers": "All", "dlp": "Allow and record; alert on bulk or repeated external sharing", "devices": "Record copy to USB and personal cloud" },
+    { "name": "Confidential - <Company> Internal", "match": "^confidential\\b.*\\b(internal|all employees)\\b", "use": "Sensitive company content that should stay inside the company.", "marking": "Footer", "encryption": "Optional (all employees)", "sharing": "Warn and capture justification", "tiers": "All", "dlp": "Policy tip and justification", "devices": "Warn on USB, personal cloud and unapproved AI sites" },
+    { "name": "Confidential - Client / Investor", "match": "^confidential\\b.*\\b(client|investor|trusted)\\b", "use": "Non-public client, investor and account information.", "marking": "Footer", "encryption": "Optional; required outside approved domains", "sharing": "Allowed to approved client domains; warn or block elsewhere", "tiers": "Standard, Advanced, Regulated", "dlp": "Allowed to approved domains; justification elsewhere; no anonymous links", "devices": "Block USB and unapproved AI sites; warn on personal cloud" },
+    { "name": "Confidential - Financial / Regulated", "match": "^confidential\\b.*\\b(financ|regulated)\\b", "use": "Personal data, financial records, books and records.", "marking": "Footer", "encryption": "Applied on external email", "sharing": "Encrypted when sent externally; no anonymous links", "tiers": "Standard, Advanced, Regulated", "dlp": "Encrypt automatically on external email", "devices": "Block USB, personal cloud and unapproved AI sites" },
+    { "name": "Confidential - HR / Employee", "match": "^confidential\\b.*\\b(hr|employee)\\b", "use": "Employee records, compensation, benefits and health data.", "marking": "Footer", "encryption": "HR group", "sharing": "Blocked; HR override with justification",     "tiers": "Standard, Advanced, Regulated", "dlp": "Block external sharing", "devices": "Block USB, personal cloud and unapproved AI sites" },
+    { "name": "Highly Confidential - Restricted", "match": "^highly confidential\\b.*\\b(restricted|all employees|internal)\\b", "use": "Content that must never leave the organization; MNPI in financial services.", "marking": "Header, footer, watermark", "encryption": "All employees or authorized group", "sharing": "Blocked, no override", "tiers": "All", "dlp": "Block external sharing", "devices": "Block USB, personal cloud, print and unapproved AI sites" },
+    { "name": "Highly Confidential - Legal / Privileged", "match": "^highly confidential\\b.*\\b(legal|privileg)", "use": "Privileged counsel communications and matter files.", "marking": "Header, footer", "encryption": "Legal group", "sharing": "Blocked; legal-approved exception",     "tiers": "Advanced, Regulated", "dlp": "Block external sharing", "devices": "Block USB, personal cloud and unapproved AI sites" },
+    { "name": "Highly Confidential - Board & M&A", "match": "^highly confidential\\b.*\\b(board|m&a|deal)", "use": "Board materials, strategy and live transactions.", "marking": "Header, footer, watermark", "encryption": "Recipients only, do not forward", "sharing": "Blocked; executive or legal exception", "tiers": "Advanced, Regulated", "dlp": "Block external sharing", "devices": "Block USB, personal cloud, print and unapproved AI sites" },
+    { "name": "Highly Confidential - Specific People", "match": "^highly confidential\\b.*\\b(specific|specified|named)\\b", "use": "Content shared only with people the user names.", "marking": "Header, footer", "encryption": "User-defined permissions", "sharing": "Only the named recipients", "tiers": "All", "dlp": "Protected by encryption to named people", "devices": "Block unapproved AI sites" }
+  ],
+  "labelPolicySettings": [
+    { "check": "LBL-PUBLISHED", "text": "Publish one primary label policy to all users with General, Confidential and Highly Confidential and their sublabels." },
+    { "check": "LBL-DEFAULT", "text": "Default label General for documents and email." },
+    { "check": "LBL-DOWNGRADE", "text": "Require a justification when a user removes a label or lowers it." },
+    { "check": "LBL-HELP", "text": "Link a one-page label help guide from the label policy." }
+  ],
+  "protections": [
+    { "name": "Personal information", "detects": "U.S. Social Security, ITIN, driver's license and passport numbers, plus regional types where personal data is held", "response": "Low volume: policy tip and justification. High volume: block external sharing and alert", "tiers": "All", "match": "personal|pii|ssn|social security|driver|passport|itin|privacy" },
+    { "name": "Financial information", "detects": "Credit card, U.S. bank account, ABA routing and SWIFT numbers", "response": "Same low and high volume pattern", "tiers": "All", "match": "financ|credit card|bank|routing|swift|pci" },
+    { "name": "Credentials", "detects": "Passwords, keys and authentication tokens", "response": "Block and alert", "tiers": "All", "match": "credential|password|secret|token|keys?\\b" },
+    { "name": "Anonymous links", "detects": "Anyone-with-the-link sharing of Confidential or Highly Confidential content", "response": "Block", "tiers": "Standard, Advanced, Regulated", "match": "anonymous|anyone link|anyone-with" },
+    { "name": "Unapproved AI websites", "detects": "Sensitive or labeled content pasted or uploaded to AI sites the client has not approved", "response": "Record, then warn or block", "tiers": "Standard, Advanced, Regulated", "match": "genai|gen ai|ai site|ai hub|ai assistant|chatgpt|dspm for ai" },
+    { "name": "Labeled content shared externally", "detects": "Confidential and Highly Confidential content leaving the organization", "response": "Warn, encrypt or block by label", "tiers": "All", "match": "label" },
+    { "name": "Microsoft 365 Copilot", "detects": "Prompts containing sensitive information and labeled content processed by Copilot", "response": "Block prompts; exclude Highly Confidential content", "tiers": "All", "match": "copilot" }
+  ],
+  "lifecycle": [
+    { "control": "Audit", "essentials": "Unified audit log confirmed on", "standard": "Same", "advanced": "Longer audit retention where investigations require it (additional Microsoft per-user licensing)", "regulated": "Same as Advanced", "checks": ["AUD-ON"] },
+    { "control": "Alerts", "essentials": "Microsoft built-in alert policies on, including new mailbox forwarding rules; alerts to a shared mailbox", "standard": "Same", "advanced": "Same, routed to the security team or SOC", "regulated": "Same as Advanced", "checks": ["AUD-ALERTS"] },
+    { "control": "Retention", "essentials": "Exchange, SharePoint, OneDrive, Microsoft 365 Groups and Teams, period set by the client", "standard": "Adds Microsoft 365 Copilot interactions, retained separately from Teams chats", "advanced": "Adds record labels with disposition review for the content the company must keep", "regulated": "Books-and-records retention (commonly seven years) for regulated content", "checks": ["RET-CORE"] },
+    { "control": "Insider Risk", "essentials": "Not included", "standard": "Departing users, data leaks and risky AI use, all users, with privacy settings on", "advanced": "Same, plus policies for high-risk groups agreed with HR and Legal", "regulated": "Same as Advanced", "checks": [] },
+    { "control": "Communication Compliance", "essentials": "Not included", "standard": "Optional", "advanced": "Optional; AI interactions sampled where the company chooses to review them", "regulated": "Regulated content and AI interactions, sampled", "checks": [] }
+  ],
+  "rollout": [
+    { "stage": "Simulate", "what": "New automatic labeling and DLP policies run in Microsoft's simulation mode to measure expected matches.", "detail": "Simulation alerts appear only on the simulation tab and never reach the alert console or Microsoft Defender. Keep this stage short." },
+    { "stage": "Observe", "what": "Policy turned on with audit-only actions and alerts.", "detail": "This is the stage that produces real alerts for the SOC and for tuning." },
+    { "stage": "Warn", "what": "Policy tips and justification.", "detail": "Confirms the user experience before blocking." },
+    { "stage": "Block", "what": "Blocking with the override rules.", "detail": "Highest-confidence rules first, starting with Highly Confidential." }
+  ],
+  "decisions": [
+    { "text": "Confirm the four top-level labels (Public, General, Confidential, Highly Confidential) with General as the default.", "input": null },
+    { "text": "Confirm who receives the Public label by default (approved publishers only, or all users).", "input": null },
+    { "text": "Confirm the Client / Investor posture: approved-domain sharing with justification, or block with exceptions.", "input": "approvedPartnerDomains" },
+    { "text": "Confirm the monitored mailbox or group that receives alerts.", "input": "alertMailbox" },
+    { "text": "Confirm the retention period for each workload.", "input": "retentionYears" },
+    { "text": "Confirm which AI apps are approved.", "input": "approvedAIApps" },
+    { "text": "Confirm the regulatory obligations that apply.", "input": "regulatoryObligations" },
+    { "text": "Confirm the label help page.", "input": "labelHelpPageUrl" }
+  ],
+  "tierRows": [
+    ["Best for", "Starting from nothing; most of the customer base", "Adopting Microsoft 365 Copilot or with E5-level licensing", "Full control set for a general company; vertical packages can be added (planned)", "SEC/FINRA-regulated firms"],
+    ["Classification", "Default label; users label manually", "Adds automatic labeling for personal and financial data and client sites", "Adds keyword and classifier labeling for legal, HR and board content, and the Legal and Board sublabels", "Adds MNPI naming and detection for regulated content"],
+    ["DLP", "Personal and financial data and credentials in email, SharePoint and OneDrive; label-based external sharing", "Adds Teams, devices and browsers, and anonymous-link controls", "Adds no-override controls for Highly Confidential and an exception workflow", "Same controls, tuned for regulatory obligations"],
+    ["AI and Copilot", "Copilot prompt protection for sensitive data", "Highly Confidential excluded from Copilot; unapproved AI sites controlled on devices; DSPM for AI", "Adds Copilot interaction review where the company chooses", "Adds AI interaction review and retention for recordkeeping"],
+    ["Lifecycle and oversight", "Audit on; built-in alerts on; retention for email, files and Teams", "Adds Copilot retention and Insider Risk starter policies", "Adds records management, extended audit retention and Communication Compliance", "Adds books-and-records retention"]
+  ]
+}

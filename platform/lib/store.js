@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { isArea } = require('./areas');
 const { GUID } = require('./package');
 const TIERS = require('../config/tiers.json');
+const CATALOG = require('../config/catalog.json');
 
 const ID = /^[a-z0-9][a-z0-9-]{2,63}$/;
 const FILE = /^[0-9TZ.-]+-[a-f0-9]{8}\.json$/;
@@ -45,7 +46,7 @@ class Store {
     for (const k of ['primaryDomain', 'contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], k === 'primaryDomain' ? 120 : 2000);
     if (f.tier !== undefined) c.tier = cleanTier(f.tier);
     if (f.inputs !== undefined) c.inputs = cleanInputs(f.inputs);
-    this.writeJson(path.join(this.dir(id), 'customer.json'), c);
+    if (f.labelPlan !== undefined) c.labelPlan = cleanLabelPlan(f.labelPlan);(path.join(this.dir(id), 'customer.json'), c);
     return c;
   }
 
@@ -97,6 +98,20 @@ function cleanInputs(v) {
     else out[d.key] = String(x).trim().slice(0, 300);
   }
   return out;
+}
+// Customer label tailoring: baseline labels can be removed and customer-specific labels added.
+function cleanLabelPlan(v) {
+  const base = new Set(CATALOG.labels.map((l) => l.name));
+  const removed = [...new Set((v && Array.isArray(v.removed) ? v.removed : []).map(String))];
+  if (removed.some((n) => !base.has(n))) throw httpError(400, 'Unknown baseline label in the removal list.');
+  const added = (v && Array.isArray(v.added) ? v.added : []).slice(0, 25).map((a) => {
+    const name = str(a && a.name, 100);
+    if (!name) throw httpError(400, 'Each added label needs a name.');
+    if (base.has(name)) throw httpError(400, `"${name}" is already a baseline label.`);
+    return { name, use: str(a.use, 300), marking: str(a.marking, 200), encryption: str(a.encryption, 200), sharing: str(a.sharing, 300), dlp: str(a.dlp, 300), devices: str(a.devices, 300) };
+  });
+  if (new Set(added.map((a) => a.name.toLowerCase())).size !== added.length) throw httpError(400, 'Added label names must be unique.');
+  return { removed, added };
 }
 function str(v, max) { return v === undefined || v === null ? '' : String(v).trim().slice(0, max); }
 function cleanUrl(v) {

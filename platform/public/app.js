@@ -56,7 +56,7 @@
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
+  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -150,20 +150,49 @@
       h('div', { class: 'row' }, sel), list);
   }
 
+  async function reports(id) {
+    const { customer: c } = await api('GET', `/api/customers/${id}`);
+    custNav(id, 'reports', c.name);
+    const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}?token=${encodeURIComponent(token())}`, download: '' }, text);
+    setView(h('h2', null, 'Reports'),
+      h('div', { class: 'card' }, h('h3', null, 'Baseline Catalog report'),
+        h('p', { class: 'small' }, `The ECI Purview Baseline Catalog filled in from this customer's collected data, at the ${c.tier || 'standard'} level: label posture, DLP controls, lifecycle, rollout, licensing and the evidence behind each finding. Anything not collected is shown as Not assessed.`),
+        h('div', { class: 'row' }, link('catalog.html', 'Download HTML (interactive)'), ' ', link('catalog.docx', 'Download Word'))));
+  }
+
   async function settings(id) {
     const [{ customer: c }, t] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/tiers')]);
     custNav(id, 'settings', c.name);
     const msg = h('div');
     const inp = c.inputs || {};
+    const plan = c.labelPlan || { removed: [], added: [] };
+    const LF = [['name', 'Label name'], ['use', 'Use'], ['marking', 'Marking'], ['encryption', 'Encryption'], ['sharing', 'External sharing'], ['dlp', 'DLP response'], ['devices', 'Devices and browsers']];
+    const addedBox = h('div');
+    const addRow = (a = {}) => {
+      const row = h('div', { class: 'card lrow' }, LF.map(([k, t]) => [h('label', null, t), h('input', { type: 'text', 'data-k': k, maxlength: '300', value: a[k] || '' })]),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'alt', onclick: () => row.remove() }, 'Remove this label')));
+      addedBox.append(row);
+    };
+    (plan.added || []).forEach(addRow);
+    const labelBox = h('div', { class: 'card' }, t.labels.map((l) => h('label', { class: 'chk' },
+      h('input', { type: 'checkbox', 'data-base': l.name, checked: (plan.removed || []).includes(l.name) ? false : '' }), ` ${l.name} `, h('span', { class: 'muted small' }, `(${l.tiers})`))));
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
       const f = Object.fromEntries(new FormData(ev.target));
       const inputs = {}; for (const d of t.inputs) inputs[d.key] = f['i-' + d.key];
-      try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, inputs }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+      const labelPlan = {
+        removed: [...labelBox.querySelectorAll('input[data-base]')].filter((x) => !x.checked).map((x) => x.dataset.base),
+        added: [...addedBox.children].map((r) => Object.fromEntries([...r.querySelectorAll('input[data-k]')].map((x) => [x.dataset.k, x.value]))),
+      };
+      try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, inputs, labelPlan }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } },
       h('label', { for: 's-tier' }, 'Baseline tier'),
       h('select', { id: 's-tier', name: 'tier' }, t.tiers.map((x) => h('option', { value: x.id, selected: x.id === (c.tier || 'standard') ? '' : false }, x.label))),
       h('p', { class: 'small muted' }, t.tiers.map((x) => `${x.label}: ${x.bestFor}`).join(' ')),
+      h('h3', null, 'Label set for this customer'),
+      h('p', { class: 'small muted' }, 'The baseline label set is the starting point. Untick a label to leave it out of this customer\'s recommendation, and add customer-specific labels below. The Baseline Catalog report reflects these choices.'),
+      labelBox, addedBox,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'alt', onclick: () => addRow() }, 'Add a label')),
       h('h3', null, 'Customer inputs'),
       t.inputs.map((d) => [h('label', { for: 'i-' + d.key }, d.label), d.type === 'list'
         ? h('textarea', { id: 'i-' + d.key, name: 'i-' + d.key, rows: '3' }, (inp[d.key] || []).join('\n'))
@@ -225,6 +254,7 @@
       if (p[0] === 'c' && p[1]) {
         if (p[2] === 'collect') return await collect(p[1]);
         if (p[2] === 'assessment') return await assessment(p[1]);
+        if (p[2] === 'reports') return await reports(p[1]);
         if (p[2] === 'settings') return await settings(p[1]);
         if (p[2] === 'licensing') return await licensingView(p[1]);
         if (p[2] === 'imports') return await imports(p[1]);
