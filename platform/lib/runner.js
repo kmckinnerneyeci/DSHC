@@ -1,0 +1,144 @@
+'use strict';
+// Runs the read-only review toolkit (scripts/) for one customer on this computer and imports the result.
+// Only two scripts can be started: Test-ReviewAccess.ps1 (access check) and Start-PurviewReview.ps1 (collection).
+// Both use only Get-* style calls (see scripts/PurviewReview.Common.psm1); nothing here writes to a tenant.
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { pack } = require('./exportpack');
+const pkgLib = require('./package');
+const { httpError } = require('./store');
+
+const SCRIPTS = path.resolve(__dirname, '..', '..', 'scripts');
+const PWSH = process.env.PWSH_PATH || 'pwsh';
+const MODULE_DIR = process.env.PURVIEW_REVIEW_MODULES
+  || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'), 'PurviewReview', 'Modules');
+const WORKLOADS = new Set(['Graph', 'Exchange', 'SharePoint', 'Purview']);
+const UPN = /^[A-Za-z0-9._%+'#-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+const SPO = /^https:\/\/[A-Za-z0-9-]+-admin\.sharepoint\.(com|us|de|cn)\/?$/;
+// eslint-disable-next-line no-control-regex
+const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+const DEVICE = /(https:\/\/(?:microsoft\.com\/devicelogin|login\.microsoft\.com\/device|aka\.ms\/devicelogin)\S*)[\s\S]*?code\s+([A-Z0-9-]{6,})/i;
+const PRELUDE = '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $ProgressPreference = "SilentlyContinue"; ';
+const MAX_LINES = 20000;
+
+const label = (name) => (String(name).replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'Customer');
+
+function pwshEnv(extra) {
+  const env = { ...process.env, ...extra };
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PSMODULEPATH') || 'PSModulePath';
+  const parts = (env[key] || '').split(path.delimiter).filter(Boolean).filter((p) => p.toLowerCase() !== MODULE_DIR.toLowerCase());
+  env[key] = [MODULE_DIR, ...parts].join(path.delimiter);
+  return env;
+}
+
+// Builds the validated script name and arguments. Anything not listed here is rejected.
+function build(kind, customer, p, outRoot) {
+  const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
+  const mode = ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
+  const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
+  if (mode === 'devicecode') a.UseDeviceCode = true;
+  if (p.workloads !== undefined) {
+    if (!Array.isArray(p.workloads) || p.workloads.some((w) => !WORKLOADS.has(w))) throw httpError(400, 'Unknown workload.');
+    if (p.workloads.length) a[kind === 'access' ? 'Workload' : 'Phase'] = [...new Set(p.workloads)];
+  }
+  if (p.upn) { if (!UPN.test(p.upn)) throw httpError(400, 'Account is not a valid sign-in name.'); a.UserPrincipalName = p.upn; }
+  const spo = p.spoUrl || customer.spoAdminUrl;
+  if (spo) { if (!SPO.test(spo)) throw httpError(400, 'SharePoint admin URL is not in the expected format.'); a.SharePointAdminUrl = spo; }
+  if (kind === 'access') {
+    if (p.probe === true) a.Probe = true;
+    return { script: 'Test-ReviewAccess.ps1', args: a, env };
+  }
+  if (p.activityExplorer === true) { a.IncludeActivityExplorer = true; const d = Number(p.activityDays || 7); a.ActivityExplorerDays = Number.isInteger(d) && d >= 1 && d <= 30 ? d : 7; }
+  return { script: 'Start-PurviewReview.ps1', args: a, env };
+}
+
+// Newest export folder (has manifest.csv) under the run folder.
+function latestExport(outRoot) {
+  if (!fs.existsSync(outRoot)) return null;
+  const dirs = fs.readdirSync(outRoot, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(outRoot, d.name, 'manifest.csv')))
+    .map((d) => ({ d: path.join(outRoot, d.name), t: fs.statSync(path.join(outRoot, d.name)).mtimeMs })).sort((x, y) => y.t - x.t);
+  return dirs.length ? dirs[0].d : null;
+}
+
+class Runner {
+  constructor(store) { this.store = store; this.jobs = new Map(); }
+
+  start(customer, kind, params) {
+    if (!['access', 'collect'].includes(kind)) throw httpError(400, 'Unknown action.');
+    const busy = [...this.jobs.values()].find((j) => j.status === 'running');
+    if (busy) throw httpError(409, `"${busy.title}" for ${busy.customerName} is still running. Wait for it to finish, or cancel it, before starting another sign-in.`);
+    const runDir = path.join(this.store.dir(customer.id), 'runs', kind);
+    fs.mkdirSync(runDir, { recursive: true });
+    const spec = build(kind, customer, params || {}, runDir);
+    const env = pwshEnv({ ...spec.env, PRV_SCRIPT: path.join(SCRIPTS, spec.script), PRV_ARGS: JSON.stringify(spec.args) });
+    const job = {
+      id: crypto.randomBytes(6).toString('hex'), customerId: customer.id, customerName: customer.name, kind,
+      title: kind === 'access' ? 'Access check' : 'Collection', status: 'running', startedAt: new Date().toISOString(), endedAt: null,
+      exitCode: null, signIn: null, lines: [], imported: null, runDir,
+    };
+    this.jobs.set(job.id, job);
+    const child = spawn(PWSH, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', PRELUDE + '$a = $env:PRV_ARGS | ConvertFrom-Json -AsHashtable; & $env:PRV_SCRIPT @a'], { cwd: SCRIPTS, env, windowsHide: false });
+    job.child = child;
+    child.stdin.end();
+    for (const s of ['stdout', 'stderr']) {
+      let buf = ''; child[s].setEncoding('utf8');
+      child[s].on('data', (c) => { buf += c; const parts = buf.split(/\r?\n/); buf = parts.pop(); for (const l of parts) this.line(job, l, s); });
+      child[s].on('end', () => { if (buf) this.line(job, buf, s); });
+    }
+    child.on('error', (e) => { this.line(job, `Could not start ${PWSH}: ${e.message}. Install PowerShell 7.2 or later.`, 'stderr'); this.finish(job, -1); });
+    child.on('close', (code) => this.finish(job, code));
+    return this.pub(job, 0);
+  }
+
+  line(job, raw, stream) {
+    const text = raw.replace(ANSI, '');
+    if (job.lines.length < MAX_LINES) job.lines.push({ s: stream === 'stderr' ? 'err' : 'out', text });
+    const m = DEVICE.exec(job.lines.slice(-4).map((l) => l.text).join(' '));
+    if (m && (!job.signIn || job.signIn.code !== m[2])) job.signIn = { url: m[1].replace(/[.,;)]+$/, ''), code: m[2] };
+  }
+
+  finish(job, code) {
+    if (job.status !== 'running') return;
+    job.exitCode = code; job.signIn = null; job.endedAt = new Date().toISOString();
+    job.status = job.cancelled ? 'cancelled' : code === 0 ? 'succeeded' : 'failed';
+    if (job.kind === 'collect' && job.status !== 'cancelled') {
+      try { job.imported = this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; }
+      catch (e) { this.line(job, `Import failed: ${e.message}`, 'stderr'); }
+    }
+  }
+
+  // Turns the newest export folder into per-area packages for this customer; nothing is kept outside the data folder.
+  importRun(job) {
+    const dir = latestExport(job.runDir);
+    if (!dir) { this.line(job, 'No export folder was produced, so nothing was imported.', 'stderr'); return []; }
+    const customer = this.store.getCustomer(job.customerId);
+    const results = pack(dir, { tenantId: customer.tenantId }).map((p) => {
+      const errors = pkgLib.validate(p);
+      if (errors.length) return { ok: false, area: p.area, errors };
+      try { this.store.addPackage(customer.id, pkgLib.normalise(p)); return { ok: true, area: p.area, datasets: p.datasets.length }; }
+      catch (e) { return { ok: false, area: p.area, errors: [e.message] }; }
+    });
+    for (const r of results) this.line(job, r.ok ? `Imported ${r.area}: ${r.datasets} data sets.` : `Not imported ${r.area}: ${r.errors.join(' ')}`, r.ok ? 'stdout' : 'stderr');
+    return results;
+  }
+
+  cancel(id) {
+    const job = this.jobs.get(id); if (!job) throw httpError(404, 'Job not found.');
+    if (job.status !== 'running' || !job.child) return this.pub(job, 0);
+    job.cancelled = true;
+    if (process.platform === 'win32') spawn('taskkill', ['/PID', String(job.child.pid), '/T', '/F'], { windowsHide: true });
+    else job.child.kill('SIGTERM');
+    return this.pub(job, 0);
+  }
+
+  get(id, since) { const job = this.jobs.get(id); if (!job) throw httpError(404, 'Job not found.'); return this.pub(job, since); }
+  list(customerId) { return [...this.jobs.values()].filter((j) => j.customerId === customerId).map((j) => this.pub(j, j.lines.length)).reverse(); }
+  pub(job, since) {
+    return { id: job.id, customerId: job.customerId, kind: job.kind, title: job.title, status: job.status, startedAt: job.startedAt, endedAt: job.endedAt, exitCode: job.exitCode, signIn: job.signIn, imported: job.imported, total: job.lines.length, lines: job.lines.slice(Number(since) || 0) };
+  }
+}
+
+module.exports = { Runner, build, label, latestExport };

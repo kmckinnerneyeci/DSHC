@@ -56,7 +56,7 @@
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
+  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -172,10 +172,58 @@
     setView(h('h2', null, 'Settings'), form, msg);
   }
 
+  let poll = null;
+  async function collect(id) {
+    clearInterval(poll);
+    const [{ customer: c }, past] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/jobs`)]);
+    custNav(id, 'collect', c.name);
+    const log = h('pre', { class: 'log', tabindex: '0', 'aria-label': 'Run output' });
+    const status = h('div'); const sign = h('div'); const out = h('div');
+    const WL = ['Graph', 'Exchange', 'SharePoint', 'Purview'];
+    const form = h('form', { class: 'card' },
+      h('label', { for: 'r-mode' }, 'Sign-in method'),
+      h('select', { id: 'r-mode', name: 'signIn' }, [['browser', 'Browser window'], ['devicecode', 'Device code (shown here)'], ['wam', 'Windows account prompt']].map(([v, t]) => h('option', { value: v }, t))),
+      h('label', { for: 'r-upn' }, 'Account to sign in with (optional)'), h('input', { id: 'r-upn', name: 'upn', type: 'text', placeholder: 'admin@customer.com' }),
+      h('label', { for: 'r-spo' }, 'SharePoint admin URL'), h('input', { id: 'r-spo', name: 'spoUrl', type: 'url', value: c.spoAdminUrl || '', placeholder: 'https://contoso-admin.sharepoint.com' }),
+      h('fieldset', null, h('legend', null, 'Areas to include'), WL.map((w) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'w-' + w, checked: '' }), ` ${w}`))),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'probe' }), ' Access check: also probe each command (slower, more accurate)'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'activityExplorer' }), ' Collection: include Activity Explorer (last 7 days)'),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', onclick: (e) => go('access') }, 'Run access check'),
+        h('button', { type: 'button', class: 'alt', onclick: (e) => go('collect') }, 'Run collection and import')),
+      h('p', { class: 'small muted' }, 'Runs the read-only toolkit scripts on this computer, signed in as you. Nothing is changed in the tenant. A sign-in window or code appears here; complete it before the run times out. Collected data is imported into this customer automatically.'));
+    const fd = () => { const f = Object.fromEntries(new FormData(form)); const w = WL.filter((x) => f['w-' + x]); return { signIn: f.signIn, upn: f.upn || undefined, spoUrl: f.spoUrl || undefined, workloads: w, probe: !!f.probe, activityExplorer: !!f.activityExplorer }; };
+    let jobId = null, seen = 0;
+    const tick = async () => {
+      let j; try { j = await api('GET', `/api/jobs/${jobId}?since=${seen}`); } catch (e) { clearInterval(poll); status.replaceChildren(h('div', { class: 'msg bad' }, e.message)); return; }
+      const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+      for (const l of j.lines) log.append(h('div', { class: l.s }, l.text));
+      seen = j.total; if (stick) log.scrollTop = log.scrollHeight;
+      status.replaceChildren(h('div', { class: `msg ${j.status === 'succeeded' ? 'ok' : j.status === 'running' ? '' : 'bad'}` }, `${j.title}: ${j.status}`, j.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => api('POST', `/api/jobs/${jobId}/cancel`) }, 'Cancel') : null));
+      sign.replaceChildren(...(j.signIn ? [h('div', { class: 'msg' }, 'Sign in at ', h('a', { href: j.signIn.url, target: '_blank', rel: 'noopener noreferrer' }, j.signIn.url), ' and enter code ', h('b', null, j.signIn.code))] : []));
+      if (j.status !== 'running') {
+        clearInterval(poll);
+        if (j.imported) out.replaceChildren(...j.imported.map((x) => h('div', { class: `msg ${x.ok ? 'ok' : 'bad'}` }, x.ok ? `${x.area}: imported ${x.datasets} data sets.` : `${x.area}: ${x.errors.join(' ')}`)), h('a', { href: `#/c/${id}/assessment` }, 'View baseline assessment'));
+      }
+    };
+    const go = async (kind) => {
+      log.replaceChildren(); out.replaceChildren(); seen = 0; clearInterval(poll);
+      try { const j = await api('POST', `/api/customers/${id}/run`, { kind, ...fd() }); jobId = j.id; await tick(); poll = setInterval(tick, 1500); }
+      catch (e) { status.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    };
+    setView(h('h2', null, 'Access check and collection'),
+      h('p', { class: 'muted' }, 'Run the access check first to see which areas this account can collect, then run the collection. Each run is imported into this customer so later runs can be compared. To collect from a different engineer, use Collection and imports.'),
+      form, status, sign, log, out,
+      h('h3', null, 'Runs since the server started'),
+      past.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Run', 'Started', 'Result'].map((x) => h('th', null, x)))), h('tbody', null, past.map((p) => h('tr', null, h('td', null, p.title), h('td', null, when(p.startedAt)), h('td', null, p.status)))))) : h('p', { class: 'muted' }, 'None yet.'));
+  }
+
   async function route() {
+    clearInterval(poll);
     const p = location.hash.replace(/^#\/?/, '').split('/');
     try {
       if (p[0] === 'c' && p[1]) {
+        if (p[2] === 'collect') return await collect(p[1]);
         if (p[2] === 'assessment') return await assessment(p[1]);
         if (p[2] === 'settings') return await settings(p[1]);
         if (p[2] === 'licensing') return await licensingView(p[1]);

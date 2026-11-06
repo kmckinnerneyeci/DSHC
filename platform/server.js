@@ -3,7 +3,8 @@
 /*
   Purview Review platform (local first). Zero dependencies.
   Customers are persistent projects; collection packages from any engineer are imported into them; the
-  snapshot and licensing review are derived from what has been imported. Read-only: it never talks to a tenant.
+  snapshot and licensing review are derived from what has been imported. The access check and collection
+  run the read-only toolkit scripts on this computer (lib/runner.js); the server itself never calls a tenant.
 
   Safety: 127.0.0.1 only, Host header check, random API token printed at start-up, size-limited bodies,
   data stored outside the repo (default %USERPROFILE%\PurviewPlatformData).
@@ -20,6 +21,7 @@ const pkgLib = require('./lib/package');
 const snapshot = require('./lib/snapshot');
 const licensing = require('./lib/licensing');
 const checks = require('./lib/checks');
+const { Runner } = require('./lib/runner');
 
 const MAX_BODY = 100 * 1024 * 1024;
 const PUBLIC = path.join(__dirname, 'public');
@@ -27,6 +29,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0 }) {
   const store = new Store(dataDir);
+  const runner = new Runner(store);
 
   const view = (id) => {
     const customer = store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
@@ -76,6 +79,13 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
       return send(res, 200, checks.run(get, v.customer, licensing.review(get)));
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/run$/)) && req.method === 'POST') {
+      const b = await body(req);
+      return send(res, 202, runner.start(view(r[1]).customer, b.kind, b));
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/jobs$/)) && req.method === 'GET') { view(r[1]); return send(res, 200, runner.list(r[1])); }
+    if ((r = m(/^\/api\/jobs\/([a-f0-9]+)$/)) && req.method === 'GET') return send(res, 200, runner.get(r[1], url.searchParams.get('since')));
+    if ((r = m(/^\/api\/jobs\/([a-f0-9]+)\/cancel$/)) && req.method === 'POST') return send(res, 200, runner.cancel(r[1]));
     if (req.method === 'GET' && url.pathname === '/api/tiers') return send(res, 200, { tiers: checks.TIERS.tiers, inputs: checks.TIERS.inputs });
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/baseline$/)) && req.method === 'POST') {
       const v = view(r[1]);
