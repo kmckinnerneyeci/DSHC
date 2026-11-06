@@ -19,3 +19,6 @@ node_modules/
 ReviewRequests/
 AccessPreflight/
 external/purview-health-check/tests/output/
+
+# Customer-specific Environment Review narrative (policy names)
+tools/env-review/data/
