@@ -75,6 +75,11 @@ input[type=search]{width:min(320px,100%)}
 .stage .n{display:inline-block;background:var(--muted);color:#fff;border-radius:50%;width:26px;height:26px;text-align:center;line-height:26px;font-weight:700;margin-right:6px}
 .progress{display:flex;gap:4px;margin:10px 0 0}.progress span{flex:1;height:6px;border-radius:3px;background:var(--line)}.progress span.on{background:var(--muted)}
 .sdetail{margin-top:14px;border-left:5px solid var(--muted)}
+.sdetail .sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.sdetail h5{margin:0 0 4px;color:var(--accent);font-size:.9rem}
+.sdetail p,.sdetail ul{margin:0;font-size:.9rem}
+.stage .tag{font-size:.78rem;letter-spacing:.04em}
+.stage p{margin:6px 0 0;font-size:.88rem;color:var(--sub)}
 .sdetail .note{margin-top:12px;padding:8px 12px;background:var(--chip);border-radius:6px;font-size:.88rem}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;background:var(--s1)}
 .cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}

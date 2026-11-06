@@ -362,19 +362,30 @@
     M.rollout.forEach(function (r, i) {
       var b = el('button', { type: 'button', 'class': 'stage', 'aria-pressed': String(i === stageSel) });
       var h = el('h4'); add(h, el('span', { 'class': 'n' }, String(i + 1)), document.createTextNode(r.stage));
-      b.appendChild(h); b.addEventListener('click', function () { stageSel = i; renderRollout(); }); g.appendChild(b);
+      b.appendChild(h); if (r.tag) b.appendChild(el('div', { 'class': 'sub tag' }, r.tag.toUpperCase())); b.appendChild(p(r.what)); b.addEventListener('click', function () { stageSel = i; renderRollout(); }); g.appendChild(b);
     });
     s.appendChild(g);
     var pg = el('div', { 'class': 'progress', 'aria-hidden': 'true' }); M.rollout.forEach(function (r, i) { pg.appendChild(el('span', { 'class': i <= stageSel ? 'on' : '' })); }); s.appendChild(pg);
     var r = M.rollout[stageSel], d = el('div', { 'class': 'card sdetail' });
-    add(d, el('h3', null, 'Stage ' + (stageSel + 1) + ': ' + r.stage), p(r.what), el('div', { 'class': 'note' }, r.detail));
+    d.appendChild(el('h3', null, 'Stage ' + (stageSel + 1) + ': ' + r.stage));
+    var sg = el('div', { 'class': 'sgrid' });
+    function box(ttl, body) {
+      if (!body || (Array.isArray(body) && !body.length)) return;
+      var q = el('div'); q.appendChild(el('h5', null, ttl));
+      if (Array.isArray(body)) { var u = el('ul'); body.forEach(function (i) { u.appendChild(el('li', null, i)); }); q.appendChild(u); } else q.appendChild(p(body));
+      sg.appendChild(q);
+    }
+    box('What users experience', r.users); box('Where alerts go', r.alerts); box('What to review', r.review); box('Ready to move on when', r.exit); box('Who approves', r.owner);
+    d.appendChild(sg); d.appendChild(el('div', { 'class': 'note' }, r.detail));
     var nav = el('p');
     if (stageSel > 0) { var pv = el('button', { type: 'button', 'class': 'btn' }, '\u2190 ' + M.rollout[stageSel - 1].stage); pv.addEventListener('click', function () { stageSel--; renderRollout(); }); nav.appendChild(pv); }
     if (stageSel < M.rollout.length - 1) { var nx = el('button', { type: 'button', 'class': 'btn' }, M.rollout[stageSel + 1].stage + ' \u2192'); nx.style.marginLeft = '8px'; nx.addEventListener('click', function () { stageSel++; renderRollout(); }); nav.appendChild(nx); }
     d.appendChild(nav); s.appendChild(d);
+    if (M.rolloutRules && M.rolloutRules.length) { s.appendChild(el('h3', null, 'Working rules')); var ru = el('ul'); M.rolloutRules.forEach(function (x) { ru.appendChild(el('li', null, x)); }); s.appendChild(ru); }
     add(s, el('h3', null, 'Decisions needed'));
     var l = el('div', { 'class': 'flist' });
-    M.decisions.forEach(function (x) { l.appendChild(xcard({ title: x.text, chips: [x.answered === null ? chip('Workshop', 'Workshop') : x.answered ? chip('pass', 'Recorded') : chip('warn', 'Open')] })); });
+    M.decisions.forEach(function (x) { l.appendChild(xcard({ title: x.text, chips: [x.answered === null ? chip('Workshop', 'Workshop') : x.answered ? chip('pass', 'Recorded') : chip('warn', 'Open')],
+        rows: [['Status', x.answered === null ? 'To be agreed with the customer in the taxonomy workshop. There is nothing to record in the platform.' : x.answered ? 'Recorded for this customer.' : 'Not yet recorded. Capture the answer on the customer Settings page.'], ['Recorded answer', x.value], ['Where it is recorded', x.inputLabel ? 'Customer input: ' + x.inputLabel : null], ['Decision owner', 'Customer compliance, legal and business owners, with the ECI consultant.']] })); });
     s.appendChild(l);
   }
 
