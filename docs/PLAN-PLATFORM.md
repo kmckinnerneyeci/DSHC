@@ -44,6 +44,25 @@ Goal: move from independent local runs to an Azure-hosted service where each cus
 ## Order
 Phase 4 (started), then 0, 1, 2, 3, 5.
 
-## Status: first slice built
+## Status: feature parity reached with the original ui/ app
 
-The platform/ app now provides customer projects, JSON package import, stored per-area snapshots with gap-fill, baseline marking and a Licensing review (see platform/README.md). Next: native package output from the PowerShell collectors (including a per-user licence assignment collector, which needs a toolkit version bump), then Phase 1 comparison and trend.
+Built in platform/ (see platform/README.md):
+- Customer projects, JSON package import, per-area snapshots with gap-fill, baseline marking.
+- Licensing review and tier-based assessment (Essentials, Standard, Advanced, Regulated).
+- Per-customer Baseline Catalog report (HTML and Word) with a tailorable label plan.
+- Collection runner: access check, full collection and access-scoped collection, with results grouped by role.
+- Read-only review request packages for engineers with access, downloadable as a zip.
+- Executive report (HTML and Word) plus the analysis and baseline-check tools, run from a snapshot.
+- Server-side only; the Setup page was dropped.
+
+Outside the app: tools/env-review/ holds the Environment Review generators (HTML and Word). Findings are hand-authored per customer in a git-ignored data/ file, and they are not yet wired into the Reports page.
+
+Next, in order:
+1. Phase 1 comparison to baseline and previous run, with stable finding IDs and score trend.
+2. Generate Environment Review findings from the assessment checks so it can be exported from the app.
+3. Per-user licence assignment collector (needs a toolkit version bump).
+4. Advanced-tier vertical packages.
+5. Fleet view across customers.
+6. Phase 5: Entra auth, Azure hosting, audit trail, CI.
+
+Not yet verified: access-scoped collection against a live tenant.
