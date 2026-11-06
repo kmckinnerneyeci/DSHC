@@ -1,0 +1,90 @@
+'use strict';
+// File-backed store. Layout is shaped so each method can later move to Azure Table/Blob storage unchanged:
+//   customers/<id>/customer.json
+//   customers/<id>/packages/<area>/<stamp>-<rand>.json   (every import is kept as history)
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { isArea } = require('./areas');
+const { GUID } = require('./package');
+
+const ID = /^[a-z0-9][a-z0-9-]{2,63}$/;
+const FILE = /^[0-9TZ.-]+-[a-f0-9]{8}\.json$/;
+
+class Store {
+  constructor(root) { this.root = path.resolve(root); fs.mkdirSync(path.join(this.root, 'customers'), { recursive: true }); }
+
+  dir(id) { if (!ID.test(id)) throw httpError(400, 'Invalid customer id.'); return path.join(this.root, 'customers', id); }
+  writeJson(file, obj) { fs.mkdirSync(path.dirname(file), { recursive: true }); const t = `${file}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify(obj, null, 2)); fs.renameSync(t, file); }
+  readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
+
+  listCustomers() {
+    const base = path.join(this.root, 'customers');
+    return fs.readdirSync(base).filter((n) => ID.test(n)).map((n) => this.getCustomer(n)).filter(Boolean)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  getCustomer(id) { return this.readJson(path.join(this.dir(id), 'customer.json')); }
+
+  createCustomer(f) {
+    const name = String(f.name || '').trim();
+    if (!name || name.length > 120) throw httpError(400, 'Customer name is required (up to 120 characters).');
+    if (!GUID.test(String(f.tenantId || ''))) throw httpError(400, 'Tenant ID must be a GUID.');
+    const tenantId = f.tenantId.toLowerCase();
+    if (this.listCustomers().some((c) => c.tenantId === tenantId)) throw httpError(409, 'A customer with this tenant ID already exists.');
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'customer';
+    const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
+    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl), primaryDomain: str(f.primaryDomain, 120), contacts: str(f.contacts, 500), notes: str(f.notes, 2000), createdAt: new Date().toISOString(), baseline: null };
+    this.writeJson(path.join(this.dir(id), 'customer.json'), customer);
+    return customer;
+  }
+  updateCustomer(id, f) {
+    const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+    if (f.name !== undefined) { const n = String(f.name).trim(); if (!n || n.length > 120) throw httpError(400, 'Invalid name.'); c.name = n; }
+    if (f.spoAdminUrl !== undefined) c.spoAdminUrl = cleanUrl(f.spoAdminUrl);
+    for (const k of ['primaryDomain', 'contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], k === 'primaryDomain' ? 120 : 2000);
+    this.writeJson(path.join(this.dir(id), 'customer.json'), c);
+    return c;
+  }
+
+  // A package is accepted only for the customer whose tenant ID it carries.
+  addPackage(id, pkg, via = 'imported') {
+    const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+    if (pkg.tenantId !== c.tenantId) throw httpError(409, `Package is for tenant ${pkg.tenantId}, but this customer is ${c.tenantId}. Nothing was imported.`);
+    const file = `${new Date().toISOString().replace(/[:]/g, '-')}-${crypto.randomBytes(4).toString('hex')}.json`;
+    this.writeJson(path.join(this.dir(id), 'packages', pkg.area, file), { ...pkg, import: { via, importedAt: new Date().toISOString() } });
+    return { area: pkg.area, file };
+  }
+  packageFiles(id, area) {
+    if (!isArea(area)) throw httpError(400, 'Unknown area.');
+    const d = path.join(this.dir(id), 'packages', area);
+    return fs.existsSync(d) ? fs.readdirSync(d).filter((n) => FILE.test(n)).sort() : [];
+  }
+  readPackage(id, area, file) {
+    if (!isArea(area) || !FILE.test(file)) throw httpError(400, 'Invalid package reference.');
+    return this.readJson(path.join(this.dir(id), 'packages', area, file));
+  }
+  allPackages(id) {
+    const out = [];
+    for (const { id: area } of require('./areas').AREAS) for (const file of this.packageFiles(id, area)) { const p = this.readPackage(id, area, file); if (p) out.push({ ...p, _file: file }); }
+    return out;
+  }
+
+  // Baseline = the set of packages that were current when the consultant marked it.
+  setBaseline(id, refs) {
+    const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+    c.baseline = { setAt: new Date().toISOString(), refs };
+    this.writeJson(path.join(this.dir(id), 'customer.json'), c);
+    return c;
+  }
+}
+
+function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
+function str(v, max) { return v === undefined || v === null ? '' : String(v).trim().slice(0, max); }
+function cleanUrl(v) {
+  const s = str(v, 300); if (!s) return '';
+  let u; try { u = new URL(s); } catch { throw httpError(400, 'SharePoint admin URL is not a valid URL.'); }
+  if (u.protocol !== 'https:') throw httpError(400, 'SharePoint admin URL must use https.');
+  return u.origin;
+}
+
+module.exports = { Store, httpError };

@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+'use strict';
+/*
+  Purview Review platform (local first). Zero dependencies.
+  Customers are persistent projects; collection packages from any engineer are imported into them; the
+  snapshot and licensing review are derived from what has been imported. Read-only: it never talks to a tenant.
+
+  Safety: 127.0.0.1 only, Host header check, random API token printed at start-up, size-limited bodies,
+  data stored outside the repo (default %USERPROFILE%\PurviewPlatformData).
+  Usage: node server.js [--port 8780] [--data <folder>]
+*/
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { Store, httpError } = require('./lib/store');
+const { AREAS } = require('./lib/areas');
+const pkgLib = require('./lib/package');
+const snapshot = require('./lib/snapshot');
+const licensing = require('./lib/licensing');
+
+const MAX_BODY = 100 * 1024 * 1024;
+const PUBLIC = path.join(__dirname, 'public');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+
+function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0 }) {
+  const store = new Store(dataDir);
+
+  const view = (id) => {
+    const customer = store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
+    const packages = store.allPackages(id);
+    return { customer, packages, snap: snapshot.build(packages) };
+  };
+  const slim = (snap) => ({ ...snap, areas: Object.fromEntries(Object.entries(snap.areas).map(([k, a]) => [k, a])) });
+
+  async function route(req, res, url) {
+    const m = (re) => url.pathname.match(re);
+    let r;
+    if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
+    if (req.method === 'GET' && url.pathname === '/api/customers') {
+      return send(res, 200, store.listCustomers().map((c) => {
+        const s = snapshot.build(store.allPackages(c.id));
+        const areas = Object.values(s.areas);
+        return { ...c, coverage: { current: areas.filter((a) => a.state === 'current').length, partial: areas.filter((a) => ['partial', 'stale'].includes(a.state)).length, missing: areas.filter((a) => ['missing', 'failed'].includes(a.state)).length, total: areas.length } };
+      }));
+    }
+    if (req.method === 'POST' && url.pathname === '/api/customers') return send(res, 201, store.createCustomer(await body(req)));
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)$/))) {
+      if (req.method === 'GET') { const v = view(r[1]); return send(res, 200, { customer: v.customer, snapshot: slim(v.snap) }); }
+      if (req.method === 'PATCH') return send(res, 200, store.updateCustomer(r[1], await body(req)));
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/import$/)) && req.method === 'POST') {
+      const raw = await body(req);
+      const list = Array.isArray(raw) ? raw : [raw];
+      const results = list.map((p) => {
+        const errors = pkgLib.validate(p);
+        if (errors.length) return { ok: false, area: p && p.area, errors };
+        try { const out = store.addPackage(r[1], pkgLib.normalise(p)); return { ok: true, area: out.area, datasets: p.datasets.length }; }
+        catch (e) { if (!e.status) throw e; return { ok: false, area: p.area, errors: [e.message] }; }
+      });
+      return send(res, results.some((x) => x.ok) ? 200 : 422, { results });
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/imports$/)) && req.method === 'GET') {
+      const v = view(r[1]);
+      return send(res, 200, v.packages.map((p) => ({ area: p.area, collectedAt: p.collectedAt, collector: p.collector.account, toolkitVersion: p.toolkitVersion, importedAt: p.import && p.import.importedAt, datasets: p.datasets.length, failed: p.datasets.filter((d) => d.status !== 'Success').length }))
+        .sort((a, b) => String(b.importedAt).localeCompare(String(a.importedAt))));
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/licensing$/)) && req.method === 'GET') {
+      const v = view(r[1]);
+      return send(res, 200, licensing.review((area, name) => snapshot.dataFor(v.packages, v.snap, area, name)));
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/baseline$/)) && req.method === 'POST') {
+      const v = view(r[1]);
+      const refs = {};
+      for (const a of Object.values(v.snap.areas)) for (const d of Object.values(a.datasets)) if (d.status === 'Success') refs[`${a.id}/${d.name}`] = d.pkg;
+      if (!Object.keys(refs).length) throw httpError(409, 'Import at least one package before setting a baseline.');
+      return send(res, 200, store.setBaseline(r[1], refs));
+    }
+    throw httpError(404, 'Not found.');
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const host = (req.headers.host || '').split(':')[0];
+      if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host.' });
+      const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname.startsWith('/api/')) {
+        const given = Buffer.from(String(req.headers['x-platform-token'] || ''));
+        const want = Buffer.from(token);
+        if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'Missing or invalid token.' });
+        return await route(req, res, url);
+      }
+      if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
+      const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname).replace(/^([/\\])+/, ''));
+      if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !TYPES[path.extname(file)]) return send(res, 404, { error: 'Not found.' });
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" });
+      fs.createReadStream(file).pipe(res);
+    } catch (e) {
+      if (e.status) return send(res, e.status, { error: e.message });
+      console.error(e); send(res, 500, { error: 'Unexpected error.' });
+    }
+  });
+  return { server, token, store, listen: () => new Promise((ok) => server.listen(port, '127.0.0.1', () => ok(server.address().port))) };
+}
+
+function send(res, status, obj) {
+  const b = JSON.stringify(obj);
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+  res.end(b);
+}
+function body(req) {
+  return new Promise((ok, fail) => {
+    const chunks = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > MAX_BODY) { fail(httpError(413, 'Body too large.')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { ok(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { fail(httpError(400, 'Body must be JSON.')); } });
+    req.on('error', fail);
+  });
+}
+
+module.exports = { create };
+
+if (require.main === module) {
+  const a = process.argv.slice(2);
+  const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
+  const app = create({ dataDir: opt('--data', process.env.PURVIEW_PLATFORM_DATA || path.join(os.homedir(), 'PurviewPlatformData')), port: Number(opt('--port', 8780)) });
+  app.listen().then((p) => console.log(`Purview platform: http://127.0.0.1:${p}/#token=${app.token}`));
+}

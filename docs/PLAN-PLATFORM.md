@@ -43,3 +43,7 @@ Goal: move from independent local runs to an Azure-hosted service where each cus
 
 ## Order
 Phase 4 (started), then 0, 1, 2, 3, 5.
+
+## Status: first slice built
+
+The platform/ app now provides customer projects, JSON package import, stored per-area snapshots with gap-fill, baseline marking and a Licensing review (see platform/README.md). Next: native package output from the PowerShell collectors (including a per-user licence assignment collector, which needs a toolkit version bump), then Phase 1 comparison and trend.

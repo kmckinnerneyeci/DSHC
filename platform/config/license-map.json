@@ -1,0 +1,14 @@
+{
+  "_note": "A feature is licensed when the tenant has the listed service plan in an enabled SKU, or a SKU whose part number contains a listed string. Service plan names change over time; verify against the Microsoft licensing service plan reference and adjust here. 'configuredBy' ties a feature to a collected dataset so the review can show configuration that has no matching licence and licences with nothing configured.",
+  "features": [
+    { "id": "AdvancedInfoProtection", "label": "Advanced information protection (auto-labeling, trainable classifiers)", "servicePlans": ["MIP_S_CLP2", "ML_CLASSIFICATION"], "skuContains": [], "configuredBy": { "area": "InfoProtection", "dataset": "AutoLabelPolicies", "what": "auto-labeling policies" } },
+    { "id": "TeamsDlp", "label": "DLP for Teams chats and channels", "servicePlans": ["COMMUNICATIONS_DLP"], "skuContains": [] },
+    { "id": "EndpointDlp", "label": "Endpoint DLP", "servicePlans": ["MICROSOFTENDPOINTDLP"], "skuContains": [] },
+    { "id": "AuditPremium", "label": "Audit (Premium)", "servicePlans": ["M365_ADVANCED_AUDITING"], "skuContains": [], "configuredBy": { "area": "Audit", "dataset": "AuditRetentionPolicies", "what": "audit retention policies" } },
+    { "id": "InsiderRisk", "label": "Insider Risk Management", "servicePlans": ["INSIDER_RISK", "INSIDER_RISK_MANAGEMENT"], "skuContains": [], "configuredBy": { "area": "Risk", "dataset": "InsiderRiskPolicies", "what": "Insider Risk policies" } },
+    { "id": "CommCompliance", "label": "Communication Compliance", "servicePlans": ["MICROSOFT_COMMUNICATION_COMPLIANCE", "COMMUNICATIONS_COMPLIANCE"], "skuContains": [], "configuredBy": { "area": "Risk", "dataset": "CommCompliancePolicies", "what": "Communication Compliance policies" } },
+    { "id": "EntraP1", "label": "Microsoft Entra ID P1", "servicePlans": ["AAD_PREMIUM", "AAD_PREMIUM_P2"], "skuContains": [] },
+    { "id": "EntraP2", "label": "Microsoft Entra ID P2", "servicePlans": ["AAD_PREMIUM_P2"], "skuContains": [] },
+    { "id": "Copilot", "label": "Microsoft 365 Copilot", "servicePlans": [], "skuContains": ["COPILOT"] }
+  ]
+}
