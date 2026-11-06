@@ -15,6 +15,7 @@ const SCRIPTS = path.resolve(__dirname, '..', '..', 'scripts');
 const PWSH = process.env.PWSH_PATH || 'pwsh';
 const MODULE_DIR = process.env.PURVIEW_REVIEW_MODULES
   || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'), 'PurviewReview', 'Modules');
+const ACCESS = require('../../scripts/access-catalog.json');
 const WORKLOADS = new Set(['Graph', 'Exchange', 'SharePoint', 'Purview']);
 const UPN = /^[A-Za-z0-9._%+'#-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 const SPO = /^https:\/\/[A-Za-z0-9-]+-admin\.sharepoint\.(com|us|de|cn)\/?$/;
@@ -35,7 +36,43 @@ function pwshEnv(extra) {
 }
 
 // Builds the validated script name and arguments. Anything not listed here is rejected.
+function buildRequest(customer, p, outRoot) {
+  const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
+  const text = (v, name, max) => {
+    if (v === undefined || v === null || v === '') return null;
+    if (typeof v !== 'string' || v.length > max || /[\u0000-\u001f]/.test(v)) throw httpError(400, `${name} is not valid.`);
+    return v;
+  };
+  const by = text(p.requestedBy, 'Requested by', 200); if (by) a.RequestedBy = by;
+  const ret = text(p.returnInstructions, 'Return instructions', 500); if (ret) a.ReturnInstructions = ret;
+  if (p.includeOptional === true) a.IncludeOptional = true;
+  const pick = (list, known, what) => {
+    if (!Array.isArray(list) || !list.length) throw httpError(400, `Choose at least one ${what}.`);
+    if (list.some((x) => typeof x !== 'string' || !known.has(x))) throw httpError(400, `Unknown ${what}.`);
+    return [...new Set(list)];
+  };
+  if (p.source === 'all') a.All = true;
+  else if (p.source === 'bundles') a.Bundle = pick(p.bundles, new Set(ACCESS.roleBundles.map((b) => b.id)), 'role');
+  else if (p.source === 'checks') a.CheckId = pick(p.checks, new Set(ACCESS.checks.map((c) => c.id)), 'check');
+  else throw httpError(400, 'Choose what to request.');
+  return { script: 'New-ReadOnlyReviewRequest.ps1', args: a, env: {} };
+}
+
+// Request package folders (RR-*) under a run folder; the KEEP-LOCAL lookup folders are never listed.
+function listRequests(runDir) {
+  if (!fs.existsSync(runDir)) return [];
+  return fs.readdirSync(runDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && /^RR-[A-Za-z0-9._-]+$/.test(d.name) && !/KEEP-LOCAL$/i.test(d.name) && fs.existsSync(path.join(runDir, d.name, 'Invoke-ReadOnlyReviewRequest.ps1')))
+    .map((d) => {
+      const dir = path.join(runDir, d.name);
+      const readme = fs.existsSync(path.join(dir, 'README.md')) ? fs.readFileSync(path.join(dir, 'README.md'), 'utf8') : '';
+      const sha = fs.existsSync(path.join(dir, 'SHA256.txt')) ? fs.readFileSync(path.join(dir, 'SHA256.txt'), 'utf8').trim().split(/\s+/)[0] : '';
+      return { name: d.name, role: (/^# .*?:\s*(.+)$/m.exec(readme) || [])[1] || '', sha256: sha, createdAt: fs.statSync(dir).mtime.toISOString() };
+    }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 function build(kind, customer, p, outRoot) {
+  if (kind === 'requests') return buildRequest(customer, p, outRoot);
   const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
   const mode = ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
   const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
@@ -67,8 +104,9 @@ class Runner {
   constructor(store) { this.store = store; this.jobs = new Map(); }
 
   start(customer, kind, params) {
-    if (!['access', 'collect'].includes(kind)) throw httpError(400, 'Unknown action.');
-    const busy = [...this.jobs.values()].find((j) => j.status === 'running');
+    if (!['access', 'collect', 'requests'].includes(kind)) throw httpError(400, 'Unknown action.');
+    // Building request packages needs no sign-in, so it never waits for a sign-in run.
+    const busy = kind === 'requests' ? null : [...this.jobs.values()].find((j) => j.status === 'running' && j.kind !== 'requests');
     if (busy) throw httpError(409, `"${busy.title}" for ${busy.customerName} is still running. Wait for it to finish, or cancel it, before starting another sign-in.`);
     const runDir = path.join(this.store.dir(customer.id), 'runs', kind);
     fs.mkdirSync(runDir, { recursive: true });
@@ -76,7 +114,7 @@ class Runner {
     const env = pwshEnv({ ...spec.env, PRV_SCRIPT: path.join(SCRIPTS, spec.script), PRV_ARGS: JSON.stringify(spec.args) });
     const job = {
       id: crypto.randomBytes(6).toString('hex'), customerId: customer.id, customerName: customer.name, kind,
-      title: kind === 'access' ? 'Access check' : 'Collection', status: 'running', startedAt: new Date().toISOString(), endedAt: null,
+      title: { access: 'Access check', collect: 'Collection', requests: 'Review request package' }[kind], status: 'running', startedAt: new Date().toISOString(), endedAt: null,
       exitCode: null, signIn: null, lines: [], imported: null, runDir,
     };
     this.jobs.set(job.id, job);
@@ -141,4 +179,4 @@ class Runner {
   }
 }
 
-module.exports = { Runner, build, label, latestExport };
+module.exports = { Runner, build, label, latestExport, listRequests };

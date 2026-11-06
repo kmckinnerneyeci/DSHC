@@ -67,6 +67,10 @@ Learn verification (Nov 2026): DLP simulation alerts staying out of the alerts c
 
 The **Reports** page builds a customer-specific version of the "Purview Baseline Catalog: Label Posture and DLP Controls" document from the stored snapshot: label posture, DLP controls, lifecycle and oversight, rollout and decisions, licensing and Evidence. Download it as a self-contained HTML file (dark mode, print to PDF) or a Word document (needs Python on this computer; `tools/build_catalog_docx.py`). The catalog content lives in `config/catalog.json`. The label set is a baseline you can tailor per customer on **Settings** (untick baseline labels, add customer labels); left-out labels are listed in the report.
 
+## Review requests (for an engineer with different access)
+
+The **Review requests** page builds a read-only request package (`scripts\New-ReadOnlyReviewRequest.ps1`) by role, by specific checks, or for everything requestable. It needs no sign-in. Download the zip, send it to the engineer who has the access, then import what they return on **Collection and imports**. The local lookup folder (`...-KEEP-LOCAL`) is never offered for download.
+
 ## Access check and collection (run from the customer page)
 
 The **Access check and collection** page runs the read-only toolkit scripts (`scripts\Test-ReviewAccess.ps1` and `scripts\Start-PurviewReview.ps1`) on this computer, signed in as the engineer, using the customer's stored tenant label and SharePoint admin URL. Output streams to the page, device-code sign-in details are shown when requested, and a finished collection is converted into packages and imported into the customer automatically, so the snapshot and assessment update straight away. One sign-in run at a time; runs can be cancelled. Requires PowerShell 7.2+ and the toolkit modules (install them with the original `ui` app's module installer if missing). Raw run output stays in the data folder under `customers\<id>\runs`. Anyone who cannot sign in to the tenant still uses **Collection and imports** with a package from another engineer.

@@ -23,7 +23,9 @@ const licensing = require('./lib/licensing');
 const checks = require('./lib/checks');
 const catalogLib = require('./lib/catalog');
 const { execFile } = require('child_process');
-const { Runner } = require('./lib/runner');
+const { Runner, listRequests } = require('./lib/runner');
+const { makeZip } = require('./lib/zip');
+const ACCESS = require('../scripts/access-catalog.json');
 
 const MAX_BODY = 100 * 1024 * 1024;
 const PUBLIC = path.join(__dirname, 'public');
@@ -107,6 +109,22 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         return res.end(b);
       } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/requests$/)) && req.method === 'GET') {
+      view(r[1]);
+      return send(res, 200, listRequests(path.join(store.dir(r[1]), 'runs', 'requests')));
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/requests\/(RR-[A-Za-z0-9._-]+)\.zip$/)) && req.method === 'GET') {
+      view(r[1]);
+      const root = path.join(store.dir(r[1]), 'runs', 'requests');
+      const found = listRequests(root).find((x) => x.name === r[2]);
+      if (!found) throw httpError(404, 'Request package not found.');
+      const b = makeZip(path.join(root, found.name), found.name);
+      res.writeHead(200, { 'content-type': 'application/zip', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${found.name}.zip"` });
+      return res.end(b);
+    }
+    if (req.method === 'GET' && url.pathname === '/api/access-catalog') {
+      return send(res, 200, { roleBundles: ACCESS.roleBundles.map((b) => ({ id: b.id, title: b.title, explanation: b.explanation })), checks: ACCESS.checks.filter((c) => c.requestable).map((c) => ({ id: c.id, title: c.title, area: c.area, bundle: c.bundle })) });
+    }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/run$/)) && req.method === 'POST') {
       const b = await body(req);
       return send(res, 202, runner.start(view(r[1]).customer, b.kind, b));
@@ -131,7 +149,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host.' });
       const url = new URL(req.url, 'http://127.0.0.1');
       if (url.pathname.startsWith('/api/')) {
-        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/catalog\.(html|docx)$/.test(url.pathname) ? url.searchParams.get('token') : '');
+        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/(catalog\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
         if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'Missing or invalid token.' });

@@ -56,7 +56,7 @@
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
+  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/requests`, 'Review requests', 'requests'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -247,6 +247,48 @@
       past.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Run', 'Started', 'Result'].map((x) => h('th', null, x)))), h('tbody', null, past.map((p) => h('tr', null, h('td', null, p.title), h('td', null, when(p.startedAt)), h('td', null, p.status)))))) : h('p', { class: 'muted' }, 'None yet.'));
   }
 
+  async function requests(id) {
+    clearInterval(poll);
+    const [{ customer: c }, cat, list] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/access-catalog'), api('GET', `/api/customers/${id}/requests`)]);
+    custNav(id, 'requests', c.name);
+    const msg = h('div'); const listBox = h('div');
+    const src = h('select', { id: 'q-src' }, [['bundles', 'By role (recommended)'], ['all', 'Everything requestable'], ['checks', 'Specific checks']].map(([v, t]) => h('option', { value: v }, t)));
+    const bundles = h('fieldset', null, h('legend', null, 'Roles'), cat.roleBundles.map((b) => h('label', { class: 'chk', title: b.explanation }, h('input', { type: 'checkbox', name: 'b-' + b.id }), ` ${b.title}`)));
+    const checks = h('fieldset', null, h('legend', null, 'Checks'), h('div', { class: 'scroll' }, cat.checks.map((k) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'k-' + k.id }), ` ${k.area}: ${k.title}`))));
+    const form = h('form', { class: 'card' },
+      h('label', { for: 'q-src' }, 'What to request'), src, bundles, checks,
+      h('label', { for: 'q-by' }, 'Requested by'), h('input', { id: 'q-by', name: 'requestedBy', type: 'text', placeholder: 'Kevin McKinnerney, Microsoft Purview Principal Consultant, ECI' }),
+      h('label', { for: 'q-ret' }, 'Return instructions'), h('input', { id: 'q-ret', name: 'returnInstructions', type: 'text', placeholder: 'How the customer should send the zip back' }),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'includeOptional' }), ' Include optional checks'),
+      h('button', { type: 'button', onclick: () => go() }, 'Create request package'));
+    const sync = () => { bundles.hidden = src.value !== 'bundles'; checks.hidden = src.value !== 'checks'; };
+    src.addEventListener('change', sync); sync();
+    const dl = (n) => `/api/customers/${id}/requests/${encodeURIComponent(n)}.zip?token=${encodeURIComponent(token())}`;
+    const render = (rows) => listBox.replaceChildren(rows.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Package', 'Role', 'Script SHA-256', 'Created', ''].map((x) => h('th', null, x)))),
+      h('tbody', null, rows.map((q) => h('tr', null, h('td', null, q.name), h('td', null, q.role), h('td', null, h('code', { class: 'small' }, q.sha256.slice(0, 16))), h('td', null, when(q.createdAt)), h('td', null, h('a', { class: 'btn', href: dl(q.name), download: '' }, 'Download zip'))))))) : h('p', { class: 'muted' }, 'No request packages yet.'));
+    render(list);
+    const go = async () => {
+      const f = Object.fromEntries(new FormData(form));
+      const body = { kind: 'requests', source: src.value, requestedBy: f.requestedBy || undefined, returnInstructions: f.returnInstructions || undefined, includeOptional: !!f.includeOptional,
+        bundles: cat.roleBundles.filter((b) => f['b-' + b.id]).map((b) => b.id), checks: cat.checks.filter((k) => f['k-' + k.id]).map((k) => k.id) };
+      try {
+        const j = await api('POST', `/api/customers/${id}/run`, body);
+        msg.replaceChildren(h('div', { class: 'msg' }, 'Creating the request package...'));
+        const wait = async () => {
+          const s = await api('GET', `/api/jobs/${j.id}?since=0`);
+          if (s.status === 'running') return setTimeout(wait, 800);
+          if (s.status === 'succeeded') msg.replaceChildren(h('div', { class: 'msg ok' }, 'Request package created.'));
+          else msg.replaceChildren(h('div', { class: 'msg bad' }, 'The request package could not be created.'), h('pre', { class: 'log' }, s.lines.map((l) => l.text).join('\n')));
+          render(await api('GET', `/api/customers/${id}/requests`));
+        };
+        wait();
+      } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    };
+    setView(h('h2', null, 'Review requests'),
+      h('p', { class: 'muted' }, 'Build a read-only request package for an engineer who has the access this computer does not. The package contains a script that only reads settings and writes the results to a zip file. Send them the zip, then import what they return on Collection and imports.'),
+      form, msg, h('h3', null, 'Request packages for this customer'), listBox);
+  }
+
   async function route() {
     clearInterval(poll);
     const p = location.hash.replace(/^#\/?/, '').split('/');
@@ -255,6 +297,7 @@
         if (p[2] === 'collect') return await collect(p[1]);
         if (p[2] === 'assessment') return await assessment(p[1]);
         if (p[2] === 'reports') return await reports(p[1]);
+        if (p[2] === 'requests') return await requests(p[1]);
         if (p[2] === 'settings') return await settings(p[1]);
         if (p[2] === 'licensing') return await licensingView(p[1]);
         if (p[2] === 'imports') return await imports(p[1]);

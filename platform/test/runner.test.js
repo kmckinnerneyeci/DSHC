@@ -12,6 +12,15 @@ const T = '11111111-2222-3333-4444-555555555555';
 const cust = { name: 'Acme Corp & Sons', spoAdminUrl: 'https://acme-admin.sharepoint.com' };
 
 test('run arguments are validated and built from allowed values only', () => {
+  const r = build('requests', cust, { source: 'bundles', bundles: ['global-reader'], includeOptional: true, requestedBy: 'Role A' }, 'C:\\out');
+  assert.strictEqual(r.script, 'New-ReadOnlyReviewRequest.ps1');
+  assert.deepStrictEqual(r.args.Bundle, ['global-reader']);
+  assert.strictEqual(r.args.IncludeOptional, true);
+  assert.strictEqual(build('requests', cust, { source: 'all' }, 'x').args.All, true);
+  assert.throws(() => build('requests', cust, { source: 'bundles', bundles: ['nope; calc'] }, 'x'), /Unknown role/);
+  assert.throws(() => build('requests', cust, { source: 'checks', checks: [] }, 'x'), /at least one/);
+  assert.throws(() => build('requests', cust, { source: 'x' }, 'x'), /Choose what/);
+  assert.throws(() => build('requests', cust, { source: 'all', requestedBy: 'a\nb' }, 'x'), /not valid/);
   assert.strictEqual(label(cust.name), 'Acme-Corp-Sons');
   const a = build('access', cust, { signIn: 'devicecode', workloads: ['Graph'], probe: true }, 'C:\\out');
   assert.strictEqual(a.script, 'Test-ReviewAccess.ps1');
