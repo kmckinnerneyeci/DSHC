@@ -23,8 +23,10 @@ const licensing = require('./lib/licensing');
 const checks = require('./lib/checks');
 const catalogLib = require('./lib/catalog');
 const { execFile } = require('child_process');
-const { Runner, listRequests } = require('./lib/runner');
+const { Runner, listRequests, accessSummary } = require('./lib/runner');
 const { makeZip } = require('./lib/zip');
+const materialise = require('./lib/materialise');
+const pyrun = require('./lib/pyrun');
 const ACCESS = require('../scripts/access-catalog.json');
 
 const MAX_BODY = 100 * 1024 * 1024;
@@ -39,6 +41,14 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     const customer = store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
     const packages = store.allPackages(id);
     return { customer, packages, snap: snapshot.build(packages) };
+  };
+  // Writes the snapshot to a temporary export folder for the offline Python tools, then removes it.
+  const withExport = async (id, fn) => {
+    const v = view(id);
+    if (!Object.values(v.snap.areas).some((a) => a.ok)) throw httpError(409, 'Import at least one collection package first.');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'export-'));
+    try { materialise.write(dir, v.customer, v.packages, v.snap); return await fn(dir, v); }
+    finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
   const slim = (snap) => ({ ...snap, areas: Object.fromEntries(Object.entries(snap.areas).map(([k, a]) => [k, a])) });
 
@@ -109,6 +119,29 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         return res.end(b);
       } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/exec-report\.(html|docx)$/)) && req.method === 'GET') {
+      const safe = String(view(r[1]).customer.name).replace(/[^\w.-]+/g, '-');
+      const fmt = r[2];
+      const b = await withExport(r[1], async (dir, v) => {
+        const out = path.join(dir, 'out');
+        await pyrun.run('build_exec_report.py', [dir, '--out', out, '--format', fmt, '--customer', v.customer.name]);
+        return fs.readFileSync(path.join(out, `ExecutiveReport.${fmt}`));
+      });
+      const type = fmt === 'html' ? 'text/html; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const hdr = { 'content-type': type, 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-ExecutiveReport.${fmt}"` };
+      if (fmt === 'html') hdr['content-security-policy'] = "sandbox allow-scripts allow-modals allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
+      res.writeHead(200, hdr);
+      return res.end(b);
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/tool\/(analysis|baseline)$/)) && req.method === 'GET') {
+      const script = r[2] === 'analysis' ? 'analyze_export.py' : 'check_baseline.py';
+      const text = await withExport(r[1], (dir) => pyrun.run(script, [dir]));
+      return send(res, 200, { tool: r[2], output: text.replace(/\u001b\[[0-9;]*m/g, '') });
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/access$/)) && req.method === 'GET') {
+      view(r[1]);
+      return send(res, 200, accessSummary(path.join(store.dir(r[1]), 'runs', 'access')));
+    }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/requests$/)) && req.method === 'GET') {
       view(r[1]);
       return send(res, 200, listRequests(path.join(store.dir(r[1]), 'runs', 'requests')));
@@ -149,7 +182,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host.' });
       const url = new URL(req.url, 'http://127.0.0.1');
       if (url.pathname.startsWith('/api/')) {
-        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/(catalog\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
+        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/(catalog\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
         if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'Missing or invalid token.' });

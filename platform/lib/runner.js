@@ -36,6 +36,31 @@ function pwshEnv(extra) {
 }
 
 // Builds the validated script name and arguments. Anything not listed here is rejected.
+// Newest access check result (access-preflight.json) under runs/access.
+function latestPreflight(accessDir) {
+  if (!fs.existsSync(accessDir)) return null;
+  const hits = fs.readdirSync(accessDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && /^AccessPreflight-[\w-]+$/.test(d.name) && fs.existsSync(path.join(accessDir, d.name, 'access-preflight.json')))
+    .map((d) => ({ file: path.join(accessDir, d.name, 'access-preflight.json'), t: fs.statSync(path.join(accessDir, d.name)).mtimeMs })).sort((x, y) => y.t - x.t);
+  return hits.length ? hits[0].file : null;
+}
+
+// Access check results grouped by the role that would need to collect each gap.
+function accessSummary(accessDir) {
+  const file = latestPreflight(accessDir);
+  if (!file) return null;
+  const j = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
+  const bundleTitle = new Map(ACCESS.roleBundles.map((b) => [b.id, b.title]));
+  const checks = (Array.isArray(j.Checks) ? j.Checks : [j.Checks].filter(Boolean)).map((c) => ({ id: c.Id, title: c.Title, workload: c.Workload, status: c.Status, reason: c.Reason || '', requestFrom: c.RequestFrom || bundleTitle.get(c.Bundle) || '', bundle: c.Bundle || '', findings: c.PhcFindings || '' }));
+  const groups = new Map();
+  for (const c of checks.filter((x) => x.status !== 'Ready')) {
+    const k = c.requestFrom || 'Unspecified';
+    if (!groups.has(k)) groups.set(k, { role: k, bundle: c.bundle, checks: [] });
+    groups.get(k).checks.push(c);
+  }
+  return { runAt: j.RunAt, account: j.Accounts && (j.Accounts.Graph || Object.values(j.Accounts)[0]) || '', directoryRoles: [].concat(j.DirectoryRoles || []), summary: j.Summary || {}, gaps: [...groups.values()], ready: checks.filter((x) => x.status === 'Ready').length, total: checks.length };
+}
+
 function buildRequest(customer, p, outRoot) {
   const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
   const text = (v, name, max) => {
@@ -52,6 +77,10 @@ function buildRequest(customer, p, outRoot) {
     return [...new Set(list)];
   };
   if (p.source === 'all') a.All = true;
+  else if (p.source === 'preflight') {
+    a.PreflightPath = latestPreflight(path.join(path.dirname(outRoot), 'access'));
+    if (!a.PreflightPath) throw httpError(409, 'Run the access check first.');
+  }
   else if (p.source === 'bundles') a.Bundle = pick(p.bundles, new Set(ACCESS.roleBundles.map((b) => b.id)), 'role');
   else if (p.source === 'checks') a.CheckId = pick(p.checks, new Set(ACCESS.checks.map((c) => c.id)), 'check');
   else throw httpError(400, 'Choose what to request.');
@@ -76,6 +105,13 @@ function build(kind, customer, p, outRoot) {
   const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
   const mode = ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
   const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
+  if (kind === 'scoped') {
+    // Collects only what the signed-in account can read; the script takes no workload, SharePoint or device-code options.
+    if (p.upn) { if (!UPN.test(p.upn)) throw httpError(400, 'Account is not a valid sign-in name.'); a.UserPrincipalName = p.upn; }
+    if (p.skipExchange === true) a.SkipExchange = true;
+    if (p.activityExplorer === true) { a.IncludeActivityExplorer = true; const d = Number(p.activityDays || 7); a.ActivityExplorerDays = Number.isInteger(d) && d >= 1 && d <= 30 ? d : 7; }
+    return { script: 'Start-PurviewReview-AccessScoped.ps1', args: a, env };
+  }
   if (mode === 'devicecode') a.UseDeviceCode = true;
   if (p.workloads !== undefined) {
     if (!Array.isArray(p.workloads) || p.workloads.some((w) => !WORKLOADS.has(w))) throw httpError(400, 'Unknown workload.');
@@ -104,7 +140,7 @@ class Runner {
   constructor(store) { this.store = store; this.jobs = new Map(); }
 
   start(customer, kind, params) {
-    if (!['access', 'collect', 'requests'].includes(kind)) throw httpError(400, 'Unknown action.');
+    if (!['access', 'collect', 'scoped', 'requests'].includes(kind)) throw httpError(400, 'Unknown action.');
     // Building request packages needs no sign-in, so it never waits for a sign-in run.
     const busy = kind === 'requests' ? null : [...this.jobs.values()].find((j) => j.status === 'running' && j.kind !== 'requests');
     if (busy) throw httpError(409, `"${busy.title}" for ${busy.customerName} is still running. Wait for it to finish, or cancel it, before starting another sign-in.`);
@@ -114,7 +150,7 @@ class Runner {
     const env = pwshEnv({ ...spec.env, PRV_SCRIPT: path.join(SCRIPTS, spec.script), PRV_ARGS: JSON.stringify(spec.args) });
     const job = {
       id: crypto.randomBytes(6).toString('hex'), customerId: customer.id, customerName: customer.name, kind,
-      title: { access: 'Access check', collect: 'Collection', requests: 'Review request package' }[kind], status: 'running', startedAt: new Date().toISOString(), endedAt: null,
+      title: { access: 'Access check', collect: 'Collection', requests: 'Review request package', scoped: 'Access-scoped collection' }[kind], status: 'running', startedAt: new Date().toISOString(), endedAt: null,
       exitCode: null, signIn: null, lines: [], imported: null, runDir,
     };
     this.jobs.set(job.id, job);
@@ -142,7 +178,7 @@ class Runner {
     if (job.status !== 'running') return;
     job.exitCode = code; job.signIn = null; job.endedAt = new Date().toISOString();
     job.status = job.cancelled ? 'cancelled' : code === 0 ? 'succeeded' : 'failed';
-    if (job.kind === 'collect' && job.status !== 'cancelled') {
+    if (['collect', 'scoped'].includes(job.kind) && job.status !== 'cancelled') {
       try { job.imported = this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; }
       catch (e) { this.line(job, `Import failed: ${e.message}`, 'stderr'); }
     }
@@ -179,4 +215,4 @@ class Runner {
   }
 }
 
-module.exports = { Runner, build, label, latestExport, listRequests };
+module.exports = { Runner, build, label, latestExport, listRequests, accessSummary };

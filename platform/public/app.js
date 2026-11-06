@@ -154,10 +154,21 @@
     const { customer: c } = await api('GET', `/api/customers/${id}`);
     custNav(id, 'reports', c.name);
     const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}?token=${encodeURIComponent(token())}`, download: '' }, text);
+    const toolOut = h('pre', { class: 'log', hidden: '' });
+    const tool = async (name) => {
+      toolOut.hidden = false; toolOut.textContent = 'Running...';
+      try { toolOut.textContent = (await api('GET', `/api/customers/${id}/tool/${name}`)).output || 'No output.'; } catch (e) { toolOut.textContent = e.message; }
+    };
     setView(h('h2', null, 'Reports'),
+      h('div', { class: 'card' }, h('h3', null, 'Executive report'),
+        h('p', { class: 'small' }, 'A business-language summary of the overall posture, strengths and prioritised recommendations, built from this customer\'s collected data. Intended for the customer\'s leadership.'),
+        h('div', { class: 'row' }, link('exec-report.html', 'Download HTML (interactive)'), ' ', link('exec-report.docx', 'Download Word'))),
       h('div', { class: 'card' }, h('h3', null, 'Baseline Catalog report'),
         h('p', { class: 'small' }, `The ECI Purview Baseline Catalog filled in from this customer's collected data, at the ${c.tier || 'standard'} level: label posture, DLP controls, lifecycle, rollout, licensing and the evidence behind each finding. Anything not collected is shown as Not assessed.`),
-        h('div', { class: 'row' }, link('catalog.html', 'Download HTML (interactive)'), ' ', link('catalog.docx', 'Download Word'))));
+        h('div', { class: 'row' }, link('catalog.html', 'Download HTML (interactive)'), ' ', link('catalog.docx', 'Download Word'))),
+      h('div', { class: 'card' }, h('h3', null, 'Engineering analysis'),
+        h('p', { class: 'small' }, 'Offline checks of the stored data: a configuration analysis and a check against the repeatable customer baseline. Output is shown below.'),
+        h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => tool('analysis') }, 'Run analysis'), h('button', { type: 'button', class: 'alt', onclick: () => tool('baseline') }, 'Run baseline check')), toolOut));
   }
 
   async function settings(id) {
@@ -219,7 +230,8 @@
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'activityExplorer' }), ' Collection: include Activity Explorer (last 7 days)'),
       h('div', { class: 'row' },
         h('button', { type: 'button', onclick: (e) => go('access') }, 'Run access check'),
-        h('button', { type: 'button', class: 'alt', onclick: (e) => go('collect') }, 'Run collection and import')),
+        h('button', { type: 'button', class: 'alt', onclick: (e) => go('collect') }, 'Run collection and import'),
+        h('button', { type: 'button', class: 'alt', title: 'Collects only what this account can read; skips Graph, SharePoint admin and restricted Exchange areas', onclick: (e) => go('scoped') }, 'Run access-scoped collection')),
       h('p', { class: 'small muted' }, 'Runs the read-only toolkit scripts on this computer, signed in as you. Nothing is changed in the tenant. A sign-in window or code appears here; complete it before the run times out. Collected data is imported into this customer automatically.'));
     const fd = () => { const f = Object.fromEntries(new FormData(form)); const w = WL.filter((x) => f['w-' + x]); return { signIn: f.signIn, upn: f.upn || undefined, spoUrl: f.spoUrl || undefined, workloads: w, probe: !!f.probe, activityExplorer: !!f.activityExplorer }; };
     let jobId = null, seen = 0;
@@ -232,9 +244,22 @@
       sign.replaceChildren(...(j.signIn ? [h('div', { class: 'msg' }, 'Sign in at ', h('a', { href: j.signIn.url, target: '_blank', rel: 'noopener noreferrer' }, j.signIn.url), ' and enter code ', h('b', null, j.signIn.code))] : []));
       if (j.status !== 'running') {
         clearInterval(poll);
+        if (j.kind === 'access') showAccess();
         if (j.imported) out.replaceChildren(...j.imported.map((x) => h('div', { class: `msg ${x.ok ? 'ok' : 'bad'}` }, x.ok ? `${x.area}: imported ${x.datasets} data sets.` : `${x.area}: ${x.errors.join(' ')}`)), h('a', { href: `#/c/${id}/assessment` }, 'View baseline assessment'));
       }
     };
+    const accessBox = h('div');
+    const showAccess = async () => {
+      const a = await api('GET', `/api/customers/${id}/access`);
+      if (!a) return accessBox.replaceChildren(h('p', { class: 'muted' }, 'No access check has been run for this customer yet.'));
+      const s = a.summary || {};
+      accessBox.replaceChildren(
+        h('p', { class: 'small muted' }, `Last run ${when(a.runAt)} as ${a.account || 'unknown account'}. ${a.ready} of ${a.total} checks are ready${s.Partial ? `, ${s.Partial} partial` : ''}${s.NotAvailable ? `, ${s.NotAvailable} not available` : ''}.${a.directoryRoles.length ? ` Directory roles: ${a.directoryRoles.join(', ')}.` : ''}`),
+        a.gaps.length ? h('div', null, a.gaps.map((g) => h('details', { class: 'card', open: '' }, h('summary', null, h('b', null, `Request from: ${g.role}`), ` (${g.checks.length} checks)`),
+          h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Check', 'Service', 'Status', 'Reason'].map((x) => h('th', null, x)))), h('tbody', null, g.checks.map((k) => h('tr', null, h('td', null, k.title), h('td', null, k.workload), h('td', null, k.status), h('td', null, k.reason)))))))),
+          h('a', { class: 'btn', href: `#/c/${id}/requests` }, 'Create request packages for these gaps')) : h('div', { class: 'msg ok' }, 'This account can collect everything checked.'));
+    };
+    showAccess();
     const go = async (kind) => {
       log.replaceChildren(); out.replaceChildren(); seen = 0; clearInterval(poll);
       try { const j = await api('POST', `/api/customers/${id}/run`, { kind, ...fd() }); jobId = j.id; await tick(); poll = setInterval(tick, 1500); }
@@ -243,6 +268,7 @@
     setView(h('h2', null, 'Access check and collection'),
       h('p', { class: 'muted' }, 'Run the access check first to see which areas this account can collect, then run the collection. Each run is imported into this customer so later runs can be compared. To collect from a different engineer, use Collection and imports.'),
       form, status, sign, log, out,
+      h('h3', null, 'Access check results'), accessBox,
       h('h3', null, 'Runs since the server started'),
       past.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Run', 'Started', 'Result'].map((x) => h('th', null, x)))), h('tbody', null, past.map((p) => h('tr', null, h('td', null, p.title), h('td', null, when(p.startedAt)), h('td', null, p.status)))))) : h('p', { class: 'muted' }, 'None yet.'));
   }
@@ -252,7 +278,7 @@
     const [{ customer: c }, cat, list] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/access-catalog'), api('GET', `/api/customers/${id}/requests`)]);
     custNav(id, 'requests', c.name);
     const msg = h('div'); const listBox = h('div');
-    const src = h('select', { id: 'q-src' }, [['bundles', 'By role (recommended)'], ['all', 'Everything requestable'], ['checks', 'Specific checks']].map(([v, t]) => h('option', { value: v }, t)));
+    const src = h('select', { id: 'q-src' }, [['bundles', 'By role (recommended)'], ['preflight', 'Roles with gaps from the latest access check'], ['all', 'Everything requestable'], ['checks', 'Specific checks']].map(([v, t]) => h('option', { value: v }, t)));
     const bundles = h('fieldset', null, h('legend', null, 'Roles'), cat.roleBundles.map((b) => h('label', { class: 'chk', title: b.explanation }, h('input', { type: 'checkbox', name: 'b-' + b.id }), ` ${b.title}`)));
     const checks = h('fieldset', null, h('legend', null, 'Checks'), h('div', { class: 'scroll' }, cat.checks.map((k) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'k-' + k.id }), ` ${k.area}: ${k.title}`))));
     const form = h('form', { class: 'card' },

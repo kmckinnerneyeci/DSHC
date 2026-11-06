@@ -71,6 +71,15 @@ The **Reports** page builds a customer-specific version of the "Purview Baseline
 
 The **Review requests** page builds a read-only request package (`scripts\New-ReadOnlyReviewRequest.ps1`) by role, by specific checks, or for everything requestable. It needs no sign-in. Download the zip, send it to the engineer who has the access, then import what they return on **Collection and imports**. The local lookup folder (`...-KEEP-LOCAL`) is never offered for download.
 
+## Review requests (for an engineer with different access)
+
+The **Review requests** page builds a read-only request package (`scripts\New-ReadOnlyReviewRequest.ps1`) by role, by specific checks, for the roles with gaps in the latest access check, or for everything requestable. It needs no sign-in. Download the zip, send it to the engineer who has the access, then import what they return on **Collection and imports**. The local lookup folder (`...-KEEP-LOCAL`) is never offered for download.
+
+## Access check results, scoped collection and reports
+
+- The **Access check and collection** page shows the latest access check grouped by the role each gap must be requested from, and can run an **access-scoped collection** (`Start-PurviewReview-AccessScoped.ps1`) that collects only what the signed-in account can read. Both are imported automatically.
+- The **Reports** page also builds the **Executive report** (HTML and Word) and runs the offline **analysis** and **baseline check** tools. The stored snapshot is written to a temporary export folder (`lib/materialise.js`), the Python tools in `tools/` read it, and the folder is deleted. These need Python 3 on the server.
+
 ## Access check and collection (run from the customer page)
 
 The **Access check and collection** page runs the read-only toolkit scripts (`scripts\Test-ReviewAccess.ps1` and `scripts\Start-PurviewReview.ps1`) on this computer, signed in as the engineer, using the customer's stored tenant label and SharePoint admin URL. Output streams to the page, device-code sign-in details are shown when requested, and a finished collection is converted into packages and imported into the customer automatically, so the snapshot and assessment update straight away. One sign-in run at a time; runs can be cancelled. Requires PowerShell 7.2+ and the toolkit modules (install them with the original `ui` app's module installer if missing). Raw run output stays in the data folder under `customers\<id>\runs`. Anyone who cannot sign in to the tenant still uses **Collection and imports** with a package from another engineer.
