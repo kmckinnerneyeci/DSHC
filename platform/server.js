@@ -141,7 +141,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       r[2] = r[3];
       if (r[2] === 'html') {
         const b = Buffer.from(env ? envReport.html(model) : catalogLib.html(model));
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
         return res.end(b);
       }
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
@@ -170,7 +170,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       });
       const type = fmt === 'html' ? 'text/html; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       const hdr = { 'content-type': type, 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-ExecutiveReport.${fmt}"` };
-      if (fmt === 'html') hdr['content-security-policy'] = "sandbox allow-scripts allow-modals allow-downloads; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
+      if (fmt === 'html') hdr['content-security-policy'] = "sandbox allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
       res.writeHead(200, hdr);
       return res.end(b);
     }
