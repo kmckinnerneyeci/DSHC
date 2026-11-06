@@ -51,3 +51,14 @@ Read-only with respect to tenants: the platform never connects to a tenant. Tena
 ```
 cd platform; node --test test/
 ```
+
+## Baseline assessment (tiers, checks, customer inputs)
+
+Each customer has a target tier (Essentials, Standard, Regulated Financial Services) and a set of customer inputs (alert mailbox, approved partner domains, approved AI apps and so on) set on the **Settings** page. The **Baseline assessment** page evaluates the stored snapshot with the checks in `lib/checks.js`:
+
+- Each check declares the data it needs. Missing data is shown as "not assessed", never as a pass.
+- Checks above the target tier show as "higher tier". Capabilities not found in the licensing review add a note that Microsoft charges apply per user.
+- Each area is rated Aligned, Partly or Gap, and the tenant is placed on a five-stage maturity ladder.
+- `config/references.json` maps check ids to Microsoft Learn pages.
+
+Learn verification (Nov 2026): DLP simulation alerts staying out of the alerts console and Defender, label priority, Copilot DLP and its default policy (starts in simulation), Copilot retention location (now "Microsoft Copilot experiences"), Preservation Lock and audit on by default were confirmed. Corrected: the auto-labeling site limit is **1,000** explicitly selected sites per policy (100 policies per tenant), not 100; "DSPM for AI" is being merged into the unified Data Security Posture Management. Still to confirm directly: the Graph equivalent of `EnableAIPIntegration`, the per-feature licence table rows, and label count limits.

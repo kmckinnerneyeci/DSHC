@@ -1,0 +1,19 @@
+{
+  "_note": "Microsoft Learn references per check id. Claims verified against Learn in Nov 2026; see docs/PLAN-PLATFORM.md for the outcomes.",
+  "LBL-ORDER": [{ "title": "Sensitivity labels: label priority", "url": "https://learn.microsoft.com/en-us/purview/sensitivity-labels" }],
+  "LBL-ENCRYPT": [{ "title": "Sensitivity labels and encryption", "url": "https://learn.microsoft.com/en-us/purview/encryption-sensitivity-labels" }],
+  "LBL-SPO": [{ "title": "Enable co-authoring for encrypted files", "url": "https://learn.microsoft.com/en-us/purview/sensitivity-labels-coauthoring" }],
+  "AL-ENFORCED": [{ "title": "Automatically apply a sensitivity label", "url": "https://learn.microsoft.com/en-us/purview/apply-sensitivity-label-automatically" }],
+  "AL-STUCK": [{ "title": "Automatically apply a sensitivity label", "url": "https://learn.microsoft.com/en-us/purview/apply-sensitivity-label-automatically" }],
+  "AL-SITECAP": [{ "title": "Auto-labeling limits (1,000 sites, 100 policies)", "url": "https://learn.microsoft.com/en-us/purview/apply-sensitivity-label-automatically" }],
+  "DLP-SIM": [{ "title": "DLP simulation mode", "url": "https://learn.microsoft.com/en-us/purview/dlp-simulation-mode-learn" }],
+  "AI-COPILOT-DLP": [
+    { "title": "DLP for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about" },
+    { "title": "Default DLP policy for Copilot (starts in simulation)", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-default-policy" }
+  ],
+  "AI-DSPM": [{ "title": "Data Security Posture Management", "url": "https://learn.microsoft.com/en-us/purview/data-security-posture-management-learn-about" }],
+  "AI-RETENTION": [{ "title": "Retention for Copilot and AI apps", "url": "https://learn.microsoft.com/en-us/purview/retention-policies-copilot" }],
+  "RET-LOCK": [{ "title": "Preservation Lock", "url": "https://learn.microsoft.com/en-us/purview/retention-preservation-lock" }],
+  "AUD-ON": [{ "title": "Turn auditing on or off", "url": "https://learn.microsoft.com/en-us/purview/audit-log-enable-disable" }],
+  "AUD-ALERTS": [{ "title": "Alert policies", "url": "https://learn.microsoft.com/en-us/defender-xdr/alert-policies" }]
+}

@@ -19,6 +19,7 @@ const { AREAS } = require('./lib/areas');
 const pkgLib = require('./lib/package');
 const snapshot = require('./lib/snapshot');
 const licensing = require('./lib/licensing');
+const checks = require('./lib/checks');
 
 const MAX_BODY = 100 * 1024 * 1024;
 const PUBLIC = path.join(__dirname, 'public');
@@ -70,6 +71,12 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const v = view(r[1]);
       return send(res, 200, licensing.review((area, name) => snapshot.dataFor(v.packages, v.snap, area, name)));
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/assessment$/)) && req.method === 'GET') {
+      const v = view(r[1]);
+      const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
+      return send(res, 200, checks.run(get, v.customer, licensing.review(get)));
+    }
+    if (req.method === 'GET' && url.pathname === '/api/tiers') return send(res, 200, { tiers: checks.TIERS.tiers, inputs: checks.TIERS.inputs });
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/baseline$/)) && req.method === 'POST') {
       const v = view(r[1]);
       const refs = {};

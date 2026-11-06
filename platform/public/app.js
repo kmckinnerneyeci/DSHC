@@ -56,7 +56,7 @@
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']], active, name);
+  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -122,10 +122,62 @@
       list.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Area', 'Collected', 'By', 'Toolkit', 'Data sets', 'Failed', 'Imported'].map((x) => h('th', null, x)))), h('tbody', null, list.map((p) => h('tr', null, h('td', null, p.area), h('td', null, when(p.collectedAt)), h('td', null, p.collector), h('td', null, p.toolkitVersion), h('td', null, p.datasets), h('td', null, p.failed), h('td', null, when(p.importedAt))))))) : h('p', { class: 'muted' }, 'Nothing imported yet.'));
   }
 
+  const ST = { pass: ['ok', 'Meets baseline'], warn: ['partial', 'Needs attention'], fail: ['gap', 'Gap'], unknown: ['', 'Not assessed'], beyond: ['', 'Higher tier'] };
+  const RT = { Aligned: 'ok', Partly: 'partial', Gap: 'gap' };
+
+  async function assessment(id) {
+    const [{ customer: c }, a] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/assessment`)]);
+    custNav(id, 'assessment', c.name);
+    const list = h('div');
+    let filter = 'action';
+    const draw = () => {
+      const rows = a.checks.filter((k) => filter === 'all' ? true : filter === 'action' ? k.status === 'warn' || k.status === 'fail' : k.status === filter);
+      list.replaceChildren(...(rows.length ? rows.map((k) => h('div', { class: 'card' },
+        pill(ST[k.status][0], ST[k.status][1]), ' ', h('b', null, k.title), h('span', { class: 'muted small' }, `  ${k.topic}`),
+        h('div', { class: 'small' }, k.detail),
+        k.status === 'warn' || k.status === 'fail' ? h('div', { class: 'small muted' }, k.recommendation) : null,
+        k.learn && k.learn.length ? h('div', { class: 'small' }, k.learn.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `${l.title} `))) : null)) : [h('p', { class: 'muted' }, 'Nothing in this view.')]));
+    };
+    const sel = h('select', { onchange: (e) => { filter = e.target.value; draw(); } },
+      [['action', 'Needs attention and gaps'], ['all', 'All checks'], ['pass', 'Meets baseline'], ['unknown', 'Not assessed'], ['beyond', 'Higher tier']].map(([v, t]) => h('option', { value: v }, t)));
+    draw();
+    setView(h('h2', null, 'Baseline assessment'),
+      h('p', { class: 'muted' }, `Target: ${a.tierLabel}. Maturity stage ${a.stage.n} of ${a.stages.length}: ${a.stage.label}. ${a.stage.meaning}.`),
+      h('div', { class: 'row' }, a.stages.map((s) => pill(s.n <= a.stage.n ? 'ok' : '', `${s.n}. ${s.label}`))),
+      h('h3', null, 'By area'),
+      h('div', { class: 'grid' }, a.topics.map((t) => h('div', { class: 'card' }, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the baseline${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')))),
+      h('h3', null, 'Checks'), h('p', { class: 'small muted' }, 'A check that needs data that has not been collected is shown as not assessed; it is never counted as passed. Change the target tier or customer inputs in Settings.'),
+      h('div', { class: 'row' }, sel), list);
+  }
+
+  async function settings(id) {
+    const [{ customer: c }, t] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/tiers')]);
+    custNav(id, 'settings', c.name);
+    const msg = h('div');
+    const inp = c.inputs || {};
+    const form = h('form', { class: 'card', onsubmit: async (ev) => {
+      ev.preventDefault();
+      const f = Object.fromEntries(new FormData(ev.target));
+      const inputs = {}; for (const d of t.inputs) inputs[d.key] = f['i-' + d.key];
+      try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, inputs }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    } },
+      h('label', { for: 's-tier' }, 'Baseline tier'),
+      h('select', { id: 's-tier', name: 'tier' }, t.tiers.map((x) => h('option', { value: x.id, selected: x.id === (c.tier || 'standard') ? '' : false }, x.label))),
+      h('p', { class: 'small muted' }, t.tiers.map((x) => `${x.label}: ${x.bestFor}`).join(' ')),
+      h('h3', null, 'Customer inputs'),
+      t.inputs.map((d) => [h('label', { for: 'i-' + d.key }, d.label), d.type === 'list'
+        ? h('textarea', { id: 'i-' + d.key, name: 'i-' + d.key, rows: '3' }, (inp[d.key] || []).join('\n'))
+        : h('input', { id: 'i-' + d.key, name: 'i-' + d.key, type: d.type === 'number' ? 'number' : 'text', value: inp[d.key] != null ? inp[d.key] : '' })]),
+      h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Save settings')));
+    setView(h('h2', null, 'Settings'), form, msg);
+  }
+
   async function route() {
     const p = location.hash.replace(/^#\/?/, '').split('/');
     try {
       if (p[0] === 'c' && p[1]) {
+        if (p[2] === 'assessment') return await assessment(p[1]);
+        if (p[2] === 'settings') return await settings(p[1]);
         if (p[2] === 'licensing') return await licensingView(p[1]);
         if (p[2] === 'imports') return await imports(p[1]);
         return await overview(p[1]);

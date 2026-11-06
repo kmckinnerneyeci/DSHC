@@ -21,7 +21,7 @@ Read `docs/CONTEXT.md` first, then `docs/BACKLOG.md` for what to build next.
 - DLP policies in **simulation/test mode** surface alerts only on the simulation alerts tab; they do **not** reach the DLP alerts console or Microsoft Defender. "Observe" in ELLA IQ must therefore mean *enabled with audit-only actions + alerts*, not simulation.
 - Sensitivity label **priority**: higher number = more sensitive. Baseline order is Public < Internal < Confidential < Highly Confidential.
 - `Get-Label` returns `EncryptionEnabled`; trust that over parsing `LabelActions`.
-- A SharePoint auto-labeling policy can include/exclude at most **100 sites**.
+- A SharePoint auto-labeling policy can include/exclude at most **1,000 explicitly selected sites** (100 auto-labeling policies per tenant; adaptive scopes avoid the site cap). The old 100-site figure is outdated (checked on Learn, Nov 2026).
 - Copilot interactions now have their **own retention location**, separate from Teams chats.
 - Retention label *publishing* policies do not retain content by themselves; don't count them as workload coverage.
 - **Preservation Lock** on a retention policy is irreversible; always flag it.

@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { isArea } = require('./areas');
 const { GUID } = require('./package');
+const TIERS = require('../config/tiers.json');
 
 const ID = /^[a-z0-9][a-z0-9-]{2,63}$/;
 const FILE = /^[0-9TZ.-]+-[a-f0-9]{8}\.json$/;
@@ -33,7 +34,7 @@ class Store {
     if (this.listCustomers().some((c) => c.tenantId === tenantId)) throw httpError(409, 'A customer with this tenant ID already exists.');
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'customer';
     const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
-    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl), primaryDomain: str(f.primaryDomain, 120), contacts: str(f.contacts, 500), notes: str(f.notes, 2000), createdAt: new Date().toISOString(), baseline: null };
+    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl), primaryDomain: str(f.primaryDomain, 120), contacts: str(f.contacts, 500), notes: str(f.notes, 2000), tier: cleanTier(f.tier), inputs: cleanInputs(f.inputs), createdAt: new Date().toISOString(), baseline: null };
     this.writeJson(path.join(this.dir(id), 'customer.json'), customer);
     return customer;
   }
@@ -42,6 +43,8 @@ class Store {
     if (f.name !== undefined) { const n = String(f.name).trim(); if (!n || n.length > 120) throw httpError(400, 'Invalid name.'); c.name = n; }
     if (f.spoAdminUrl !== undefined) c.spoAdminUrl = cleanUrl(f.spoAdminUrl);
     for (const k of ['primaryDomain', 'contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], k === 'primaryDomain' ? 120 : 2000);
+    if (f.tier !== undefined) c.tier = cleanTier(f.tier);
+    if (f.inputs !== undefined) c.inputs = cleanInputs(f.inputs);
     this.writeJson(path.join(this.dir(id), 'customer.json'), c);
     return c;
   }
@@ -79,6 +82,22 @@ class Store {
 }
 
 function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
+function cleanTier(v) {
+  if (v === undefined || v === null || v === '') return 'standard';
+  if (!TIERS.tiers.some((t) => t.id === v)) throw httpError(400, 'Unknown baseline tier.');
+  return v;
+}
+// Only the known input keys are kept, with bounded sizes, so the record cannot be used to store arbitrary data.
+function cleanInputs(v) {
+  const out = {};
+  for (const d of TIERS.inputs) {
+    const x = v && v[d.key]; if (x === undefined || x === null || x === '') continue;
+    if (d.type === 'list') { const l = (Array.isArray(x) ? x : String(x).split(/\r?\n/)).map((s) => String(s).trim().slice(0, 200)).filter(Boolean); if (l.length > 100) throw httpError(400, `${d.label}: at most 100 entries.`); if (l.length) out[d.key] = l; }
+    else if (d.type === 'number') { const n = Number(x); if (!Number.isFinite(n) || n < 0 || n > 100) throw httpError(400, `${d.label} must be a number from 0 to 100.`); out[d.key] = n; }
+    else out[d.key] = String(x).trim().slice(0, 300);
+  }
+  return out;
+}
 function str(v, max) { return v === undefined || v === null ? '' : String(v).trim().slice(0, max); }
 function cleanUrl(v) {
   const s = str(v, 300); if (!s) return '';
