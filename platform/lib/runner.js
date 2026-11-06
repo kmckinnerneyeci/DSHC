@@ -179,7 +179,7 @@ class Runner {
     job.exitCode = code; job.signIn = null; job.endedAt = new Date().toISOString();
     job.status = job.cancelled ? 'cancelled' : code === 0 ? 'succeeded' : 'failed';
     if (['collect', 'scoped'].includes(job.kind) && job.status !== 'cancelled') {
-      try { job.imported = this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; }
+      try { job.imported = this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; if (this.onImported && job.imported.some((r) => r.ok)) this.onImported(job.customerId); }
       catch (e) { this.line(job, `Import failed: ${e.message}`, 'stderr'); }
     }
   }

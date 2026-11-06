@@ -102,11 +102,11 @@ function build(customer, get, licensing, now = Date.now()) {
   };
 }
 
-const CHIP = { 'In place': 'ok', Active: 'ok', pass: 'ok', Aligned: 'ok', Missing: 'bad', 'Not found': 'bad', fail: 'bad', Gap: 'bad', Disabled: 'bad', 'Simulation only': 'warn', warn: 'warn', Partly: 'warn' };
-const chip = (s) => `<span class="chip ${CHIP[s] || 'mute'}">${esc({ pass: 'Aligned', fail: 'Gap', warn: 'Improve', unknown: 'Not assessed', beyond: 'Higher level' }[s] || s)}</span>`;
+const CHIP = { 'In place': 'ok', Active: 'ok', pass: 'ok', Aligned: 'ok', Missing: 'bad', 'Not found': 'bad', fail: 'bad', Gap: 'bad', Disabled: 'bad', 'Simulation only': 'warn', warn: 'warn', Partly: 'warn', High: 'bad', Medium: 'warn', Low: 'mute', resolved: 'ok', improved: 'ok', regressed: 'bad', new: 'warn', open: 'mute', stable: 'mute', unassessed: 'mute' };
+const chip = (s) => `<span class="chip ${CHIP[s] || 'mute'}">${esc({ pass: 'Aligned', fail: 'Gap', warn: 'Improve', unknown: 'Not assessed', beyond: 'Higher level', resolved: 'Resolved', improved: 'Improved', regressed: 'Regressed', new: 'New', open: 'Still open', stable: 'No change', unassessed: 'Not assessed' }[s] || s)}</span>`;
 const table = (head, rows, cls = '') => `<div class="tw"><table class="${cls}"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
-function html(m) {
+function html(m, opts = {}) {
   const page = (id, title, body) => `<section class="page" id="p-${id}"><h2>${esc(title)}</h2>${body}</section>`;
   const gaps = m.labels.rows.filter((r) => r.status === 'Missing').length;
   const overview = `<div class="kpis">${m.kpis.map((k) => `<div class="card"><div class="kv">${esc(k.value)}</div><div class="kl">${esc(k.label)}</div><div class="ks">${esc(k.sub)}</div></div>`).join('')}</div>
@@ -146,8 +146,8 @@ ${m.licensing.alignment.length ? `<h3>Licensing and configuration</h3>${table(['
   const ev = `<p>Every check behind this report, with what was found and the recommended action. References point to Microsoft Learn.</p>
 ${table(['Check', 'Area', 'Status', 'Finding', 'Recommendation'], m.checks.filter((c) => c.status !== 'beyond').map((c) => [`<b>${esc(c.id)}</b><br>${esc(c.title)}`, esc(c.topic), chip(c.status), esc(c.detail), `${esc(c.recommendation)}${(c.learn || []).map((l) => `<br><span class="sub">${esc(l.title || l.url || l)}</span>`).join('')}`]))}`;
 
-  const pages = [['overview', 'Overview', overview], ['labels', 'Label posture', labels], ['dlp', 'DLP controls', dlp], ['life', 'Lifecycle and oversight', life], ['roll', 'Rollout and decisions', roll], ['lic', 'Licensing and Microsoft charges', lic], ['ev', 'Evidence', ev]];
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.customer)} - ${esc(CAT.title)}</title><style>
+  const pages = [...(opts.pagesFirst || []), ['overview', opts.overviewTitle || 'Overview', overview], ['labels', 'Label posture', labels], ['dlp', 'DLP controls', dlp], ['life', 'Lifecycle and oversight', life], ['roll', 'Rollout and decisions', roll], ['lic', 'Licensing and Microsoft charges', lic], ['ev', 'Evidence', ev]];
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.customer)} - ${esc(opts.title || CAT.title)}</title><style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#1b2430;--mute:#5b6470;--line:#dde2e8;--acc:#0f5ea8;--ok:#1e7a46;--okb:#e3f3ea;--warn:#8a5a00;--warnb:#fff1d6;--bad:#a4262c;--badb:#fde7e9}
 @media(prefers-color-scheme:dark){:root{--bg:#12171d;--panel:#1a212a;--ink:#e6eaf0;--mute:#9aa5b1;--line:#2b3440;--acc:#6cb2f2;--ok:#7bd49c;--okb:#173324;--warn:#f0c36b;--warnb:#3a2d10;--bad:#f19097;--badb:#3d1a1d}}
 *{box-sizing:border-box}body{margin:0;font:14px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
@@ -163,9 +163,9 @@ h1{margin:0 0 4px;font-size:26px}h2{margin:0 0 14px;font-size:21px}h3{margin:22p
 .chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}.chip.ok{background:var(--okb);color:var(--ok)}.chip.warn{background:var(--warnb);color:var(--warn)}.chip.bad{background:var(--badb);color:var(--bad)}.chip.mute{background:var(--line);color:var(--mute)}
 @media print{nav{display:none}.page{display:block!important;page-break-before:always}.page:first-of-type{page-break-before:auto}body{display:block;background:#fff}th{position:static}}
 @media(max-width:800px){body{display:block}nav{width:auto;height:auto;position:static}main{padding:16px}}
-</style></head><body><nav><div class="brand">${esc(CAT.title)}</div><div class="cust">${esc(m.customer)}</div>${pages.map((p, i) => `<a href="#${p[0]}" data-p="${p[0]}"${i ? '' : ' class="on"'}>${esc(p[1])}</a>`).join('')}<button type="button" id="print">Print / Save as PDF</button></nav>
-<main><h1>${esc(CAT.title)}: ${esc(m.customer)}</h1><div class="meta">${esc(CAT.subtitle)} &middot; ${esc(m.tier)} level &middot; Prepared by ${esc(m.author)} &middot; ${esc(m.generated)}</div>${pages.map((p) => page(p[0], p[1], p[2])).join('')}</main>
-<script>(function(){var ps=[].slice.call(document.querySelectorAll('.page')),as=[].slice.call(document.querySelectorAll('nav a'));function show(){var id=(location.hash||'#overview').slice(1);if(!document.getElementById('p-'+id))id='overview';ps.forEach(function(p){p.classList.toggle('on',p.id==='p-'+id)});as.forEach(function(a){a.classList.toggle('on',a.dataset.p===id)});window.scrollTo(0,0)}window.addEventListener('hashchange',show);show();document.getElementById('print').onclick=function(){window.print()}})();</script></body></html>`;
+</style></head><body><nav><div class="brand">${esc(opts.title || CAT.title)}</div><div class="cust">${esc(m.customer)}</div>${pages.map((p, i) => `<a href="#${p[0]}" data-p="${p[0]}"${i ? '' : ' class="on"'}>${esc(p[1])}</a>`).join('')}<button type="button" id="print">Print / Save as PDF</button></nav>
+<main><h1>${esc(opts.title || CAT.title)}: ${esc(m.customer)}</h1><div class="meta">${esc(opts.subtitle || CAT.subtitle)} &middot; ${esc(m.tier)} level &middot; Prepared by ${esc(m.author)} &middot; ${esc(m.generated)}</div>${pages.map((p) => page(p[0], p[1], p[2])).join('')}</main>
+<script>(function(){var ps=[].slice.call(document.querySelectorAll('.page')),as=[].slice.call(document.querySelectorAll('nav a'));function show(){var first=ps[0].id.slice(2),id=(location.hash||'#'+first).slice(1);if(!document.getElementById('p-'+id))id=first;ps.forEach(function(p){p.classList.toggle('on',p.id==='p-'+id)});as.forEach(function(a){a.classList.toggle('on',a.dataset.p===id)});window.scrollTo(0,0)}window.addEventListener('hashchange',show);show();document.getElementById('print').onclick=function(){window.print()}})();</script></body></html>`;
 }
 
-module.exports = { build, html, CAT };
+module.exports = { build, html, CAT, chip, table, esc };

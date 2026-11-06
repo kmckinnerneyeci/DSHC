@@ -1,0 +1,30 @@
+{
+  "_note": "Severity and business-language context for findings. A gap is High when the id is listed under highImpact, otherwise Medium. An item to improve is Medium for highImpact ids, otherwise Low. No cost figures belong here.",
+  "highImpact": ["LBL-PUBLISHED", "DLP-ENFORCED", "RET-CORE", "RET-LOCK", "AUD-ON", "AUD-ALERTS", "AI-COPILOT-DLP", "SHR-ANYONE"],
+  "topicWhy": {
+    "Sensitivity labels": "Labels are how the business tells Microsoft 365 which information is sensitive. Protection, sharing rules and Copilot behaviour all build on them.",
+    "Automatic labeling": "Most content is never labeled by hand. Automatic labeling closes that gap so protection applies consistently.",
+    "Data loss prevention": "Data loss prevention decides what happens when sensitive information is shared, copied or sent outside the organisation.",
+    "Copilot and AI": "Copilot works with whatever a user can already reach. Labels, DLP and retention determine what it can surface and how its use is recorded.",
+    "Retention and records": "Retention keeps what must be kept and removes what should not be held, to meet legal and business requirements.",
+    "Audit and alerts": "Audit and alerting provide the evidence and early warning needed to investigate incidents and show due diligence.",
+    "Insider Risk": "Insider Risk highlights risky activity by people with legitimate access, so it can be reviewed by the right team.",
+    "Communication Compliance": "Communication Compliance helps detect conduct and regulatory issues in messages, with privacy safeguards for reviewers.",
+    "SharePoint sharing": "Sharing settings control how easily information leaves the organisation through links and external users."
+  },
+  "topicWhere": {
+    "Sensitivity labels": "Microsoft Purview portal > Information Protection > Labels",
+    "Automatic labeling": "Microsoft Purview portal > Information Protection > Auto-labeling",
+    "Data loss prevention": "Microsoft Purview portal > Data loss prevention > Policies",
+    "Copilot and AI": "Microsoft Purview portal > Data Security Posture Management for AI",
+    "Retention and records": "Microsoft Purview portal > Data Lifecycle Management",
+    "Audit and alerts": "Microsoft Purview portal > Audit and Alerts",
+    "Insider Risk": "Microsoft Purview portal > Insider Risk Management",
+    "Communication Compliance": "Microsoft Purview portal > Communication Compliance",
+    "SharePoint sharing": "SharePoint admin center > Policies > Sharing"
+  },
+  "capabilityWhy": {
+    "label": "A label in the recommended set is the unit people use to classify and protect information, so a missing label leaves that class of information without a clear rule.",
+    "protection": "This protection finds sensitive information wherever it appears, including content that nobody has labeled."
+  }
+}

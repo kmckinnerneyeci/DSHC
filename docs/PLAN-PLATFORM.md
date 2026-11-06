@@ -53,16 +53,16 @@ Built in platform/ (see platform/README.md):
 - Collection runner: access check, full collection and access-scoped collection, with results grouped by role.
 - Read-only review request packages for engineers with access, downloadable as a zip.
 - Executive report (HTML and Word) plus the analysis and baseline-check tools, run from a snapshot.
+- Findings and trend: one stable finding list (baseline checks plus Baseline Catalog capabilities for labels and label-independent protections) with High/Medium/Low priority, change against the previous saved assessment and the agreed baseline, and a score trend. Assessment points are saved automatically after each import.
+- Environment Review report (HTML and Word) exported from the app: summary, findings with recommendations, changes, remediation plan and the Baseline Catalog pages.
+- Toolkit 2.0: per-user licence assignment collector (UserLicenses); licensing review now measures coverage per user, excluding guests and respecting disabled service plans.
 - Server-side only; the Setup page was dropped.
 
-Outside the app: tools/env-review/ holds the Environment Review generators (HTML and Word). Findings are hand-authored per customer in a git-ignored data/ file, and they are not yet wired into the Reports page.
+Outside the app: tools/env-review/ still holds the hand-authored Brownbear-style generators (findings in a git-ignored data/ file). The in-app Environment Review is generated from the assessment.
 
 Next, in order:
-1. Phase 1 comparison to baseline and previous run, with stable finding IDs and score trend.
-2. Generate Environment Review findings from the assessment checks so it can be exported from the app.
-3. Per-user licence assignment collector (needs a toolkit version bump).
-4. Advanced-tier vertical packages.
-5. Fleet view across customers.
-6. Phase 5: Entra auth, Azure hosting, audit trail, CI.
+1. Advanced-tier vertical packages.
+2. Fleet view across customers.
+3. Phase 5: Entra auth, Azure hosting, audit trail, CI.
 
 Not yet verified: access-scoped collection against a live tenant.

@@ -56,7 +56,7 @@
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/requests`, 'Review requests', 'requests'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
+  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/requests`, 'Review requests', 'requests'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -150,6 +150,41 @@
       h('div', { class: 'row' }, sel), list);
   }
 
+  const SEVP = { High: 'gap', Medium: 'partial', Low: '' };
+  const CHG = { resolved: ['ok', 'Resolved'], improved: ['ok', 'Improved'], regressed: ['gap', 'Regressed'], new: ['partial', 'New'], open: ['', 'Still open'], stable: ['', 'No change'], unassessed: ['', 'Not assessed'] };
+
+  async function findingsView(id) {
+    const [{ customer: c }, F] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/findings`)]);
+    custNav(id, 'findings', c.name);
+    const list = h('div'); const note = h('div');
+    let status = 'open'; let sev = 'all';
+    const draw = () => {
+      const rows = F.findings.filter((f) => (status === 'open' ? f.status === 'fail' || f.status === 'warn' : status === 'all' ? true : f.status === status) && (sev === 'all' || f.severity === sev));
+      list.replaceChildren(...(rows.length ? rows.map((f) => h('div', { class: 'card' },
+        pill(SEVP[f.severity] || '', f.severity === 'None' ? 'OK' : f.severity), ' ', pill(ST[f.status][0], ST[f.status][1]), ' ', f.change ? pill(CHG[f.change][0], CHG[f.change][1]) : null, ' ', h('b', null, f.title), h('span', { class: 'muted small' }, `  ${f.id} - ${f.topic}`),
+        h('div', { class: 'small' }, f.detail),
+        f.recommendation && f.status !== 'pass' ? h('div', { class: 'small muted' }, f.recommendation) : null,
+        f.learn && f.learn.length ? h('div', { class: 'small' }, f.learn.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `${l.title} `))) : null)) : [h('p', { class: 'muted' }, 'Nothing in this view.')]));
+    };
+    const opts = (pairs) => pairs.map(([v, t]) => h('option', { value: v }, t));
+    const selStatus = h('select', { onchange: (e) => { status = e.target.value; draw(); } }, opts([['open', 'Gaps and improvements'], ['all', 'Everything'], ['pass', 'In place'], ['unknown', 'Not assessed']]));
+    const selSev = h('select', { onchange: (e) => { sev = e.target.value; draw(); } }, opts([['all', 'Any priority'], ['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]));
+    const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}?token=${encodeURIComponent(token())}`, download: '' }, text);
+    const pts = F.trend.filter((t) => t.score != null);
+    const spark = pts.length > 1 ? h('div', { class: 'small muted' }, 'Score history: ', pts.map((t) => `${t.score}%`).join(' > ')) : h('div', { class: 'small muted' }, 'A trend appears once two assessment points are saved. Points are saved automatically after each import.');
+    draw();
+    setView(h('h2', null, 'Findings and trend'),
+      h('p', { class: 'muted' }, `Target: ${F.tier}. Findings combine the baseline checks with the Baseline Catalog capabilities (labels and label-independent protections).`),
+      h('div', { class: 'grid' },
+        h('div', { class: 'card' }, h('h3', null, F.summary.score == null ? 'n/a' : `${F.summary.score}%`), h('div', { class: 'small muted' }, `Alignment score. ${F.summary.pass} in place, ${F.summary.warn} to improve, ${F.summary.fail} gaps, ${F.summary.unknown} not assessed.`)),
+        h('div', { class: 'card' }, h('h3', null, `${F.bySeverity.High} high`), h('div', { class: 'small muted' }, `${F.bySeverity.Medium} medium, ${F.bySeverity.Low} low priority`)),
+        h('div', { class: 'card' }, h('h3', null, F.previous ? `${F.changes.resolved + F.changes.improved} better, ${F.changes.regressed} worse` : 'No earlier point'), h('div', { class: 'small muted' }, F.previous ? `Since the assessment saved ${when(F.previous.at)}. ${F.changes.new} new.` : 'Nothing to compare with yet.'), spark)),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'alt', onclick: async () => { try { const r = await api('POST', `/api/customers/${id}/findings/record`, {}); note.replaceChildren(h('div', { class: 'msg ok' }, r.saved ? 'Assessment point saved.' : 'Nothing has changed since the last saved point.')); if (r.saved) setTimeout(() => findingsView(id), 800); } catch (e) { note.replaceChildren(h('div', { class: 'msg bad' }, e.message)); } } }, 'Save assessment point'),
+        link('env-review.html', 'Environment Review (HTML)'), ' ', link('env-review.docx', 'Environment Review (Word)')), note,
+      h('div', { class: 'row' }, selStatus, selSev), list);
+  }
+
   async function reports(id) {
     const { customer: c } = await api('GET', `/api/customers/${id}`);
     custNav(id, 'reports', c.name);
@@ -163,6 +198,9 @@
       h('div', { class: 'card' }, h('h3', null, 'Executive report'),
         h('p', { class: 'small' }, 'A business-language summary of the overall posture, strengths and prioritised recommendations, built from this customer\'s collected data. Intended for the customer\'s leadership.'),
         h('div', { class: 'row' }, link('exec-report.html', 'Download HTML (interactive)'), ' ', link('exec-report.docx', 'Download Word'))),
+      h('div', { class: 'card' }, h('h3', null, 'Environment Review'),
+        h('p', { class: 'small' }, 'Findings with priority, what changed since the last assessment and since the agreed baseline, a remediation plan and the Baseline Catalog detail, with recommendations for each gap.'),
+        h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))),
       h('div', { class: 'card' }, h('h3', null, 'Baseline Catalog report'),
         h('p', { class: 'small' }, `The ECI Purview Baseline Catalog filled in from this customer's collected data, at the ${c.tier || 'standard'} level: label posture, DLP controls, lifecycle, rollout, licensing and the evidence behind each finding. Anything not collected is shown as Not assessed.`),
         h('div', { class: 'row' }, link('catalog.html', 'Download HTML (interactive)'), ' ', link('catalog.docx', 'Download Word'))),
@@ -322,6 +360,7 @@
       if (p[0] === 'c' && p[1]) {
         if (p[2] === 'collect') return await collect(p[1]);
         if (p[2] === 'assessment') return await assessment(p[1]);
+    if (p[2] === 'findings') return await findingsView(p[1]);
         if (p[2] === 'reports') return await reports(p[1]);
         if (p[2] === 'requests') return await requests(p[1]);
         if (p[2] === 'settings') return await settings(p[1]);

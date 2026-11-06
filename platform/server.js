@@ -22,6 +22,9 @@ const snapshot = require('./lib/snapshot');
 const licensing = require('./lib/licensing');
 const checks = require('./lib/checks');
 const catalogLib = require('./lib/catalog');
+const envReport = require('./lib/envreport');
+const findingsLib = require('./lib/findings');
+const history = require('./lib/history');
 const { execFile } = require('child_process');
 const { Runner, listRequests, accessSummary } = require('./lib/runner');
 const { makeZip } = require('./lib/zip');
@@ -50,6 +53,34 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     try { materialise.write(dir, v.customer, v.packages, v.snap); return await fn(dir, v); }
     finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
+  const getter = (v) => (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
+  // Catalog model plus findings, compared with the previous saved assessment and the agreed baseline.
+  const envModel = (id) => {
+    const v = view(id);
+    const get = getter(v);
+    const lic = licensing.review(get);
+    const model = catalogLib.build(v.customer, get, lic);
+    let baselineItems = null;
+    const refs = v.customer.baseline && v.customer.baseline.refs;
+    if (refs && Object.keys(refs).length) {
+      const keep = new Set(Object.values(refs).map((r) => `${r.area}/${r.file}`));
+      const bp = v.packages.filter((p) => keep.has(`${p.area}/${p._file}`));
+      const bsnap = snapshot.build(bp);
+      const bget = (area, name) => snapshot.dataFor(bp, bsnap, area, name);
+      baselineItems = findingsLib.itemsOf(findingsLib.fromModel(catalogLib.build(v.customer, bget, licensing.review(bget))));
+    }
+    const findings = findingsLib.build(model, { records: store.listAssessments(id), baselineItems });
+    return { v, model: { ...model, findings } };
+  };
+  const recordPoint = (id) => {
+    const v = view(id);
+    if (!Object.values(v.snap.areas).some((a) => a.ok)) return { saved: false };
+    const get = getter(v);
+    const model = catalogLib.build(v.customer, get, licensing.review(get));
+    const items = findingsLib.itemsOf(findingsLib.fromModel(model));
+    return store.addAssessment(id, history.makeRecord({ at: new Date().toISOString(), tier: model.tierId, stage: model.stage, items }));
+  };
+  runner.onImported = (id) => { try { recordPoint(id); } catch { /* history is best effort */ } };
   const slim = (snap) => ({ ...snap, areas: Object.fromEntries(Object.entries(snap.areas).map(([k, a]) => [k, a])) });
 
   async function route(req, res, url) {
@@ -77,6 +108,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         try { const out = store.addPackage(r[1], pkgLib.normalise(p)); return { ok: true, area: out.area, datasets: p.datasets.length }; }
         catch (e) { if (!e.status) throw e; return { ok: false, area: p.area, errors: [e.message] }; }
       });
+      if (results.some((x) => x.ok)) runner.onImported(r[1]);
       return send(res, results.some((x) => x.ok) ? 200 : 422, { results });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/imports$/)) && req.method === 'GET') {
@@ -93,14 +125,23 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
       return send(res, 200, checks.run(get, v.customer, licensing.review(get)));
     }
-    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/catalog\.(html|docx)$/)) && req.method === 'GET') {
-      const v = view(r[1]);
-      const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
-      const model = catalogLib.build(v.customer, get, licensing.review(get));
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings$/)) && req.method === 'GET') {
+      const { model } = envModel(r[1]);
+      return send(res, 200, { tier: model.tier, stage: model.stage, ...model.findings });
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings\/record$/)) && req.method === 'POST') {
+      const out = recordPoint(r[1]);
+      return send(res, 200, { saved: out.saved });
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/(catalog|env-review)\.(html|docx)$/)) && req.method === 'GET') {
+      const env = r[2] === 'env-review';
+      const { v, model } = env ? envModel(r[1]) : (() => { const vv = view(r[1]); const get = getter(vv); return { v: vv, model: catalogLib.build(vv.customer, get, licensing.review(get)) }; })();
       const safe = String(v.customer.name).replace(/[^\w.-]+/g, '-');
+      const stem = env ? 'EnvironmentReview' : 'BaselineCatalog';
+      r[2] = r[3];
       if (r[2] === 'html') {
-        const b = Buffer.from(catalogLib.html(model));
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-BaselineCatalog.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
+        const b = Buffer.from(env ? envReport.html(model) : catalogLib.html(model));
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
         return res.end(b);
       }
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
@@ -115,7 +156,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
           tryPy(['python', 'py']);
         });
         const b = fs.readFileSync(path.join(tmp, 'out.docx'));
-        res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-BaselineCatalog.docx"` });
+        res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.docx"` });
         return res.end(b);
       } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     }
@@ -182,7 +223,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host.' });
       const url = new URL(req.url, 'http://127.0.0.1');
       if (url.pathname.startsWith('/api/')) {
-        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/(catalog\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
+        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
         if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'Missing or invalid token.' });

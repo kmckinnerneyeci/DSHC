@@ -12,25 +12,82 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _docx import Docx  # noqa: E402
 
 GREEN, AMBER, RED, GREY = ('1E7A46', 'E3F3EA'), ('8A5A00', 'FFF1D6'), ('A4262C', 'FDE7E9'), ('5B6470', 'EEF0F3')
+SEV = {'High': RED, 'Medium': AMBER, 'Low': GREY}
+CHG = {'resolved': GREEN, 'improved': GREEN, 'regressed': RED, 'new': AMBER, 'open': GREY, 'stable': GREY, 'unassessed': GREY}
+CHG_LABEL = {'resolved': 'Resolved', 'improved': 'Improved', 'regressed': 'Regressed', 'new': 'New', 'open': 'Still open', 'stable': 'No change', 'unassessed': 'Not assessed'}
 STATUS = {'In place': GREEN, 'Active': GREEN, 'pass': GREEN, 'Aligned': GREEN, 'Missing': RED, 'Not found': RED, 'fail': RED,
           'Gap': RED, 'Disabled': RED, 'Simulation only': AMBER, 'warn': AMBER, 'Partly': AMBER}
 LABEL = {'pass': 'Aligned', 'fail': 'Gap', 'warn': 'Improve', 'unknown': 'Not assessed', 'beyond': 'Higher level'}
 
 
 def chip(s):
-    fg, bg = STATUS.get(s, GREY)
-    return {'c': [(LABEL.get(s, s), {'b': True, 'color': fg})], 'fill': bg}
+    fg, bg = STATUS.get(s) or SEV.get(s) or CHG.get(s) or GREY
+    return {'c': [(LABEL.get(s) or CHG_LABEL.get(s) or s, {'b': True, 'color': fg})], 'fill': bg}
+
+
+def findings_sections(d, m):
+    F = m['findings']
+    openf = [f for f in F['findings'] if f['status'] in ('fail', 'warn')]
+    s = F['summary']
+    sev = F['bySeverity']
+    score = 'n/a' if s['score'] is None else str(s['score']) + '%'
+    d.heading('Summary')
+    kp = [(score, 'Alignment score', 'Share of assessed findings aligned'), (str(sev['High']), 'High priority', f'{sev["Medium"]} medium, {sev["Low"]} low'), (str(s['pass']), 'In place', f'{s["warn"]} to improve, {s["fail"]} gaps'), (str(s['unknown']), 'Not assessed', 'Needs data not collected')]
+    d.table([[[(v, {'b': True, 'size': 14, 'color': '0F5EA8'}), ('\n' + l, {'b': True}), ('\n' + sub, {'color': '5B6470', 'size': 8})] for v, l, sub in kp]], widths=[7.0 / 4] * 4, header=False, fills=['F6F7F9'])
+    if F.get('previous'):
+        d.para('Compared with the assessment saved on ' + F['previous']['at'][:10] + '.')
+    top = [f for f in openf if f['severity'] == 'High'][:8]
+    if top:
+        d.heading('Where to start', 2)
+        d.table([['Finding', 'Why it matters', 'Recommended action']] + [[[(f['id'], {'b': True}), ('\n' + f['title'], {})], f['why'], f['recommendation']] for f in top], widths=[2.0, 2.5, 2.5], font_size=8)
+    d.heading('Findings', page_break=True)
+    d.para('Gaps and items to improve, highest priority first.')
+    for name in ('High', 'Medium', 'Low'):
+        rows = [f for f in openf if f['severity'] == name]
+        if not rows:
+            continue
+        d.heading(f'{name} priority ({len(rows)})', 2)
+        d.table([['Finding', 'Status', 'Change', 'What was found', 'Recommendation']] + [[[(f['id'], {'b': True}), ('\n' + f['title'], {})], chip(f['status']), chip(f['change']) if f.get('change') else 'First assessment', f['detail'], f['recommendation']] for f in rows], widths=[1.6, 0.7, 0.8, 1.9, 2.0], font_size=8)
+    unk = [f for f in F['findings'] if f['status'] == 'unknown']
+    if unk:
+        d.heading(f'Not assessed ({len(unk)})', 2)
+        d.table([['Finding', 'Area', 'Reason']] + [[f['id'] + '\n' + f['title'], f['topic'], f['detail']] for f in unk], widths=[2.4, 1.6, 3.0], font_size=8)
+    d.heading('Changes and trend', page_break=True)
+    if F.get('previous'):
+        for key, label in (('resolved', 'Resolved'), ('improved', 'Improved'), ('regressed', 'Regressed'), ('new', 'New')):
+            rows = [f for f in F['findings'] if f.get('change') == key]
+            if rows:
+                d.heading(f'{label} ({len(rows)})', 2)
+                d.table([['Finding', 'Area', 'Status now']] + [[f['id'] + '\n' + f['title'], f['topic'], chip(f['status'])] for f in rows], widths=[3.4, 2.0, 1.6], font_size=8)
+    else:
+        d.para('No earlier assessment has been saved, so there is nothing to compare with yet.')
+    if F.get('baselineCompared'):
+        d.heading('Since the agreed baseline', 2)
+        d.table([['Finding', 'Status now', 'Since baseline']] + [[f['id'] + '\n' + f['title'], chip(f['status']), chip(f['sinceBaseline'])] for f in F['findings'] if f.get('sinceBaseline') and f['sinceBaseline'] not in ('stable', 'unassessed')], widths=[4.0, 1.5, 1.5], font_size=8)
+    if F['trend']:
+        d.heading('Saved assessment points', 2)
+        d.table([['Date', 'Level', 'Score', 'In place', 'Improve', 'Gaps']] + [[t['at'][:10], t['tier'], 'n/a' if t['score'] is None else str(t['score']) + '%', str(t['pass']), str(t['warn']), str(t['fail'])] for t in reversed(F['trend'])], widths=[1.4, 1.2, 1.0, 1.2, 1.1, 1.1], font_size=8)
+    d.heading('Remediation plan', page_break=True)
+    d.para('A suggested order of work. Each policy change follows the rollout stages in this report, with customer approval at each move. Microsoft licensing or usage charges apply to the capabilities involved.')
+    for when, name in (('Now', 'High'), ('Next', 'Medium'), ('Later', 'Low')):
+        rows = [f for f in openf if f['severity'] == name]
+        if rows:
+            d.heading(f'{when}: {name} priority ({len(rows)})', 2)
+            d.table([['Action', 'Where', 'Finding']] + [[f['recommendation'], f['where'], f['id'] + '\n' + f['title']] for f in rows], widths=[3.4, 2.0, 1.6], font_size=8)
 
 
 def render(m, path):
     d = Docx()
-    d.title('Purview Baseline Catalog', f'{m["customer"]}: Label Posture and DLP Controls')
+    env = bool(m.get('findings'))
+    d.title('Purview Environment Review' if env else 'Purview Baseline Catalog', m['customer'] + (': Findings and Recommendations' if env else ': Label Posture and DLP Controls'))
     d.para([('Prepared by ', {'color': '5B6470'}), (m['author'], {'b': True}), ('   Report date ', {'color': '5B6470'}), (m['generated'], {})], after=40)
     d.para([('Baseline level: ', {'b': True}), (m['tier'], {'b': True, 'color': '0F5EA8'}),
             ('\nThis report compares the collected Microsoft Purview configuration with the ECI Purview Baseline Catalog. '
              'Anything that could not be checked from the collected data is shown as Not assessed rather than assumed.', {})], 'Callout')
 
-    d.heading('Overview')
+    if env:
+        findings_sections(d, m)
+    d.heading('Baseline catalog overview' if env else 'Overview', page_break=env)
     k = m['kpis']
     d.table([[[(x['value'], {'b': True, 'size': 14, 'color': '0F5EA8'}), ('\n' + x['label'], {'b': True}), ('\n' + x['sub'], {'color': '5B6470', 'size': 8})] for x in k]],
             widths=[7.0 / len(k)] * len(k), header=False, fills=['F6F7F9'])
@@ -99,7 +156,8 @@ def render(m, path):
         if c['status'] != 'beyond':
             rows.append([[(c['id'], {'b': True}), '\n' + c['title']], c['topic'], chip(c['status']), c['detail'], c['recommendation']])
     d.table(rows, widths=[1.3, 0.9, 0.7, 1.8, 1.8], font_size=7.5)
-    d.save(path, title=f'Purview Baseline Catalog: {m["customer"]}', author=m['author'], footer=f'{m["customer"]} - Purview Baseline Catalog')
+    kind = 'Environment Review' if env else 'Baseline Catalog'
+    d.save(path, title=f'Purview {kind}: ' + m['customer'], author=m['author'], footer=m['customer'] + ' - Purview ' + kind)
 
 
 if __name__ == '__main__':

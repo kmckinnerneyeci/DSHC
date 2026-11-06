@@ -67,6 +67,10 @@ Learn verification (Nov 2026): DLP simulation alerts staying out of the alerts c
 
 The **Reports** page builds a customer-specific version of the "Purview Baseline Catalog: Label Posture and DLP Controls" document from the stored snapshot: label posture, DLP controls, lifecycle and oversight, rollout and decisions, licensing and Evidence. Download it as a self-contained HTML file (dark mode, print to PDF) or a Word document (needs Python on this computer; `tools/build_catalog_docx.py`). The catalog content lives in `config/catalog.json`. The label set is a baseline you can tailor per customer on **Settings** (untick baseline labels, add customer labels); left-out labels are listed in the report.
 
+## Findings, trend and Environment Review
+
+The **Findings and trend** page lists every finding with a stable id (check ids such as `DLP-ENFORCED`, and `CAP-LBL-*` / `CAP-PRT-*` for the Baseline Catalog labels and label-independent protections), a High/Medium/Low priority (`config/findings.json`) and what changed since the previous saved assessment and since the baseline. An assessment point is saved automatically after each import or collection run, or manually with **Save assessment point**; a point is only added when something changed. The **Environment Review** (HTML and Word, from Reports or the Findings page) adds a summary, findings with recommendations, changes, a remediation plan and the Baseline Catalog pages. Word output uses Python (`tools/build_catalog_docx.py`). Licensing coverage is per user when a toolkit 2.0 collection (`UserLicenses`) has been imported.
+
 ## Review requests (for an engineer with different access)
 
 The **Review requests** page builds a read-only request package (`scripts\New-ReadOnlyReviewRequest.ps1`) by role, by specific checks, or for everything requestable. It needs no sign-in. Download the zip, send it to the engineer who has the access, then import what they return on **Collection and imports**. The local lookup folder (`...-KEEP-LOCAL`) is never offered for download.

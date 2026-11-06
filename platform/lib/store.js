@@ -74,6 +74,24 @@ class Store {
     return out;
   }
 
+  // Assessment history: one small record per distinct assessed state, oldest first.
+  listAssessments(id) {
+    const d = path.join(this.dir(id), 'assessments');
+    if (!fs.existsSync(d)) return [];
+    return fs.readdirSync(d).filter((n) => FILE.test(n)).sort().slice(-200).map((n) => this.readJson(path.join(d, n))).filter(Boolean);
+  }
+  addAssessment(id, record) {
+    if (!this.getCustomer(id)) throw httpError(404, 'Customer not found.');
+    const list = this.listAssessments(id);
+    if (list.length && list[list.length - 1].signature === record.signature) return { saved: false, record: list[list.length - 1] };
+    const file = `${new Date(record.at).toISOString().replace(/[:]/g, '-')}-${crypto.randomBytes(4).toString('hex')}.json`;
+    this.writeJson(path.join(this.dir(id), 'assessments', file), record);
+    const d = path.join(this.dir(id), 'assessments');
+    const names = fs.readdirSync(d).filter((n) => FILE.test(n)).sort();
+    for (const n of names.slice(0, Math.max(0, names.length - 200))) fs.rmSync(path.join(d, n), { force: true });
+    return { saved: true, record };
+  }
+
   // Baseline = the set of packages that were current when the consultant marked it.
   setBaseline(id, refs) {
     const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
