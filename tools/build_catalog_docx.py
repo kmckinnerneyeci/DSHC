@@ -10,8 +10,10 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _docx import Docx  # noqa: E402
+from _brand import hexc  # noqa: E402
 
 GREEN, AMBER, RED, GREY = ('1E7A46', 'E3F3EA'), ('8A5A00', 'FFF1D6'), ('A4262C', 'FDE7E9'), ('5B6470', 'EEF0F3')
+ECI_BLUE = hexc('blue')
 SEV = {'High': RED, 'Medium': AMBER, 'Low': GREY}
 CHG = {'resolved': GREEN, 'improved': GREEN, 'regressed': RED, 'new': AMBER, 'open': GREY, 'stable': GREY, 'unassessed': GREY}
 CHG_LABEL = {'resolved': 'Resolved', 'improved': 'Improved', 'regressed': 'Regressed', 'new': 'New', 'open': 'Still open', 'stable': 'No change', 'unassessed': 'Not assessed'}
@@ -33,7 +35,7 @@ def findings_sections(d, m):
     score = 'n/a' if s['score'] is None else str(s['score']) + '%'
     d.heading('Summary')
     kp = [(score, 'Alignment score', 'Share of assessed findings aligned'), (str(sev['High']), 'High priority', f'{sev["Medium"]} medium, {sev["Low"]} low'), (str(s['pass']), 'In place', f'{s["warn"]} to improve, {s["fail"]} gaps'), (str(s['unknown']), 'Not assessed', 'Needs data not collected')]
-    d.table([[[(v, {'b': True, 'size': 14, 'color': '0F5EA8'}), ('\n' + l, {'b': True}), ('\n' + sub, {'color': '5B6470', 'size': 8})] for v, l, sub in kp]], widths=[7.0 / 4] * 4, header=False, fills=['F6F7F9'])
+    d.table([[[(v, {'b': True, 'size': 14, 'color': ECI_BLUE}), ('\n' + l, {'b': True}), ('\n' + sub, {'color': '5B6470', 'size': 8})] for v, l, sub in kp]], widths=[7.0 / 4] * 4, header=False, fills=['F6F7F9'])
     if F.get('previous'):
         d.para('Compared with the assessment saved on ' + F['previous']['at'][:10] + '.')
     top = [f for f in openf if f['severity'] == 'High'][:8]
@@ -81,7 +83,7 @@ def render(m, path):
     env = bool(m.get('findings'))
     d.title('Purview Environment Review' if env else 'Purview Baseline Catalog', m['customer'] + (': Findings and Recommendations' if env else ': Label Posture and DLP Controls'))
     d.para([('Prepared by ', {'color': '5B6470'}), (m['author'], {'b': True}), ('   Report date ', {'color': '5B6470'}), (m['generated'], {})], after=40)
-    d.para([('Baseline level: ', {'b': True}), (m['tier'], {'b': True, 'color': '0F5EA8'}),
+    d.para([('Baseline level: ', {'b': True}), (m['tier'], {'b': True, 'color': ECI_BLUE}),
             ('\nThis report compares the collected Microsoft Purview configuration with the ECI Purview Baseline Catalog. '
              'Anything that could not be checked from the collected data is shown as Not assessed rather than assumed.', {})], 'Callout')
 
@@ -89,7 +91,7 @@ def render(m, path):
         findings_sections(d, m)
     d.heading('Baseline catalog overview' if env else 'Overview', page_break=env)
     k = m['kpis']
-    d.table([[[(x['value'], {'b': True, 'size': 14, 'color': '0F5EA8'}), ('\n' + x['label'], {'b': True}), ('\n' + x['sub'], {'color': '5B6470', 'size': 8})] for x in k]],
+    d.table([[[(x['value'], {'b': True, 'size': 14, 'color': ECI_BLUE}), ('\n' + x['label'], {'b': True}), ('\n' + x['sub'], {'color': '5B6470', 'size': 8})] for x in k]],
             widths=[7.0 / len(k)] * len(k), header=False, fills=['F6F7F9'])
     if m.get('stage'):
         d.para([('Current stage: ', {'b': True}), (f'{m["stage"]["n"]}, {m["stage"]["label"]}. ', {'b': True}), m['stage']['meaning'] + '.'])

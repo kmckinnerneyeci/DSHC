@@ -19,7 +19,7 @@
   async function api(method, path, body) {
     const r = await fetch(path, { method, headers: { 'x-platform-token': token(), 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok && !j.results) throw new Error(j.error || `Request failed (${r.status})`);
+    if (!r.ok && !j.results) { const e = new Error(j.error || `Request failed (${r.status})`); e.data = j; throw e; }
     return j;
   }
 
@@ -278,7 +278,7 @@
       const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
       for (const l of j.lines) log.append(h('div', { class: l.s }, l.text));
       seen = j.total; if (stick) log.scrollTop = log.scrollHeight;
-      status.replaceChildren(h('div', { class: `msg ${j.status === 'succeeded' ? 'ok' : j.status === 'running' ? '' : 'bad'}` }, `${j.title}: ${j.status}`, j.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => api('POST', `/api/jobs/${jobId}/cancel`) }, 'Cancel') : null));
+      status.replaceChildren(h('div', { class: `msg ${j.status === 'succeeded' ? 'ok' : j.status === 'running' ? '' : 'bad'}` }, `${j.title}: ${j.status}`, j.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => cancelRun(jobId) }, 'Cancel') : null));
       sign.replaceChildren(...(j.signIn ? [h('div', { class: 'msg' }, 'Sign in at ', h('a', { href: j.signIn.url, target: '_blank', rel: 'noopener noreferrer' }, j.signIn.url), ' and enter code ', h('b', null, j.signIn.code))] : []));
       if (j.status !== 'running') {
         clearInterval(poll);
@@ -298,17 +298,35 @@
           h('a', { class: 'btn', href: `#/c/${id}/requests` }, 'Create request packages for these gaps')) : h('div', { class: 'msg ok' }, 'This account can collect everything checked.'));
     };
     showAccess();
+    // Re-attaches the log, sign-in code and Cancel button to a run, e.g. after navigating away and back.
+    const attach = async (jid) => {
+      log.replaceChildren(); out.replaceChildren(); sign.replaceChildren(); seen = 0; clearInterval(poll);
+      jobId = jid; await tick(); poll = setInterval(tick, 1500);
+    };
+    const cancelRun = async (jid) => {
+      try { await api('POST', `/api/jobs/${jid}/cancel`); } catch (e) { status.replaceChildren(h('div', { class: 'msg bad' }, e.message)); return; }
+      status.replaceChildren(h('div', { class: 'msg' }, 'Cancelling...'));
+      setTimeout(() => collect(id), 1500);
+    };
     const go = async (kind) => {
-      log.replaceChildren(); out.replaceChildren(); seen = 0; clearInterval(poll);
-      try { const j = await api('POST', `/api/customers/${id}/run`, { kind, ...fd() }); jobId = j.id; await tick(); poll = setInterval(tick, 1500); }
-      catch (e) { status.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+      try { const j = await api('POST', `/api/customers/${id}/run`, { kind, ...fd() }); await attach(j.id); }
+      catch (e) {
+        const b = e.data && e.data.job;
+        status.replaceChildren(h('div', { class: 'msg bad' }, e.message, b ? h('div', { class: 'row' },
+          b.customerId === id ? h('button', { type: 'button', class: 'alt', onclick: () => attach(b.id) }, 'Show that run') : h('a', { class: 'btn alt', href: `#/c/${b.customerId}/collect` }, `Open ${b.customerName}`),
+          h('button', { type: 'button', class: 'alt', onclick: () => cancelRun(b.id) }, 'Cancel that run')) : null));
+      }
     };
     setView(h('h2', null, 'Access check and collection'),
       h('p', { class: 'muted' }, 'Run the access check first to see which areas this account can collect, then run the collection. Each run is imported into this customer so later runs can be compared. To collect from a different engineer, use Collection and imports.'),
       form, status, sign, log, out,
       h('h3', null, 'Access check results'), accessBox,
       h('h3', null, 'Runs since the server started'),
-      past.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Run', 'Started', 'Result'].map((x) => h('th', null, x)))), h('tbody', null, past.map((p) => h('tr', null, h('td', null, p.title), h('td', null, when(p.startedAt)), h('td', null, p.status)))))) : h('p', { class: 'muted' }, 'None yet.'));
+      past.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Run', 'Started', 'Result'].map((x) => h('th', null, x)))), h('tbody', null, past.map((p) => h('tr', null, h('td', null, p.title), h('td', null, when(p.startedAt)),
+        h('td', null, p.status, ' ', h('button', { type: 'button', class: 'alt', onclick: () => attach(p.id) }, p.status === 'running' ? 'Show' : 'Show log'),
+          p.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => cancelRun(p.id) }, 'Cancel') : null)))))) : h('p', { class: 'muted' }, 'None yet.'));
+    const live = past.find((p) => p.status === 'running');
+    if (live) attach(live.id);
   }
 
   async function requests(id) {

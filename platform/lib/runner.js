@@ -143,7 +143,11 @@ class Runner {
     if (!['access', 'collect', 'scoped', 'requests'].includes(kind)) throw httpError(400, 'Unknown action.');
     // Building request packages needs no sign-in, so it never waits for a sign-in run.
     const busy = kind === 'requests' ? null : [...this.jobs.values()].find((j) => j.status === 'running' && j.kind !== 'requests');
-    if (busy) throw httpError(409, `"${busy.title}" for ${busy.customerName} is still running. Wait for it to finish, or cancel it, before starting another sign-in.`);
+    if (busy) {
+      const e = httpError(409, `"${busy.title}" for ${busy.customerName} is still running. Wait for it to finish, or cancel it, before starting another sign-in.`);
+      e.job = { id: busy.id, customerId: busy.customerId, customerName: busy.customerName, title: busy.title, startedAt: busy.startedAt };
+      throw e;
+    }
     const runDir = path.join(this.store.dir(customer.id), 'runs', kind);
     fs.mkdirSync(runDir, { recursive: true });
     const spec = build(kind, customer, params || {}, runDir);

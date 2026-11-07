@@ -1,0 +1,63 @@
+{
+  "company": "ECI",
+  "tagline": "Anchored in Mission",
+  "appName": "ECI Purview Review",
+  "confidentiality": "ECI Confidential",
+  "author": "Kevin McKinnerney",
+  "authorTitle": "Microsoft Purview Principal Consultant",
+  "guide": "BRAND.md",
+  "logo": "eci-logo.png",
+  "logoOnDark": "eci-logo-white.png",
+  "icon": "eci-icon.png",
+  "colors": {
+    "blue": "#2B2867",
+    "mauve": "#858CB4",
+    "lime": "#96C038",
+    "teal": "#00929E",
+    "white": "#FFFFFF",
+    "blue70": "#6B6995",
+    "blue50": "#9594B3",
+    "blue25": "#CAC9D9",
+    "blue05": "#F4F4F7",
+    "mauve70": "#AAAECA",
+    "mauve50": "#C2C6DA",
+    "mauve25": "#E0E2EC",
+    "mauve05": "#F9F9FB",
+    "lime70": "#B6D374",
+    "lime50": "#CAE09C",
+    "lime25": "#E5EFCD",
+    "lime05": "#FAFCF5",
+    "teal70": "#4DB3BB",
+    "teal50": "#80C8CE",
+    "teal25": "#BFE4E7",
+    "teal05": "#F2FAFA"
+  },
+  "fonts": {
+    "display": "Darker Grotesque",
+    "body": "Poppins",
+    "fallback": "Arial",
+    "document": "Arial"
+  },
+  "fontFiles": {
+    "poppins-400.woff2": [
+      "Poppins",
+      400,
+      "normal"
+    ],
+    "poppins-400-italic.woff2": [
+      "Poppins",
+      400,
+      "italic"
+    ],
+    "poppins-600.woff2": [
+      "Poppins",
+      600,
+      "normal"
+    ],
+    "darker-grotesque-500.woff2": [
+      "Darker Grotesque",
+      500,
+      "normal"
+    ]
+  }
+}

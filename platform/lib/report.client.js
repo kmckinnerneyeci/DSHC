@@ -362,7 +362,7 @@
     M.rollout.forEach(function (r, i) {
       var b = el('button', { type: 'button', 'class': 'stage', 'aria-pressed': String(i === stageSel) });
       var h = el('h4'); add(h, el('span', { 'class': 'n' }, String(i + 1)), document.createTextNode(r.stage));
-      b.appendChild(h); if (r.tag) b.appendChild(el('div', { 'class': 'sub tag' }, r.tag.toUpperCase())); b.appendChild(p(r.what)); b.addEventListener('click', function () { stageSel = i; renderRollout(); }); g.appendChild(b);
+      b.appendChild(h); if (r.tag) b.appendChild(el('div', { 'class': 'sub tag' }, r.tag)); b.appendChild(p(r.what)); b.addEventListener('click', function () { stageSel = i; renderRollout(); }); g.appendChild(b);
     });
     s.appendChild(g);
     var pg = el('div', { 'class': 'progress', 'aria-hidden': 'true' }); M.rollout.forEach(function (r, i) { pg.appendChild(el('span', { 'class': i <= stageSel ? 'on' : '' })); }); s.appendChild(pg);
