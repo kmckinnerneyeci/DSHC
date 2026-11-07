@@ -8,7 +8,7 @@ Goal: move from independent local runs to an Azure-hosted service where each cus
 - **Hard rules unchanged:** read-only against tenants, tenant data stays in Azure storage and never in git, no dollar figures in outputs, toolkit version bump across all scripts and both runners on any script change.
 - **Access: ECI consultants only, all customers.** One Entra ID group of ECI consultants signs in to the app; every member can see every customer. There is no per-customer access control.
 - **Audit trail kept.** Record who imported, collected, exported and changed baselines or customer inputs, and when.
-- **ECI branding** on the app and every export (HTML and Word). The brand lives in `branding/` (`brand.json` plus logos) and is read by `platform/lib/brand.js` and `tools/_brand.py`; replace the files there to update it everywhere.
+- **ECI branding** on the app and every export (HTML and Word), following the ECI Brand Guide in `branding/BRAND.md`. The brand lives in `branding/` (`brand.json`, logo, self-hosted fonts) and is read by `platform/lib/brand.js` and `tools/_brand.py`; replace the files there to update it everywhere. Official ECI Marketing logo files (SVG, plus white and symbol variants) are still needed.
 
 ## Phase 0 - Foundation
 - Confirm the attended flow in the worker: Exchange/Purview cmdlets need PowerShell and a person completing sign-in, so a run starts from the UI and waits for the consultant to authenticate (device code shown in the browser).

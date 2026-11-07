@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _export import open_export
 from _exec_model import assess, AREA_NAME
 from _docx import Docx
-from _brand import BRAND, hexc, logo_data_uri
+from _brand import BRAND, hexc, logo_data_uri, font_face_css
 
 PRI_COLOR = {'High': ('B42318', 'FDECEA'), 'Medium': ('B54708', 'FEF4E6'), 'Low': ('1D6B48', 'E8F5EE')}
 STATUS_COLOR = {'At risk': ('B42318', 'FDECEA'), 'Partially in place': ('B54708', 'FEF4E6'), 'In place': ('1D6B48', 'E8F5EE'), 'Not assessed': ('475467', 'EEF1F5')}
@@ -28,46 +28,50 @@ HTML = r"""<!DOCTYPE html>
 <title>__TITLE__</title>
 <meta name="color-scheme" content="light dark">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--border:#e2e6eb;--accent:#003cc5;--accent-soft:#ecebf6;--brand:#2b2867;--brand2:#00929e;
+__FONTS__
+/* ECI brand (branding/BRAND.md): ECI Blue for chrome, headings and emphasis; Lime only as a small active marker on
+   ECI Blue; Teal for rules and markers, never small text. Priority and status colours are functional, not brand. */
+:root{--display:"Darker Grotesque",Arial,sans-serif;--body:"Poppins",Arial,sans-serif;--bg:#f9f9fb;--card:#fff;--fg:#1d1d28;--muted:#55556a;--border:#e0e2ec;--accent:#2b2867;--accent-soft:#f4f4f7;--brand:#2b2867;--brand2:#00929e;--lime:#96c038;
 --High:#b42318;--High-bg:#fdecea;--Medium:#b54708;--Medium-bg:#fef4e6;--Low:#1d6b48;--Low-bg:#e8f5ee;--na:#475467;--na-bg:#eef1f5;--radius:10px}
-@media (prefers-color-scheme: dark){:root{--bg:#0f141a;--card:#171e26;--fg:#e8ecf1;--muted:#9aa5b1;--border:#2a3440;--accent:#8fa8ff;--accent-soft:#232147;--brand:#1d1b47;--brand2:#3fc1cb;
+@media (prefers-color-scheme: dark){:root{--bg:#14141c;--card:#1e1e2a;--fg:#ececf3;--muted:#b3b3c6;--border:#34344a;--accent:#858cb4;--accent-soft:#25244a;--brand:#2b2867;--brand2:#00929e;
 --High:#f97066;--High-bg:#3a1714;--Medium:#fdb022;--Medium-bg:#3a2a10;--Low:#47cd89;--Low-bg:#123222;--na:#b0bac5;--na-bg:#222b35}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:"Segoe UI",-apple-system,Roboto,Helvetica,Arial,sans-serif;line-height:1.55}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.55}
+h1,h2,h3,.rating .rv,.kv{font-family:var(--display);font-weight:500;line-height:1.1}
 a{color:var(--accent)}
 .shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
-aside.side{background:#2b2867;box-shadow:inset 0 4px 0 #00929e;color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
-aside.side .logo{height:34px;width:auto;align-self:flex-start}aside.side h1{margin:0;font-size:1.15rem;font-weight:650;line-height:1.3}
+aside.side{background:var(--brand);color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.brandmark{background:#fff;border-radius:8px;padding:12px 14px;line-height:0}.brandmark img{height:30px;width:auto}aside.side h1{margin:0;font-size:1.7rem}
 aside.side .cust{font-size:1rem;font-weight:600;opacity:.95}
 .meta{display:flex;flex-direction:column;gap:2px;font-size:.78rem;opacity:.85}
 nav.tabs{display:flex;flex-direction:column;gap:2px;margin:6px 0}
 nav.tabs button{background:none;border:0;border-left:4px solid transparent;border-radius:0 8px 8px 0;padding:10px 14px;font:inherit;font-weight:600;color:rgba(255,255,255,.8);cursor:pointer;text-align:left;width:100%}
 nav.tabs button:hover{background:rgba(255,255,255,.1);color:#fff}
-nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.18);color:#fff;border-left-color:#00929e}
+nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.18);color:#fff;border-left-color:var(--lime)}
 .tools{display:flex;flex-direction:column;gap:8px;margin-top:auto}
 .tools button,.tools a{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:7px 12px;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none;text-align:center}
 .tools button:hover,.tools a:hover{background:rgba(255,255,255,.25)}
 main{padding:24px 32px 60px;max-width:1180px;width:100%}
 @media (max-width:900px){.shell{grid-template-columns:1fr}aside.side{position:static;height:auto}nav.tabs{flex-direction:row;flex-wrap:wrap}nav.tabs button{width:auto;border-left:0;border-bottom:3px solid transparent;border-radius:6px}nav.tabs button[aria-selected="true"]{border-bottom-color:#fff}.tools{flex-direction:row;margin-top:0}}
-button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
 section.panel[hidden]{display:none}
-h2{font-size:1.3rem;margin:4px 0 12px}
-h3{font-size:1.05rem;margin:0 0 6px}
+h2{font-size:2rem;margin:4px 0 12px;color:var(--accent)}
+h3{font-size:1.45rem;margin:0 0 6px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px}
 .hero{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
 .rating{border-radius:12px;padding:14px 18px;text-align:center;background:var(--accent-soft);min-width:170px}
-.rating .rv{font-size:1.5rem;font-weight:700;color:var(--accent)}.rating .rl{font-size:.8rem;color:var(--muted)}
+.rating .rv{font-size:2.2rem;color:var(--accent)}.rating .rl{font-size:.8rem;color:var(--muted)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
-.kv{font-size:1.45rem;font-weight:700;color:var(--accent)}.kl{font-weight:600;font-size:.86rem}.ks{color:var(--muted);font-size:.78rem}
+.kv{font-size:2rem;color:var(--accent)}.kl{font-weight:600;font-size:.86rem}.ks{color:var(--muted);font-size:.78rem}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .area{border:1px solid var(--border);border-left:6px solid var(--na);border-radius:var(--radius);padding:12px 14px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
 .area:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
-.area .an{font-weight:650}.area .ad{font-size:.82rem;color:var(--muted)}
-.st{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 9px;margin:4px 0}
+.area .an{font-weight:600}.area .ad{font-size:.82rem;color:var(--muted)}
+.st{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:2px 9px;margin:4px 0}
 .s-risk{color:var(--High);background:var(--High-bg)}.s-part{color:var(--Medium);background:var(--Medium-bg)}.s-ok{color:var(--Low);background:var(--Low-bg)}.s-na{color:var(--na);background:var(--na-bg)}
 .b-risk{border-left-color:var(--High)}.b-part{border-left-color:var(--Medium)}.b-ok{border-left-color:var(--Low)}
-.pri{display:inline-block;font-size:.72rem;font-weight:700;border-radius:4px;padding:1px 7px;text-transform:uppercase;letter-spacing:.03em}
+.pri{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px}
 .p-High{color:var(--High);background:var(--High-bg)}.p-Medium{color:var(--Medium);background:var(--Medium-bg)}.p-Low{color:var(--Low);background:var(--Low-bg)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media (max-width:800px){.two,.hero{grid-template-columns:1fr}}
@@ -83,16 +87,16 @@ details.rec{background:var(--card);border:1px solid var(--border);border-left:5p
 details.rec.High{border-left-color:var(--High)}details.rec.Medium{border-left-color:var(--Medium)}details.rec.Low{border-left-color:var(--Low)}
 details.rec>summary{list-style:none;cursor:pointer;padding:12px 16px;display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center}
 details.rec>summary::-webkit-details-marker{display:none}
-.rid{font-weight:700;color:var(--muted)}.rt{font-weight:650}.rm{font-size:.8rem;color:var(--muted)}
+.rid{font-weight:600;color:var(--muted)}.rt{font-weight:600}.rm{font-size:.8rem;color:var(--muted)}
 .rbody{padding:0 16px 14px 78px;display:grid;gap:10px}
 @media (max-width:700px){.rbody{padding-left:16px}}
-.lbl{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:2px}
+.lbl{font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:2px}
 .why{background:var(--accent-soft);border-radius:8px;padding:10px 12px}
 .facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem}
 .evidence{font-size:.85rem;color:var(--muted)}
 .road{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 @media (max-width:900px){.road{grid-template-columns:1fr}}
-.col h3{border-bottom:3px solid var(--accent);padding-bottom:6px}
+.col h3{border-bottom:3px solid var(--brand2);padding-bottom:6px}
 .ritem{display:block;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;text-decoration:none;color:inherit}
 .ritem:hover{border-color:var(--accent)}
 table.t{width:100%;border-collapse:collapse;font-size:.88rem}table.t th,table.t td{border-bottom:1px solid var(--border);padding:7px 8px;text-align:left;vertical-align:top}
@@ -111,7 +115,7 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
  .printonly{display:block}
  .card,details.rec,.area,.kpi,.ritem{break-inside:avoid;box-shadow:none}
  details.rec>summary{grid-template-columns:44px 1fr auto}
- a{color:#003cc5;text-decoration:none}
+ a{color:#2b2867;text-decoration:none}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
@@ -119,7 +123,7 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
 <body>
 <div class="shell">
 <aside class="side">
- <img class="logo" src="__LOGO__" alt="__COMPANY__">
+ <div class="brandmark"><img src="__LOGO__" alt="__COMPANY__"></div>
  <h1>Microsoft Purview Executive Review</h1>
  <div class="cust" id="cust"></div>
  <nav class="tabs" role="tablist" aria-label="Report sections" aria-orientation="vertical">
@@ -256,7 +260,7 @@ window.addEventListener('afterprint', () => { $$('details').forEach((d, i) => { 
 def render_html(m):
     m = {**m, 'confidentiality': BRAND['confidentiality']}
     data = json.dumps(m, ensure_ascii=False).replace('</', '<\\/').replace('<!--', '<\\!--')
-    return HTML.replace('__LOGO__', logo_data_uri(on_dark=True)).replace('__COMPANY__', html.escape(BRAND['company'])).replace('__TITLE__', html.escape(f'Microsoft Purview Executive Review: {m["customer"]}')).replace('__DATA__', data)
+    return HTML.replace('__FONTS__', font_face_css()).replace('__LOGO__', logo_data_uri()).replace('__COMPANY__', html.escape(BRAND['company'])).replace('__TITLE__', html.escape(f'Microsoft Purview Executive Review: {m["customer"]}')).replace('__DATA__', data)
 
 
 # ====================================================================== DOCX
@@ -266,14 +270,14 @@ def render_docx(m, path):
     d.title('Microsoft Purview Executive Review', m['customer'])
     d.para([('Prepared by ', {'color': '5B6470'}), (f'{m["author"]}, {m["authorTitle"]}', {'b': True})], after=40)
     d.para([('Configuration collected ', {'color': '5B6470'}), (m['collected'], {}), ('   Report date ', {'color': '5B6470'}), (m['generated'], {})])
-    d.para([('Overall posture: ', {'b': True}), (m['rating'], {'b': True, 'color': hexc('navy')}), ('\n' + m['summary'], {})], 'Callout')
+    d.para([('Overall posture: ', {'b': True}), (m['rating'], {'b': True, 'color': hexc('blue')}), ('\n' + m['summary'], {})], 'Callout')
 
     d.heading('Executive summary')
     kp = m['kpis']
     cols = 4
     for i in range(0, len(kp), cols):
         chunk = kp[i:i + cols]
-        d.table([[[(k['value'], {'b': True, 'size': 16, 'color': hexc('navy')}), ('\n' + k['label'], {'b': True}), ('\n' + k['sub'], {'color': '5B6470', 'size': 8})] for k in chunk]],
+        d.table([[[(k['value'], {'b': True, 'size': 16, 'color': hexc('blue')}), ('\n' + k['label'], {'b': True}), ('\n' + k['sub'], {'color': '5B6470', 'size': 8})] for k in chunk]],
                 widths=[7.0 / cols] * len(chunk), header=False, fills=['F6F7F9'])
     d.heading('Posture by area', 2)
     rows = [['Area', 'Status', 'Key observation', 'Actions']]

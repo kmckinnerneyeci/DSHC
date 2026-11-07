@@ -1,18 +1,25 @@
-:root{--side:#2b2867;--brand2:#00929e;--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--line:#e2e6eb;--accent:#003cc5;--soft:#ecebf6;--th:#eef2f7;--ok:#1d6b48;--ok-bg:#e8f5ee;--warn:#b54708;--warn-bg:#fef4e6;--bad:#b42318;--bad-bg:#fdecea;--na:#475467;--na-bg:#eef1f5;--radius:10px}
-@media (prefers-color-scheme:dark){:root{--side:#1d1b47;--brand2:#3fc1cb;--bg:#0f141a;--card:#171e26;--fg:#e8ecf1;--muted:#9aa5b1;--line:#2a3440;--accent:#8fa8ff;--soft:#232147;--th:#222b35;--ok:#47cd89;--ok-bg:#123222;--warn:#fdb022;--warn-bg:#3a2a10;--bad:#f97066;--bad-bg:#3a1714;--na:#b0bac5;--na-bg:#222b35}}
+@font-face{font-family:"Poppins";font-weight:400;font-style:normal;font-display:swap;src:url(/brand/fonts/poppins-400.woff2) format("woff2")}
+@font-face{font-family:"Poppins";font-weight:400;font-style:italic;font-display:swap;src:url(/brand/fonts/poppins-400-italic.woff2) format("woff2")}
+@font-face{font-family:"Poppins";font-weight:600;font-style:normal;font-display:swap;src:url(/brand/fonts/poppins-600.woff2) format("woff2")}
+@font-face{font-family:"Darker Grotesque";font-weight:500;font-style:normal;font-display:swap;src:url(/brand/fonts/darker-grotesque-500.woff2) format("woff2")}
+/* ECI brand (branding/BRAND.md): ECI Blue for chrome and emphasis, Lime only as a small active marker,
+   Teal for informational accents, never as small text. Status colours are functional, not brand. */
+:root{--eci-blue:#2b2867;--eci-mauve:#858cb4;--eci-lime:#96c038;--eci-teal:#00929e;--display:"Darker Grotesque",Arial,sans-serif;--body:"Poppins",Arial,sans-serif;--side:var(--eci-blue);--bg:#f9f9fb;--card:#fff;--fg:#1d1d28;--muted:#55556a;--line:#e0e2ec;--accent:var(--eci-blue);--soft:#f4f4f7;--th:#f4f4f7;--ok:#1d6b48;--ok-bg:#e8f5ee;--warn:#b54708;--warn-bg:#fef4e6;--bad:#b42318;--bad-bg:#fdecea;--na:#475467;--na-bg:#eef1f5;--radius:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#14141c;--card:#1e1e2a;--fg:#ececf3;--muted:#b3b3c6;--line:#34344a;--accent:var(--eci-mauve);--soft:#25244a;--th:#25253a;--ok:#47cd89;--ok-bg:#123222;--warn:#fdb022;--warn-bg:#3a2a10;--bad:#f97066;--bad-bg:#3a1714;--na:#b0bac5;--na-bg:#222b35}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:500;line-height:1.1}
 a{color:var(--accent)}
 .shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
-.side{background:var(--side);box-shadow:inset 0 4px 0 var(--brand2);color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
-.side .logo{height:34px;width:auto;align-self:flex-start}.side h1{margin:0;font-size:1.15rem}.cust{font-weight:600;opacity:.95}.meta{margin-top:auto;font-size:.78rem;opacity:.8}
+.side{background:var(--side);color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.brandmark{background:#fff;border-radius:8px;padding:12px 14px;line-height:0}.brandmark img{height:30px;width:auto}.side h1{margin:0;font-size:1.7rem}.cust{font-weight:600;opacity:.95}.meta{margin-top:auto;font-size:.78rem;opacity:.8}
 nav.tabs{display:flex;flex-direction:column;gap:2px}
 nav.tabs a{color:rgba(255,255,255,.8);text-decoration:none;font-weight:600;padding:10px 14px;border-left:4px solid transparent;border-radius:0 8px 8px 0}
 nav.tabs a:hover{background:rgba(255,255,255,.1);color:#fff}
-nav.tabs a.active{background:rgba(255,255,255,.18);color:#fff;border-left-color:var(--brand2)}
-nav.tabs .sep{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;opacity:.6;padding:10px 14px 2px}
+nav.tabs a.active{background:rgba(255,255,255,.18);color:#fff;border-left-color:var(--eci-lime)}
+nav.tabs .sep{font-size:.78rem;font-weight:600;opacity:.7;padding:10px 14px 2px}
 main{padding:24px 32px 60px;max-width:1180px;width:100%}
-h2{font-size:1.3rem;margin:4px 0 12px}h3{font-size:1.05rem;margin:18px 0 8px}
+h2{font-size:2rem;margin:4px 0 12px}h3{font-size:1.45rem;margin:18px 0 8px}
 .muted{color:var(--muted)}.small{font-size:.85rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
@@ -23,9 +30,9 @@ h2{font-size:1.3rem;margin:4px 0 12px}h3{font-size:1.05rem;margin:18px 0 8px}
 table{border-collapse:collapse;width:100%;font-size:.88rem}th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}th{background:var(--th);position:sticky;top:0}
 .tw{overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
 button,input,select,textarea{font:inherit}
-button{background:var(--side);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer}button.alt{background:var(--card);color:var(--accent);border:1px solid var(--accent)}a.btn{display:inline-block;background:var(--side);color:#fff;border-radius:6px;padding:8px 14px;text-decoration:none;margin-right:8px}@media (prefers-color-scheme:dark){a.btn{background:var(--accent);color:#0f141a}}.lrow input{width:100%}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-color-scheme:dark){button{background:var(--accent);color:#0f141a}}
+button{background:var(--side);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer}button.alt{background:var(--card);color:var(--accent);border:1px solid var(--accent)}a.btn{display:inline-block;background:var(--side);color:#fff;border-radius:6px;padding:8px 14px;text-decoration:none;margin-right:8px}@media (prefers-color-scheme:dark){a.btn{background:var(--accent);color:#14141c}}.lrow input{width:100%}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--eci-teal);outline-offset:2px}
+@media (prefers-color-scheme:dark){button{background:var(--accent);color:#14141c}}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 label{display:block;font-weight:600;font-size:.85rem;margin:10px 0 3px}
 input[type=text],input[type=url],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}

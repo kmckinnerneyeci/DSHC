@@ -26,11 +26,12 @@ def _x(s):
 
 class Docx:
     def __init__(self, font=None, accent=None, link=None, soft=None, rule=None, logo=True):
-        self.font = font or BRAND['font']
-        self.accent = accent or hexc('navy')
+        # Word uses the guide's system fallback (Arial): Poppins and Darker Grotesque are rarely installed on readers' machines.
+        self.font = font or BRAND['fonts']['document']
+        self.accent = accent or hexc('blue')
         self.link = link or hexc('blue')
-        self.soft = soft or hexc('navySoft')
-        self.rule = rule or hexc('teal')
+        self.soft = soft or hexc('blue05')
+        self.rule = rule or hexc('teal')  # rules and borders only; below 4.5:1 for small text
         self.logo = logo_bytes() if logo else None
         self.body, self.links = [], []
 
@@ -134,14 +135,14 @@ class Docx:
                 + st('Subtitle', 'Subtitle', '<w:spacing w:after="240"/>', '<w:color w:val="5B6470"/><w:sz w:val="26"/>')
                 + st('Heading1', 'heading 1', f'<w:keepNext/><w:spacing w:before="360" w:after="120"/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="4" w:color="{self.rule}"/></w:pBdr><w:outlineLvl w:val="0"/>', f'<w:b/><w:color w:val="{a}"/><w:sz w:val="32"/>')
                 + st('Heading2', 'heading 2', '<w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/>', '<w:b/><w:color w:val="1B1F24"/><w:sz w:val="26"/>')
-                + st('Heading3', 'heading 3', '<w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="2"/>', f'<w:b/><w:color w:val="{self.rule}"/><w:sz w:val="22"/>')
+                + st('Heading3', 'heading 3', '<w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="2"/>', f'<w:b/><w:color w:val="{a}"/><w:sz w:val="22"/>')
                 + st('ListBullet', 'List Bullet', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="60"/><w:ind w:left="360" w:hanging="360"/>')
                 + st('TableText', 'Table Text', '<w:spacing w:before="20" w:after="20" w:line="240" w:lineRule="auto"/>')
                 + st('Small', 'Small', '', '<w:color w:val="5B6470"/><w:sz w:val="16"/>')
                 + st('Callout', 'Callout', f'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="{a}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="{self.soft}"/><w:spacing w:before="120" w:after="120"/><w:ind w:left="200"/>')
                 + f'<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="{self.link}"/><w:u w:val="single"/></w:rPr></w:style>'
                 + '<w:style w:type="table" w:styleId="ReportTable"><w:name w:val="Report Table"/><w:tblPr><w:tblBorders>'
-                + ''.join(f'<w:{s} w:val="single" w:sz="4" w:space="0" w:color="D0D5DB"/>' for s in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'))
+                + ''.join(f'<w:{s} w:val="single" w:sz="4" w:space="0" w:color="{hexc("blue25")}"/>' for s in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'))
                 + '</w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>'
                 '</w:styles>')
 

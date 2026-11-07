@@ -142,7 +142,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       r[2] = r[3];
       if (r[2] === 'html') {
         const b = Buffer.from(env ? envReport.html(model) : catalogLib.html(model));
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox;         default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:" });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox;         default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:" });
         return res.end(b);
       }
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
@@ -171,7 +171,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       });
       const type = fmt === 'html' ? 'text/html; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       const hdr = { 'content-type': type, 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-ExecutiveReport.${fmt}"` };
-      if (fmt === 'html') hdr['content-security-policy'] = "sandbox allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:";
+      if (fmt === 'html') hdr['content-security-policy'] = "sandbox allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:";
       res.writeHead(200, hdr);
       return res.end(b);
     }
@@ -231,10 +231,10 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         return await route(req, res, url);
       }
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
-      const brandFile = url.pathname.startsWith('/brand/') ? brand.assetPath(url.pathname.slice(7)) : null;
-      if (brandFile) {
-        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' });
-        return fs.createReadStream(brandFile).pipe(res);
+      const brandAsset = url.pathname.startsWith('/brand/') ? brand.asset(url.pathname.slice(7)) : null;
+      if (brandAsset) {
+        res.writeHead(200, { 'content-type': brandAsset.type, 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' });
+        return fs.createReadStream(brandAsset.file).pipe(res);
       }
       const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname).replace(/^([/\\])+/, ''));
       if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !TYPES[path.extname(file)]) return send(res, 404, { error: 'Not found.' });

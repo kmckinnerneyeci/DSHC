@@ -1,20 +1,40 @@
 'use strict';
-// ECI branding shared by the app and every export. Source of truth: branding/brand.json at the repo root.
+// ECI branding shared by the app and every export. Source of truth: branding/brand.json and
+// branding/BRAND.md (the ECI brand guide) at the repo root.
 const fs = require('fs');
 const path = require('path');
 
 const DIR = path.resolve(__dirname, '..', '..', 'branding');
 const BRAND = JSON.parse(fs.readFileSync(path.join(DIR, 'brand.json'), 'utf8'));
-const FILES = new Set([BRAND.logo, BRAND.logoOnDark]);
+const FONTS = BRAND.fontFiles || {};
+const FILES = new Map([[BRAND.logo, ['image/png', BRAND.logo]]]);
+for (const f of Object.keys(FONTS)) FILES.set(`fonts/${f}`, ['font/woff2', path.join('fonts', f)]);
 
 const cache = {};
-// Logos are embedded as data URIs so the exported HTML stays a single self-contained file.
-function logoDataUri(onDark = false) {
-  const f = onDark ? BRAND.logoOnDark : BRAND.logo;
-  if (!cache[f]) cache[f] = `data:image/png;base64,${fs.readFileSync(path.join(DIR, f)).toString('base64')}`;
-  return cache[f];
-}
-// Path of a brand asset the server may serve, or null for anything else.
-function assetPath(name) { return FILES.has(name) ? path.join(DIR, name) : null; }
+const b64 = (rel) => (cache[rel] ||= fs.readFileSync(path.join(DIR, rel)).toString('base64'));
 
-module.exports = { BRAND, logoDataUri, assetPath };
+// Official colour logo as a data URI so exported HTML stays a single self-contained file. Place it on
+// a white surface: the guide forbids recolouring artwork, so there is no white variant until ECI
+// Marketing supplies one.
+const logoDataUri = () => `data:image/png;base64,${b64(BRAND.logo)}`;
+
+// @font-face rules for the brand fonts: inline data URIs for exports, /brand/fonts/ URLs for the app.
+function fontFaceCss({ inline = true } = {}) {
+  return Object.entries(FONTS).map(([f, [family, weight, style]]) => {
+    const src = inline ? `data:font/woff2;base64,${b64(path.join('fonts', f))}` : `/brand/fonts/${f}`;
+    return `@font-face{font-family:"${family}";font-weight:${weight};font-style:${style};font-display:swap;src:url(${src}) format("woff2")}`;
+  }).join('\n');
+}
+
+// Brand colour tokens as CSS custom properties (--eci-blue, --eci-teal-25, ...).
+function cssVars() {
+  return `:root{${Object.entries(BRAND.colors).map(([k, v]) => `--eci-${k.replace(/(\d+)$/, '-$1')}:${v}`).join(';')}}`;
+}
+
+// Content type and path of a brand asset the server may serve, or null for anything else.
+function asset(name) {
+  const hit = FILES.get(name);
+  return hit ? { type: hit[0], file: path.join(DIR, hit[1]) } : null;
+}
+
+module.exports = { BRAND, logoDataUri, fontFaceCss, cssVars, asset };

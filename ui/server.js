@@ -457,7 +457,7 @@ const SECURITY_HEADERS = {
 const REPORT_FILES = {
   'ExecutiveReport.html': {
     type: 'text/html; charset=utf-8',
-    headers: () => ({ 'Content-Security-Policy': "sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }),
+    headers: () => ({ 'Content-Security-Policy': "sandbox allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }),
   },
   'ExecutiveReport.docx': {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
