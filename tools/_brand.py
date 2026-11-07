@@ -18,13 +18,13 @@ def _read(rel):
         return f.read()
 
 
-def logo_bytes():
-    """Official colour logo. Place it on a white surface; the guide forbids recolouring artwork."""
-    return _read(BRAND['logo'])
+def logo_bytes(on_dark=False):
+    """Official logo: colour on white, white on ECI Blue. Never recolour (branding/source has originals)."""
+    return _read(BRAND['logoOnDark'] if on_dark else BRAND['logo'])
 
 
-def logo_data_uri():
-    return 'data:image/png;base64,' + base64.b64encode(logo_bytes()).decode('ascii')
+def logo_data_uri(on_dark=False):
+    return 'data:image/png;base64,' + base64.b64encode(logo_bytes(on_dark)).decode('ascii')
 
 
 def font_face_css():

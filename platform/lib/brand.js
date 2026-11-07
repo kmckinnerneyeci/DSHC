@@ -7,16 +7,15 @@ const path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'branding');
 const BRAND = JSON.parse(fs.readFileSync(path.join(DIR, 'brand.json'), 'utf8'));
 const FONTS = BRAND.fontFiles || {};
-const FILES = new Map([[BRAND.logo, ['image/png', BRAND.logo]]]);
+const FILES = new Map([BRAND.logo, BRAND.logoOnDark, BRAND.icon].filter(Boolean).map((f) => [f, ['image/png', f]]));
 for (const f of Object.keys(FONTS)) FILES.set(`fonts/${f}`, ['font/woff2', path.join('fonts', f)]);
 
 const cache = {};
 const b64 = (rel) => (cache[rel] ||= fs.readFileSync(path.join(DIR, rel)).toString('base64'));
 
-// Official colour logo as a data URI so exported HTML stays a single self-contained file. Place it on
-// a white surface: the guide forbids recolouring artwork, so there is no white variant until ECI
-// Marketing supplies one.
-const logoDataUri = () => `data:image/png;base64,${b64(BRAND.logo)}`;
+// Official logo as a data URI so exported HTML stays a single self-contained file. Use the colour logo
+// on white and the official white logo on ECI Blue; never recolour either (branding/source has originals).
+const logoDataUri = ({ onDark = false } = {}) => `data:image/png;base64,${b64(onDark ? BRAND.logoOnDark : BRAND.logo)}`;
 
 // @font-face rules for the brand fonts: inline data URIs for exports, /brand/fonts/ URLs for the app.
 function fontFaceCss({ inline = true } = {}) {

@@ -41,7 +41,7 @@ h1,h2,h3,.rating .rv,.kv{font-family:var(--display);font-weight:500;line-height:
 a{color:var(--accent)}
 .shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
 aside.side{background:var(--brand);color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
-.brandmark{background:#fff;border-radius:8px;padding:12px 14px;line-height:0}.brandmark img{height:30px;width:auto}aside.side h1{margin:0;font-size:1.7rem}
+.brandmark{padding:6px 0 10px;line-height:0}.brandmark img{height:34px;width:auto}aside.side h1{margin:0;font-size:1.7rem}
 aside.side .cust{font-size:1rem;font-weight:600;opacity:.95}
 .meta{display:flex;flex-direction:column;gap:2px;font-size:.78rem;opacity:.85}
 nav.tabs{display:flex;flex-direction:column;gap:2px;margin:6px 0}
@@ -260,7 +260,7 @@ window.addEventListener('afterprint', () => { $$('details').forEach((d, i) => { 
 def render_html(m):
     m = {**m, 'confidentiality': BRAND['confidentiality']}
     data = json.dumps(m, ensure_ascii=False).replace('</', '<\\/').replace('<!--', '<\\!--')
-    return HTML.replace('__FONTS__', font_face_css()).replace('__LOGO__', logo_data_uri()).replace('__COMPANY__', html.escape(BRAND['company'])).replace('__TITLE__', html.escape(f'Microsoft Purview Executive Review: {m["customer"]}')).replace('__DATA__', data)
+    return HTML.replace('__FONTS__', font_face_css()).replace('__LOGO__', logo_data_uri(on_dark=True)).replace('__COMPANY__', html.escape(BRAND['company'])).replace('__TITLE__', html.escape(f'Microsoft Purview Executive Review: {m["customer"]}')).replace('__DATA__', data)
 
 
 # ====================================================================== DOCX

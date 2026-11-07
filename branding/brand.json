@@ -7,7 +7,8 @@
   "authorTitle": "Microsoft Purview Principal Consultant",
   "guide": "BRAND.md",
   "logo": "eci-logo.png",
-  "logoOnDark": null,
+  "logoOnDark": "eci-logo-white.png",
+  "icon": "eci-icon.png",
   "colors": {
     "blue": "#2B2867",
     "mauve": "#858CB4",

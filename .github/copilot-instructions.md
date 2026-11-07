@@ -36,7 +36,7 @@ Read `docs/CONTEXT.md` first, then `docs/BACKLOG.md` for what to build next.
 ## Branding (app and every export)
 - Follow `branding/BRAND.md` (ECI Brand Guide). Colours, fonts and logo come from `branding/brand.json` via `platform/lib/brand.js` or `tools/_brand.py`; never hard-code them elsewhere.
 - Official palette only: ECI Blue `#2B2867`, Mauve, Lime, Teal and their 70/50/25/5% tints. Teal and Lime fail contrast as small text on white: use them for rules, borders and markers. Status colours are functional and separate.
-- Use official logo files only, unmodified; never recolour, recreate or crop them. The colour logo goes on a white surface with clear space.
+- Use official logo files only (`branding/`, originals in `branding/source/`); never recolour, recreate or crop the artwork. Colour logo on white (Word header), official white logo on ECI Blue (app sidebar, report headers), with clear space. Favicon is the official square social tile (`eci-icon.png`).
 - HTML: Darker Grotesque 500 for headings, Poppins for body (self-hosted in `branding/fonts/`, inlined in exports), Arial fallback. Word: Arial. Sentence case, no all caps.
 
 ## Layout

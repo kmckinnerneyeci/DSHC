@@ -48,7 +48,7 @@ Read-only with respect to tenants: the platform never connects to a tenant. Tena
 
 ## Branding
 
-The app and every export (Executive report, Baseline Catalog and Environment Review, in HTML and Word) follow the ECI Brand Guide (`../branding/BRAND.md`) using `../branding/brand.json`, the official colour logo and the self-hosted Poppins and Darker Grotesque fonts in `../branding/fonts/` (SIL Open Font License). `lib/brand.js` (Node) and `tools/_brand.py` (Python) read those files; update the brand by replacing them. HTML exports embed the logo and fonts as data URIs so they stay self-contained; Word uses Arial, the guide's system fallback. The app serves only allow-listed files under `/brand/`.
+The app and every export (Executive report, Baseline Catalog and Environment Review, in HTML and Word) follow the ECI Brand Guide (`../branding/BRAND.md`) using `../branding/brand.json`, the official ECI Marketing logos (colour on white, white on ECI Blue; originals in `../branding/source/`) and the self-hosted Poppins and Darker Grotesque fonts in `../branding/fonts/` (SIL Open Font License). `lib/brand.js` (Node) and `tools/_brand.py` (Python) read those files; update the brand by replacing them. HTML exports embed the logo and fonts as data URIs so they stay self-contained; Word uses Arial, the guide's system fallback. The app serves only allow-listed files under `/brand/`.
 
 ## Tests
 
