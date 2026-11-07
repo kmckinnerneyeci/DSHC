@@ -45,6 +45,10 @@ node platform/tools/pack-export.js <export folder> --tenant-id <guid> --out <fol
 ## Safety
 
 Read-only with respect to tenants: the platform never connects to a tenant. Tenant data is stored only in the data folder. `config/license-map.json` plan names should be checked against Microsoft Learn before relying on them.
+
+## Branding
+
+The app and every export (Executive report, Baseline Catalog and Environment Review, in HTML and Word) use the ECI brand from `../branding/brand.json` and the logos beside it. `lib/brand.js` (Node) and `tools/_brand.py` (Python) read those files; update the brand by replacing them. HTML exports embed the logo as a data URI so they stay self-contained.
 
 ## Tests
 

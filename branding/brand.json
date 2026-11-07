@@ -1,0 +1,19 @@
+{
+  "company": "ECI",
+  "appName": "ECI Purview Review",
+  "confidentiality": "ECI Confidential",
+  "author": "Kevin McKinnerney",
+  "authorTitle": "Microsoft Purview Principal Consultant",
+  "logo": "eci-logo.png",
+  "logoOnDark": "eci-logo-white.png",
+  "colors": {
+    "navy": "#2B2867",
+    "blue": "#003CC5",
+    "teal": "#00929E",
+    "green": "#96C038",
+    "navySoft": "#ECEBF6",
+    "navyDark": "#1D1B47"
+  },
+  "font": "Segoe UI",
+  "headingFont": "Poppins"
+}

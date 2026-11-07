@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _export import open_export
 from _exec_model import assess, AREA_NAME
 from _docx import Docx
+from _brand import BRAND, hexc, logo_data_uri
 
 PRI_COLOR = {'High': ('B42318', 'FDECEA'), 'Medium': ('B54708', 'FEF4E6'), 'Low': ('1D6B48', 'E8F5EE')}
 STATUS_COLOR = {'At risk': ('B42318', 'FDECEA'), 'Partially in place': ('B54708', 'FEF4E6'), 'In place': ('1D6B48', 'E8F5EE'), 'Not assessed': ('475467', 'EEF1F5')}
@@ -27,22 +28,22 @@ HTML = r"""<!DOCTYPE html>
 <title>__TITLE__</title>
 <meta name="color-scheme" content="light dark">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--border:#e2e6eb;--accent:#0f5ea8;--accent-soft:#e7f0fa;
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--muted:#5b6470;--border:#e2e6eb;--accent:#003cc5;--accent-soft:#ecebf6;--brand:#2b2867;--brand2:#00929e;
 --High:#b42318;--High-bg:#fdecea;--Medium:#b54708;--Medium-bg:#fef4e6;--Low:#1d6b48;--Low-bg:#e8f5ee;--na:#475467;--na-bg:#eef1f5;--radius:10px}
-@media (prefers-color-scheme: dark){:root{--bg:#0f141a;--card:#171e26;--fg:#e8ecf1;--muted:#9aa5b1;--border:#2a3440;--accent:#6aa9e9;--accent-soft:#1b2a3a;
+@media (prefers-color-scheme: dark){:root{--bg:#0f141a;--card:#171e26;--fg:#e8ecf1;--muted:#9aa5b1;--border:#2a3440;--accent:#8fa8ff;--accent-soft:#232147;--brand:#1d1b47;--brand2:#3fc1cb;
 --High:#f97066;--High-bg:#3a1714;--Medium:#fdb022;--Medium-bg:#3a2a10;--Low:#47cd89;--Low-bg:#123222;--na:#b0bac5;--na-bg:#222b35}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:"Segoe UI",-apple-system,Roboto,Helvetica,Arial,sans-serif;line-height:1.55}
 a{color:var(--accent)}
 .shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:100vh}
-aside.side{background:#0f3d6b;color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
-aside.side h1{margin:0;font-size:1.15rem;font-weight:650;line-height:1.3}
+aside.side{background:#2b2867;box-shadow:inset 0 4px 0 #00929e;color:#fff;padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+aside.side .logo{height:34px;width:auto;align-self:flex-start}aside.side h1{margin:0;font-size:1.15rem;font-weight:650;line-height:1.3}
 aside.side .cust{font-size:1rem;font-weight:600;opacity:.95}
 .meta{display:flex;flex-direction:column;gap:2px;font-size:.78rem;opacity:.85}
 nav.tabs{display:flex;flex-direction:column;gap:2px;margin:6px 0}
 nav.tabs button{background:none;border:0;border-left:4px solid transparent;border-radius:0 8px 8px 0;padding:10px 14px;font:inherit;font-weight:600;color:rgba(255,255,255,.8);cursor:pointer;text-align:left;width:100%}
 nav.tabs button:hover{background:rgba(255,255,255,.1);color:#fff}
-nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.18);color:#fff;border-left-color:#fff}
+nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.18);color:#fff;border-left-color:#00929e}
 .tools{display:flex;flex-direction:column;gap:8px;margin-top:auto}
 .tools button,.tools a{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:7px 12px;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none;text-align:center}
 .tools button:hover,.tools a:hover{background:rgba(255,255,255,.25)}
@@ -103,14 +104,14 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
 @media print{
  body{background:#fff;color:#000;font-size:10.5pt}
  .shell{display:block}
- aside.side{position:static;height:auto;background:#0f3d6b !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ aside.side{position:static;height:auto;background:#2b2867 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  nav.tabs,.tools,.filters,.noprint{display:none !important}
  section.panel,section.panel[hidden]{display:block !important;break-before:page}
  section.panel:first-of-type{break-before:auto}
  .printonly{display:block}
  .card,details.rec,.area,.kpi,.ritem{break-inside:avoid;box-shadow:none}
  details.rec>summary{grid-template-columns:44px 1fr auto}
- a{color:#0f5ea8;text-decoration:none}
+ a{color:#003cc5;text-decoration:none}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
@@ -118,6 +119,7 @@ footer{margin-top:30px;color:var(--muted);font-size:.8rem}
 <body>
 <div class="shell">
 <aside class="side">
+ <img class="logo" src="__LOGO__" alt="__COMPANY__">
  <h1>Microsoft Purview Executive Review</h1>
  <div class="cust" id="cust"></div>
  <nav class="tabs" role="tablist" aria-label="Report sections" aria-orientation="vertical">
@@ -231,7 +233,7 @@ $('#scope').innerHTML = `<h2>Scope &amp; method</h2>
   <tr><td><span class="pri p-High">High</span></td><td>Material risk of data loss, unrecoverable deletion or unnoticed compromise. Start within 30 days.</td></tr>
   <tr><td><span class="pri p-Medium">Medium</span></td><td>A control is partly in place or not yet effective. Plan within 90 days.</td></tr>
   <tr><td><span class="pri p-Low">Low</span></td><td>Hygiene and optimization that improves clarity, efficiency or user experience.</td></tr></tbody></table></div>`;
-$('#foot').textContent = `${M.author}, ${M.authorTitle}. This report contains configuration details for ${M.customer}; handle it as confidential.`;
+$('#foot').textContent = `${M.author}, ${M.authorTitle}. This report contains configuration details for ${M.customer}; handle it as confidential. ${M.confidentiality}.`;
 
 // ---------------------------------------------------------------- navigation
 function show(tab){ $$('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); $$('section.panel').forEach(s => s.hidden = s.id !== tab); }
@@ -252,8 +254,9 @@ window.addEventListener('afterprint', () => { $$('details').forEach((d, i) => { 
 
 
 def render_html(m):
+    m = {**m, 'confidentiality': BRAND['confidentiality']}
     data = json.dumps(m, ensure_ascii=False).replace('</', '<\\/').replace('<!--', '<\\!--')
-    return HTML.replace('__TITLE__', html.escape(f'Microsoft Purview Executive Review: {m["customer"]}')).replace('__DATA__', data)
+    return HTML.replace('__LOGO__', logo_data_uri(on_dark=True)).replace('__COMPANY__', html.escape(BRAND['company'])).replace('__TITLE__', html.escape(f'Microsoft Purview Executive Review: {m["customer"]}')).replace('__DATA__', data)
 
 
 # ====================================================================== DOCX
@@ -263,14 +266,14 @@ def render_docx(m, path):
     d.title('Microsoft Purview Executive Review', m['customer'])
     d.para([('Prepared by ', {'color': '5B6470'}), (f'{m["author"]}, {m["authorTitle"]}', {'b': True})], after=40)
     d.para([('Configuration collected ', {'color': '5B6470'}), (m['collected'], {}), ('   Report date ', {'color': '5B6470'}), (m['generated'], {})])
-    d.para([('Overall posture: ', {'b': True}), (m['rating'], {'b': True, 'color': '0F5EA8'}), ('\n' + m['summary'], {})], 'Callout')
+    d.para([('Overall posture: ', {'b': True}), (m['rating'], {'b': True, 'color': hexc('navy')}), ('\n' + m['summary'], {})], 'Callout')
 
     d.heading('Executive summary')
     kp = m['kpis']
     cols = 4
     for i in range(0, len(kp), cols):
         chunk = kp[i:i + cols]
-        d.table([[[(k['value'], {'b': True, 'size': 16, 'color': '0F5EA8'}), ('\n' + k['label'], {'b': True}), ('\n' + k['sub'], {'color': '5B6470', 'size': 8})] for k in chunk]],
+        d.table([[[(k['value'], {'b': True, 'size': 16, 'color': hexc('navy')}), ('\n' + k['label'], {'b': True}), ('\n' + k['sub'], {'color': '5B6470', 'size': 8})] for k in chunk]],
                 widths=[7.0 / cols] * len(chunk), header=False, fills=['F6F7F9'])
     d.heading('Posture by area', 2)
     rows = [['Area', 'Status', 'Key observation', 'Actions']]
@@ -356,7 +359,7 @@ def render_docx(m, path):
              [{'c': [('Low', {'b': True, 'color': PRI_COLOR['Low'][0]})], 'fill': PRI_COLOR['Low'][1]}, 'Hygiene and optimization that improves clarity, efficiency or user experience.']],
             widths=[1.2, 5.8])
     d.save(path, title=f'Microsoft Purview Executive Review: {m["customer"]}', author=m['author'],
-           footer=f'{m["customer"]}: Microsoft Purview Executive Review. Confidential.')
+           footer=f'{m["customer"]}: Microsoft Purview Executive Review. {BRAND["confidentiality"]}.')
 
 
 def main(argv=None):

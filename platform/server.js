@@ -30,6 +30,7 @@ const { Runner, listRequests, accessSummary } = require('./lib/runner');
 const { makeZip } = require('./lib/zip');
 const materialise = require('./lib/materialise');
 const pyrun = require('./lib/pyrun');
+const brand = require('./lib/brand');
 const ACCESS = require('../scripts/access-catalog.json');
 
 const MAX_BODY = 100 * 1024 * 1024;
@@ -141,7 +142,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       r[2] = r[3];
       if (r[2] === 'html') {
         const b = Buffer.from(env ? envReport.html(model) : catalogLib.html(model));
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'" });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox;         default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:" });
         return res.end(b);
       }
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
@@ -230,12 +231,17 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         return await route(req, res, url);
       }
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
+      const brandFile = url.pathname.startsWith('/brand/') ? brand.assetPath(url.pathname.slice(7)) : null;
+      if (brandFile) {
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' });
+        return fs.createReadStream(brandFile).pipe(res);
+      }
       const file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname).replace(/^([/\\])+/, ''));
       if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !TYPES[path.extname(file)]) return send(res, 404, { error: 'Not found.' });
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'" });
       fs.createReadStream(file).pipe(res);
     } catch (e) {
-      if (e.status) return send(res, e.status, { error: e.message });
+      if (e.status) return send(res, e.status, { error: e.message, ...(e.job ? { job: e.job } : {}) });
       console.error(e); send(res, 500, { error: 'Unexpected error.' });
     }
   });

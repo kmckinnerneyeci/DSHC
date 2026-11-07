@@ -6,6 +6,9 @@ Goal: move from independent local runs to an Azure-hosted service where each cus
 - **Sign-in model: attended.** A consultant signs in for each run (browser or device code). Unattended scanning (GDAP or app consent) is a later option, not a dependency.
 - **Base:** build on `external/purview-health-check` (Express web app, scan worker on Azure Container Apps, Storage tables/queue/blobs, Key Vault, Bicep, scan diff, licence map). Port this toolkit's collectors and baseline checks into it rather than running two tools.
 - **Hard rules unchanged:** read-only against tenants, tenant data stays in Azure storage and never in git, no dollar figures in outputs, toolkit version bump across all scripts and both runners on any script change.
+- **Access: ECI consultants only, all customers.** One Entra ID group of ECI consultants signs in to the app; every member can see every customer. There is no per-customer access control.
+- **Audit trail kept.** Record who imported, collected, exported and changed baselines or customer inputs, and when.
+- **ECI branding** on the app and every export (HTML and Word). The brand lives in `branding/` (`brand.json` plus logos) and is read by `platform/lib/brand.js` and `tools/_brand.py`; replace the files there to update it everywhere.
 
 ## Phase 0 - Foundation
 - Confirm the attended flow in the worker: Exchange/Purview cmdlets need PowerShell and a person completing sign-in, so a run starts from the UI and waits for the consultant to authenticate (device code shown in the browser).
@@ -66,3 +69,29 @@ Next, in order:
 3. Phase 5: Entra auth, Azure hosting, audit trail, CI.
 
 Not yet verified: access-scoped collection against a live tenant.
+
+## Path to Azure (agreed direction)
+
+Local mode exists only to test and simulate the hosted app. Every backend piece sits behind an async interface with a local and an Azure implementation, chosen by `PLATFORM_BACKEND=local|azure`. One contract test suite runs against both (Azure through the Azurite emulator).
+
+| Interface | Local | Azure |
+|---|---|---|
+| Customers and assessments | JSON files | Table Storage or Cosmos DB |
+| Packages, run output, reports | Folders | Blob Storage |
+| Job records and logs | JSON files | Table plus append blobs |
+| Job queue | In-process | Storage Queue or Service Bus |
+| Job runner | pwsh child process | Container Apps Jobs |
+| Secrets | Env file | Key Vault |
+| App sign-in | Start-up token | Entra ID (ECI consultants group) |
+
+Phases:
+1. **Storage and job interfaces** as above; `server.js` routes become async.
+2. **Durable runs:** saved job records with a state machine, heartbeat, cancel by flag, and logs and device code read from the record so a run survives navigation and restarts. Device code is the only tenant sign-in when hosted.
+3. **Snapshot cache:** build the snapshot and assessment on import and cache them instead of re-reading every package per request.
+4. **Declarative checks** in `config/checks.json`, with coded handlers only for complex checks.
+5. **Verify domain facts:** confirm the auto-labeling site limit on Microsoft Learn and keep it as one config value; validate access-scoped collection on the dev tenant.
+6. **Hosting:** Bicep, Container Apps, Key Vault, Application Insights, Entra sign-in, audit trail, and CI (Node and contract tests, Pester, PSScriptAnalyzer, version-stamp check).
+
+Order: 1, 2, 3, with 4 and 5 in parallel; 6 needs 1 and 2.
+
+Open decision: this plan treats `platform/` as the base. The earlier decision above was to build on `external/purview-health-check`; confirm which one before Phase 1.
