@@ -60,4 +60,4 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Branding: SVG logos and a standalone symbol not yet supplied by Marketing; `branding/BRAND.md` is truncated in section 6. Legacy `tools/build_findings_html.py` and `tools/env-review/` are not rebranded.
 - Items in `docs/BACKLOG.md` and `docs/KNOWN-ISSUES.md`.
 
-**History**: PR #1 (preflight, review requests, `ui/`), PR #2 (Executive report, sign-in fixes), PR #3 (branding, running-collection fix, Azure plan).
+**History**: PR #1 (preflight, review requests, `ui/`), PR #2 (Executive report, sign-in fixes), PR #3 (branding, running-collection fix, Azure plan), then direct pushes to main: interactive report layout, full rollout and decision detail, report CSS now uses brand tokens via `cssVars()`.

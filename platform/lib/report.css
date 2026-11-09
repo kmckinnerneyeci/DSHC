@@ -1,13 +1,13 @@
 /* ECI brand (branding/BRAND.md): ECI Blue for headings and emphasis; --muted is ECI Teal and is used only for
    rules, borders and markers (it is below 4.5:1 for small text). Status colours are functional, not brand. */
-:root{--display:"Darker Grotesque",Arial,sans-serif;--body:"Poppins",Arial,sans-serif;--accent:#2B2867;--muted:#00929E;--bg:#f9f9fb;--card:#fff;--text:#1d1d28;--sub:#55556a;--line:#e0e2ec;--chip:#f4f4f7;
+:root{--display:"Darker Grotesque",Arial,sans-serif;--body:"Poppins",Arial,sans-serif;--accent:var(--eci-blue);--muted:var(--eci-teal);--bg:var(--eci-mauve-05);--card:#fff;--text:#1d1d28;--sub:#55556a;--line:var(--eci-mauve-25);--chip:var(--eci-blue-05);
 --s0:#5b6b7a;--s1:#2f7d4f;--s2:#9a6a00;--s3:#00798a;--s4:#a3222b;--okb:#e1f3e8;--warnb:#fdf0d2;--badb:#fbe4e6}
-@media (prefers-color-scheme: dark){:root{--accent:#858CB4;--muted:#00929E;--bg:#14141c;--card:#1e1e2a;--text:#ececf3;--sub:#b3b3c6;--line:#34344a;--chip:#25253a;
+@media (prefers-color-scheme: dark){:root{--accent:var(--eci-mauve);--muted:var(--eci-teal);--bg:#14141c;--card:#1e1e2a;--text:#ececf3;--sub:#b3b3c6;--line:#34344a;--chip:#25253a;
 --s0:#9fb0bf;--s1:#6fd19a;--s2:#e6b54a;--s3:#3fc1cb;--s4:#ff7f88;--okb:#173324;--warnb:#3a2d10;--badb:#3d1a1d}}
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--body);background:var(--bg);color:var(--text);line-height:1.5}
 .hlogo{height:34px;width:auto;display:block;margin:4px 0 16px}
-header{background:#2B2867;color:#fff;padding:20px 28px 16px;border-bottom:4px solid #00929E}
+header{background:var(--eci-blue);color:#fff;padding:20px 28px 16px;border-bottom:4px solid var(--eci-teal)}
 h1,h2,h3,.kpi b{font-family:var(--display);font-weight:500;line-height:1.1}
 header h1{margin:0 0 6px;font-size:2.4rem}
 header p{margin:0;opacity:.9;font-size:.95rem}
@@ -15,7 +15,7 @@ header p{margin:0;opacity:.9;font-size:.95rem}
 .optbar span{font-size:.85rem;opacity:.9}
 .seg{display:inline-flex;border:1px solid rgba(255,255,255,.55);border-radius:8px;overflow:hidden}
 .seg button{background:transparent;color:#fff;border:0;padding:7px 14px;font:inherit;font-size:.9rem;cursor:pointer}
-.seg button[aria-pressed="true"]{background:#fff;color:#2B2867;font-weight:600}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--eci-blue);font-weight:600}
 .tools .seg{border-color:var(--line)}
 .tools .seg button{color:var(--text)}
 .tools .seg button[aria-pressed="true"]{background:var(--accent);color:var(--card)}
@@ -50,7 +50,7 @@ th.hl{background:rgba(0,146,158,.22)}
 .tools label{font-size:.85rem;color:var(--sub)}
 input[type=search],select{padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);font:inherit;font-size:.9rem}
 input[type=search]{width:min(320px,100%)}
-.btn{background:#2B2867;color:#fff;border:0;border-radius:6px;padding:7px 14px;font:inherit;font-size:.9rem;cursor:pointer}
+.btn{background:var(--eci-blue);color:#fff;border:0;border-radius:6px;padding:7px 14px;font:inherit;font-size:.9rem;cursor:pointer}
 @media (prefers-color-scheme: dark){.btn{background:var(--accent);color:#14141c}}
 .btn.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
 .flist{display:flex;flex-direction:column;gap:8px}

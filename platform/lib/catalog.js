@@ -3,7 +3,7 @@
 // the customer's collected data. Read-only; works from the stored snapshot. Missing data is "Not assessed",
 // never a pass.
 const CAT = require('../config/catalog.json');
-const { BRAND, logoDataUri, fontFaceCss } = require('./brand');
+const { BRAND, logoDataUri, fontFaceCss, cssVars } = require('./brand');
 const checksLib = require('./checks');
 
 const arr = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.value) ? v.value : v ? [v] : []);
@@ -120,7 +120,7 @@ function html(m, opts = {}) {
     ['roll', 'Rollout and decisions'], ['lic', 'Licensing and Microsoft charges'], ['ev', 'Evidence'],
   ];
   const data = { m: { ...m, findings: undefined }, f };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.customer)} - ${esc(title)}</title><style>${fontFaceCss()}
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.customer)} - ${esc(title)}</title><style>${fontFaceCss()}${cssVars()}
 ${ASSET('report.css')}</style></head><body>
 <header><img class="hlogo" src="${logoDataUri({ onDark: true })}" alt="${esc(BRAND.company)}"><h1>${esc(title)}: ${esc(m.customer)}</h1><p>${esc(opts.subtitle || CAT.subtitle)} &middot; Prepared by ${esc(m.author)} &middot; ${esc(m.generated)} &middot; ${esc(BRAND.confidentiality)}</p>
 <div class="optbar"><span>Baseline level:</span><div class="seg" role="group" aria-label="Baseline level">${m.tiers.map((t) => `<button type="button" data-opt="${esc(t.id)}" aria-pressed="${t.id === m.tierId}">${esc(t.label)}</button>`).join('')}</div><span>This customer's target: ${esc(m.tier)}</span><button type="button" id="print" class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.55)">Print / Save as PDF</button></div></header>
