@@ -16,6 +16,7 @@ Read `docs/CONTEXT.md` first, then `docs/BACKLOG.md` for what to build next.
 - **Every export goes through `Export-ReviewData`**, which normalises values with `ConvertTo-SafeValue` (non-string dictionary keys and case-only duplicate keys break `ConvertTo-Json` / `ConvertFrom-Json`). Never call `ConvertTo-Json` on raw cmdlet output.
 - **Collectors must not throw the whole phase.** Wrap per-item loops in try/catch, record failures with `Add-ReviewManifestEntry -Status Failed`, and let the run continue.
 - For DLP/retention/auto-label policies use `Invoke-ReviewDistributionCollection` (per-policy `-Identity -DistributionDetail`); the list form gives inaccurate distribution status.
+- **Keep the handoff current.** Follow "Session handoff" below on every change.
 
 ## Domain facts the code relies on (verify against Microsoft Learn when changing behaviour)
 - DLP policies in **simulation/test mode** surface alerts only on the simulation alerts tab; they do **not** reach the DLP alerts console or Microsoft Defender. "Observe" in ELLA IQ must therefore mean *enabled with audit-only actions + alerts*, not simulation.
@@ -26,6 +27,13 @@ Read `docs/CONTEXT.md` first, then `docs/BACKLOG.md` for what to build next.
 - Retention label *publishing* policies do not retain content by themselves; don't count them as workload coverage.
 - **Preservation Lock** on a retention policy is irreversible; always flag it.
 - Purview licensing is **per user**; check service-plan coverage per user, not "tenant has one E5".
+
+## Session handoff (every Copilot instance, every machine)
+The repo is the only shared memory between Copilot sessions and machines; session history does not sync. So:
+1. **Start of session:** `git pull` on `main`, then read the "Current state and handoff" section of `docs/CONTEXT.md`, then `docs/BACKLOG.md` and `docs/PLAN-PLATFORM.md`. Treat them as the current state over anything remembered from earlier sessions.
+2. **With every change** (in the same commit, not later): update that CONTEXT section whenever behaviour, decisions, run or test commands, file layout or open items change. Set its date, add new decisions, remove items that are done, and add the PR number to **History**. Update `docs/BACKLOG.md` and `docs/PLAN-PLATFORM.md` when their items change. Record decisions the user makes in conversation there too.
+3. **Keep it short and factual:** state, decisions, how to run, open items. No transcripts, tenant data, UPNs, customer names or secrets.
+4. **End of work:** commit, push, and get the change onto `main` (PR or direct push, as the user prefers) so the next instance sees it.
 
 ## Writing style for anything customer- or exec-facing
 - Plain business language, outcome first, not overly technical.

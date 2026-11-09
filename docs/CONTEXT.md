@@ -40,7 +40,7 @@ So ECI's tenant is intended to become the **reference build** -> captured as an 
 `ui/` is a browser front end so consultants do not need the command line. `ui/server.js` (Node, no packages) listens on 127.0.0.1 only, needs a per-launch token, and can run only a fixed list of actions (preflight, requests, scoped/full review, summary, analysis, baseline, module install) with validated parameters. Sign-in is chosen in the UI: browser window (sets `PURVIEW_REVIEW_SIGNIN=Browser`, which `Get-ReviewSignInParameters` turns into `-DisableWAM`), device code (code shown in the page) or the Windows account picker. A fully serverless version is not possible because Exchange Online and Purview cmdlets have no browser-callable API.
 
 ## Current state and handoff (9 Nov 2026)
-Read this section first when picking the work up in a new Copilot session or on another machine; everything below is on `main`.
+Read this section first when picking the work up in a new Copilot session or on another machine; everything below is on `main`. **Keep it current with every change** (procedure: "Session handoff" in `.github/copilot-instructions.md`).
 
 **Apps**
 - `platform/` is the **current app** (the scaled-out successor to `ui/`): customers, access check and collection, review requests, imports, snapshot, assessment, Baseline Catalog, Environment Review and Executive report. Run: `node platform/server.js` (Node 18+), then open the printed `http://127.0.0.1:8780/#token=...` link. Data lives in `%USERPROFILE%\PurviewPlatformData` (never commit it). Live collection needs PowerShell 7.2+ and the toolkit modules. Details: `platform/README.md`.
@@ -49,6 +49,7 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Tests: `cd platform; node --test test/` and `cd ui; node --test test/`.
 
 **Decisions**
+- Handoff between Copilot sessions and machines is via the repo only: every change updates this section (rule added 9 Nov 2026).
 - Target is a scaled app in **Azure**; local mode only simulates production. Storage and jobs go behind interfaces chosen by `PLATFORM_BACKEND=local|azure`. Phased plan: `docs/PLAN-PLATFORM.md`.
 - Access: ECI consultants only (Entra sign-in); every consultant sees every customer; no per-customer access control. Keep the audit trail.
 - **ECI branding** on the app and every export, per `branding/BRAND.md` (official palette and contrast rules, Darker Grotesque + Poppins, official Marketing logos only, sentence case). Single source: `branding/` read by `platform/lib/brand.js` and `tools/_brand.py`. Word uses Arial.
