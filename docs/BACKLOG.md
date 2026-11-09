@@ -1,5 +1,8 @@
 # Backlog (suggested order)
 
+## Platform app (current focus)
+0. Follow `docs/PLAN-PLATFORM.md`: decide the base (`platform/` vs `external/purview-health-check`), then phase 1 (async storage and job interfaces behind `PLATFORM_BACKEND=local|azure`) through phase 6 (Bicep, Container Apps, Key Vault, Entra sign-in, CI).
+
 ## Toolkit
 1. **Add a Pester test suite** for `PurviewReview.Common.psm1` (allow-list, `ConvertTo-SafeValue` edge cases, manifest) and a `PSScriptAnalyzer` CI workflow (`.github/workflows`).
 2. **Merge into the health check framework** (`docs/HEALTHCHECK-CODE-REVIEW.md` section 7): upstream the scoring/data-gap fixes, add a read-only guard, call the access preflight from `Invoke-PhcTenantScan` so missing sections say which role is needed, pseudonymise by default, port our checks as findings, and build an importer for returned review request packages. Read-only coverage already added to the catalog: guests, mailbox audit bypass, Exchange role groups.

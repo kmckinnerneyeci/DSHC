@@ -2,7 +2,7 @@
 
 **Owner:** Kevin McKinnerney, Microsoft Purview Principal Consultant, ECI (Product Management, Chicago).
 **Sponsor:** Director, Microsoft Modern Work & AI Solutions.
-**Status as of 4 Nov 2026:** review complete for ECI's own tenant; baseline drafted; tooling ready for the next phase.
+**Status as of 9 Nov 2026:** review complete for ECI's own tenant; baseline drafted; `platform/` is the current app (branded, local mode) and is being prepared for Azure. See **Current state and handoff** at the end.
 
 ## The ask
 The director asked for a review of what is configured in ECI's Microsoft Purview "and a list of recommendations/changes ... in the lines of what it would take to have it as a managed service." Separately he wants a catalog of "typical" configurations for customers, and noted that **inforcer** can "print" Purview configurations into tenants once they are built in ECI's base tenant.
@@ -38,3 +38,25 @@ So ECI's tenant is intended to become the **reference build** -> captured as an 
 
 ## Local web interface (Nov 2026)
 `ui/` is a browser front end so consultants do not need the command line. `ui/server.js` (Node, no packages) listens on 127.0.0.1 only, needs a per-launch token, and can run only a fixed list of actions (preflight, requests, scoped/full review, summary, analysis, baseline, module install) with validated parameters. Sign-in is chosen in the UI: browser window (sets `PURVIEW_REVIEW_SIGNIN=Browser`, which `Get-ReviewSignInParameters` turns into `-DisableWAM`), device code (code shown in the page) or the Windows account picker. A fully serverless version is not possible because Exchange Online and Purview cmdlets have no browser-callable API.
+
+## Current state and handoff (9 Nov 2026)
+Read this section first when picking the work up in a new Copilot session or on another machine; everything below is on `main`.
+
+**Apps**
+- `platform/` is the **current app** (the scaled-out successor to `ui/`): customers, access check and collection, review requests, imports, snapshot, assessment, Baseline Catalog, Environment Review and Executive report. Run: `node platform/server.js` (Node 18+), then open the printed `http://127.0.0.1:8780/#token=...` link. Data lives in `%USERPROFILE%\PurviewPlatformData` (never commit it). Live collection needs PowerShell 7.2+ and the toolkit modules. Details: `platform/README.md`.
+- `ui/` is the earlier single-tenant app; kept working but superseded.
+- Executive report (HTML + Word): `python tools/build_exec_report.py <export folder> --out <folder>`; also produced by both apps.
+- Tests: `cd platform; node --test test/` and `cd ui; node --test test/`.
+
+**Decisions**
+- Target is a scaled app in **Azure**; local mode only simulates production. Storage and jobs go behind interfaces chosen by `PLATFORM_BACKEND=local|azure`. Phased plan: `docs/PLAN-PLATFORM.md`.
+- Access: ECI consultants only (Entra sign-in); every consultant sees every customer; no per-customer access control. Keep the audit trail.
+- **ECI branding** on the app and every export, per `branding/BRAND.md` (official palette and contrast rules, Darker Grotesque + Poppins, official Marketing logos only, sentence case). Single source: `branding/` read by `platform/lib/brand.js` and `tools/_brand.py`. Word uses Arial.
+
+**Open items**
+- Decide the base for the Azure build: `platform/` vs the colleague's `external/purview-health-check` (see `docs/HEALTHCHECK-CODE-REVIEW.md`).
+- Start Azure plan phase 1 (async storage and job interfaces) in `docs/PLAN-PLATFORM.md`.
+- Branding: SVG logos and a standalone symbol not yet supplied by Marketing; `branding/BRAND.md` is truncated in section 6. Legacy `tools/build_findings_html.py` and `tools/env-review/` are not rebranded.
+- Items in `docs/BACKLOG.md` and `docs/KNOWN-ISSUES.md`.
+
+**History**: PR #1 (preflight, review requests, `ui/`), PR #2 (Executive report, sign-in fixes), PR #3 (branding, running-collection fix, Azure plan).
