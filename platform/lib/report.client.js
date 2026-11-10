@@ -335,6 +335,56 @@
     s.appendChild(l);
   }
 
+  // ---------- Requirement coverage ----------
+  var RTONE = { Covered: 'pass', Partly: 'warn', Gap: 'fail', 'Not assessed': 'unknown' };
+  function renderReq() {
+    var s = clear(byId('p-req'));
+    add(s, el('h2', null, 'Requirement coverage'), p('Customer requirements mapped to what the tenant is configured to detect today. Each requirement is rated from the checks behind it, so the evidence can be opened and verified.', 'lead'));
+    if (!M.coverage || !M.coverage.length) { s.appendChild(p('No requirement profiles are defined.')); return; }
+    M.coverage.forEach(function (pr) {
+      add(s, el('h3', null, pr.name), p(['Covered', 'Partly', 'Gap', 'Not assessed'].map(function (k) { return k + ': ' + (pr.counts[k] || 0); }).join(' | '), 'sub'), expandBar(s));
+      var l = el('div', { 'class': 'flist' });
+      pr.requirements.forEach(function (r) {
+        l.appendChild(xcard({ cls: stc(RTONE[r.rating]), title: r.text, chips: [chip(RTONE[r.rating], r.rating), r.optional ? el('span', { 'class': 'chip' }, 'Optional') : null],
+          rows: [['Evidence', r.evidence.length ? r.evidence.map(function (e) { return e.id + ' ' + (LABEL[e.status] || e.status) + ': ' + e.detail; }).join(' | ') : 'No automated evidence. Confirm in the portal.']] }));
+      });
+      s.appendChild(l);
+    });
+  }
+
+  // ---------- Copilot and detection ----------
+  function renderAi() {
+    var s = clear(byId('p-ai'));
+    add(s, el('h2', null, 'Copilot and detection'), p('What the DLP rules in this tenant actually detect, how often they match, and what the Copilot audit trail can show.', 'lead'));
+    add(s, el('h3', null, 'DLP rules'));
+    if (!M.dlpRules) s.appendChild(p('DLP rules were not collected.', 'sub'));
+    else if (!M.dlpRules.length) s.appendChild(p('No DLP rules were found.', 'sub'));
+    else s.appendChild(table(['Rule', 'Policy', 'Mode', 'Locations', 'Detects', 'Action', 'Alerts'], M.dlpRules.map(function (r) {
+      return [r.name, r.policy, chip(r.state === 'On' ? 'pass' : r.state === 'Simulation' ? 'warn' : 'fail', r.state), r.workloads.join(', ') + (r.external ? ' (external only)' : ''),
+        (r.detects.join('; ') || 'Not identified') + (r.copilot.length ? ' | Copilot: ' + r.copilot.join('; ') : ''), r.action || 'Audit only', r.alerts ? 'Yes' + (r.severity ? ' (' + r.severity + ')' : '') : 'No'];
+    })));
+    add(s, el('h3', null, 'Detection volume'));
+    var v = M.volume;
+    if (!v) s.appendChild(p('Activity Explorer data was not collected.', 'sub'));
+    else {
+      if (v.breakdown) {
+        s.appendChild(p('Matches from enforced policies: ' + v.enforced + '. Matches from policies in simulation: ' + v.simulation + '. Simulation matches do not reach the DLP alerts console or Microsoft Defender.', 'sub'));
+        if (v.policies.length) s.appendChild(table(['Policy', 'Mode', 'Location', 'Matches'], v.policies.map(function (x) { return [x.name, x.state, x.workload, x.events]; })));
+        if (v.sits.length) add(s, el('h4', null, 'Sensitive information types detected'), table(['Type', 'Location', 'Matches'], v.sits.map(function (x) { return [x.name, x.workload, x.events]; })));
+        if (v.labels.length) add(s, el('h4', null, 'Labels on matched content'), table(['Label', 'Location', 'Matches'], v.labels.map(function (x) { return [x.name, x.workload, x.events]; })));
+      } else s.appendChild(p('Only activity totals were collected. Re-run the toolkit at version 2.1 or later for a breakdown by policy, rule and sensitive information type.', 'sub'));
+      if (v.activities.length) add(s, el('h4', null, 'Activity totals'), table(['Activity', 'Location', 'Events'], v.activities.map(function (x) { return [x.activity, x.workload, x.events]; })));
+    }
+    var c = M.copilotAudit;
+    add(s, el('h3', null, 'Copilot audit trail'));
+    var u = el('ul'); c.shows.forEach(function (x) { u.appendChild(el('li', null, x)); }); s.appendChild(u);
+    s.appendChild(el('div', { 'class': 'note' }, c.notShown));
+    if (!c.sample) s.appendChild(p('A Copilot audit sample was not collected.', 'sub'));
+    else if (!c.sample.records) s.appendChild(p('No Copilot interaction records were found in the last ' + c.sample.days + ' days.', 'sub'));
+    else s.appendChild(table(['Measure', 'Value'], [['Records sampled (last ' + c.sample.days + ' days)', c.sample.records], ['Copilot experiences', c.sample.hosts.map(function (h) { return h.name + ' (' + h.count + ')'; }).join(', ')],
+      ['Records referencing labeled content', c.sample.withLabel], ['Records with DLP policy details', c.sample.withPolicy], ['Jailbreak attempts detected', c.sample.jailbreak], ['Prompt-injection attempts detected', c.sample.xpia], ['Records using web search', c.sample.web]]));
+  }
+
   // ---------- Lifecycle ----------
   function renderLife() {
     var s = clear(byId('p-life'));
@@ -398,7 +448,7 @@
       return;
     }
     add(s, p('The capabilities in this catalog are provided by Microsoft, and Microsoft licensing or usage charges apply. Licensing is per user. ' + (M.licensing.note || ''), 'lead'));
-    s.appendChild(table(['Capability', 'Licence found', 'User coverage'], M.licensing.features.map(function (f) { return [f.label, chip(f.licensed ? 'pass' : 'warn', f.licensed ? 'Found' : 'Not found'), f.coverage == null ? 'Not assessed' : f.coverage + '%']; })));
+    s.appendChild(table(['Capability', 'Licence found', 'User coverage'], M.licensing.features.map(function (f) { return [f.label, (f.licensed == null ? chip('unknown', 'Not confirmed') : chip(f.licensed ? 'pass' : 'warn', f.licensed ? 'Found' : 'Not found')), f.coverage == null ? 'Not assessed' : f.coverage + '%']; })));
     if (M.licensing.alignment && M.licensing.alignment.length) add(s, el('h3', null, 'Licensing and configuration'), table(['Capability', 'Finding'], M.licensing.alignment.map(function (a) { return [a.feature, a.text]; })));
     add(s, el('h3', null, 'Licensing model by level'), table(['Level', 'Microsoft licensing model'], M.tiers.map(function (t) { return [t.label, t.licensing]; })));
   }
@@ -423,7 +473,7 @@
   function renderTier() { renderLevels(); renderLabels(); renderDlp(); renderLife(); }
   function renderAll() {
     if (F) { renderSummary(); renderFindings(); renderChanges(); renderPlan(); }
-    renderLevels(); renderLabels(); renderDlp(); renderLife(); renderRollout(); renderLic(); renderEvidence();
+    renderLevels(); renderReq(); renderLabels(); renderDlp(); renderAi(); renderLife(); renderRollout(); renderLic(); renderEvidence();
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('.seg button[data-opt]'), function (b) {

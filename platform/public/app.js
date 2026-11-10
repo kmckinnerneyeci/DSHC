@@ -86,7 +86,7 @@
       h('p', { class: 'muted' }, 'Microsoft charges apply to licensed capabilities, per user. This view shows entitlement and use; it contains no pricing.'),
       h('p', { class: 'small muted' }, r.perUserNote),
       h('h3', null, 'Purview-related capabilities'),
-      tbl(['Capability', 'Licensed', 'Licence source', ...(r.perUser ? ['Users covered'] : [])], r.features.map((f) => h('tr', null, h('td', null, f.label), h('td', null, pill(f.licensed ? 'ok' : 'missing', f.licensed ? 'Yes' : 'No')), h('td', null, f.skus.join(', ') || '-'), r.perUser ? h('td', null, f.users == null ? '-' : `${f.users} (${f.coverage}%)`) : null))),
+      tbl(['Capability', 'Licensed', 'Licence source', ...(r.perUser ? ['Users covered'] : [])], r.features.map((f) => h('tr', null, h('td', null, f.label), h('td', null, (f.licensed == null ? pill('unknown', 'Not confirmed') : pill(f.licensed ? 'ok' : 'missing', f.licensed ? 'Yes' : 'No'))), h('td', null, f.skus.join(', ') || '-'), r.perUser ? h('td', null, f.users == null ? '-' : `${f.users} (${f.coverage}%)`) : null))),
       h('h3', null, 'Configuration compared with licensing'),
       h('div', null, r.alignment.map((a) => h('div', { class: 'card' }, pill(a.state, { ok: 'Aligned', gap: 'Licence gap', unused: 'Unused licence', unknown: 'Not assessed', none: 'None' }[a.state]), ' ', h('b', null, a.feature), h('div', { class: 'small muted' }, a.text)))),
       h('h3', null, 'Subscriptions'),
@@ -124,6 +124,7 @@
 
   const ST = { pass: ['ok', 'Meets baseline'], warn: ['partial', 'Needs attention'], fail: ['gap', 'Gap'], unknown: ['', 'Not assessed'], beyond: ['', 'Higher tier'] };
   const RT = { Aligned: 'ok', Partly: 'partial', Gap: 'gap' };
+  const RC = { Covered: 'ok', Partly: 'partial', Gap: 'gap' };
 
   async function assessment(id) {
     const [{ customer: c }, a] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/assessment`)]);
@@ -146,6 +147,10 @@
       h('div', { class: 'row' }, a.stages.map((s) => pill(s.n <= a.stage.n ? 'ok' : '', `${s.n}. ${s.label}`))),
       h('h3', null, 'By area'),
       h('div', { class: 'grid' }, a.topics.map((t) => h('div', { class: 'card' }, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the baseline${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')))),
+      ...(a.coverage || []).flatMap((pr) => [h('h3', null, `Requirement coverage: ${pr.name}`),
+        h('p', { class: 'small muted' }, 'Rated from the checks at every tier, so a requirement above the target tier is still judged.'),
+        ...pr.requirements.map((r) => h('div', { class: 'card' }, pill(RC[r.rating] || '', r.rating), ' ', h('b', null, r.text), r.optional ? h('span', { class: 'muted small' }, '  Optional') : null,
+          h('div', { class: 'small muted' }, r.evidence.map((e) => `${e.id}: ${e.detail}`).join(' | ') || 'No automated evidence.')))]),
       h('h3', null, 'Checks'), h('p', { class: 'small muted' }, 'A check that needs data that has not been collected is shown as not assessed; it is never counted as passed. Change the target tier or customer inputs in Settings.'),
       h('div', { class: 'row' }, sel), list);
   }

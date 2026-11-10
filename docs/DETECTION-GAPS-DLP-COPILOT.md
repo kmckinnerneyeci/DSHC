@@ -1,6 +1,6 @@
 # Detection and reporting gaps: DLP for email, Teams and Copilot (Nov 2026)
 
-**Status:** open. **For:** GitHub Copilot sessions working on `platform/` and `scripts/`.
+**Status:** built 11 Nov 2026 (items A–F). Field names marked "verify" below still need confirming against a live tenant export. **For:** GitHub Copilot sessions working on `platform/` and `scripts/`.
 **Scope:** detection and reporting only, and only what is **generic** (works the same in any tenant). Nothing here configures a tenant. All new collection stays inside the read-only allow list (`Get-*`, `Search-UnifiedAuditLog`, `Export-ActivityExplorerData`).
 
 ## Why this note exists
@@ -88,3 +88,13 @@ Each check reports the effective state (On, Simulation or Off), so "exists but o
 - The new checks are in `platform/lib/checks.js`, with references, findings priorities, synthetic fixtures and passing tests.
 - The collector change ships with a version bump, an access-catalog entry and an offline test.
 - The CONTEXT handoff section and BACKLOG are updated, and this note is marked done or removed.
+
+## What was built (11 Nov 2026)
+- **Rule parsing:** `platform/lib/dlprules.js` reads `DLP/Rules` (SIT and label conditions, external scope, actions, alerts, Copilot restrictions) using property names in `platform/config/dlp-detection.json`. Change names there, not in code.
+- **Checks** in `platform/lib/checks.js`: `DLP-EXT-EXO`, `DLP-EXT-TEAMS`, `DLP-ALERTING`, `DLP-SIM-ALERT`, `DLP-SIT-PII`, `DLP-SIT-FIN`, `DLP-LABEL-COND`, `DLP-CUSTOM-INV`, `AI-CP-PROMPT`, `AI-CP-LABEL`, `AI-CP-WEB`, `AI-CP-EXTMAIL`, `AI-CP-ALERT`, `AUD-RET-COPILOT`, `AUD-COPILOT-SAMPLE`. References in `references.json`; high-impact IDs in `findings.json`.
+- **Collector (toolkit 2.1):** `Audit/DlpDetectionSummary` (collector 08, counts by policy, rule, SIT and label from Activity Explorer) and `Audit/CopilotInteractionSample` (collector 02, `Search-UnifiedAuditLog -RecordType CopilotInteraction`, counts and field names only; runner options `-CopilotAuditDays`, `-CopilotAuditSampleSize`, `-SkipCopilotAuditSample`). No user names, file names or prompt text are exported.
+- **Licensing:** `CopilotDlp`, `ExchangeDlp`, `CopilotAudit` added with no service plans; they report **Not confirmed** until plans are verified.
+- **Reports:** Baseline Catalog and Environment Review (HTML and Word) gain **Requirement coverage** and **Copilot and detection** (rule table, detection volume split by enforced and simulation, Copilot audit trail). The assessment page shows requirement coverage. Profile: `platform/config/requirement-profiles.json`; logic: `platform/lib/requirements.js`.
+- **Tests:** `platform/test/dlpcopilot.test.js`, `platform/test/coverage.test.js`, fixtures in `platform/test/fixtures/dlp-copilot.js`, offline PowerShell tests for the summaries.
+
+**Verify against a live tenant (assumptions in code):** `RestrictAccess` setting names and any web-grounding key; external-mail exclusion key (`FromScope=NotInOrganization`); Activity Explorer field names (PolicyName, RuleName, SensitiveInfoTypeData, SensitivityLabel); Copilot audit fields (`CopilotEventData.AppHost`, `AccessedResources[].SensitivityLabelId`/`PolicyDetails`/`XPIADetected`, `Messages[].JailbreakDetected`, `AISystemPlugin[].Id`); service plans for the three new licence features.

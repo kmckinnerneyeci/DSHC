@@ -1,0 +1,22 @@
+{
+  "_note": "Rule property names used by the DLP and Copilot detection checks (platform/lib/dlprules.js). Names marked _verify are not documented on the cmdlet page; confirm them against an export of a known-good rule from a dev tenant and update here, not in code.",
+  "externalScope": {
+    "_doc": "A rule acts on recipients or users outside the organization when one of these is set.",
+    "accessScope": ["NotInOrganization"],
+    "recipientKeys": ["RecipientDomainIs", "AnyOfRecipientAddressMatchesPatterns", "AnyOfRecipientAddressContainsWords"]
+  },
+  "actions": {
+    "block": ["BlockAccess"],
+    "encrypt": ["EncryptRMSTemplate", "ApplyRightsProtectionTemplate", "RightsProtectMessage"],
+    "warn": ["NotifyAllowOverride", "NotifyUser", "NotifyPolicyTipCustomText"],
+    "alert": ["GenerateAlert", "GenerateIncidentReport"]
+  },
+  "copilot": {
+    "_verify": "Setting names inside RestrictAccess for 'Prevent Copilot from processing content'. Learn documents the portal actions (Processing prompts, Performing Web Searches, sensitivity-label exclusion) but not the stored names (the label exclusion is believed to be ExcludeContentProcessing). A rule cannot combine sensitive information type and label conditions, so when promptSettings or labelSettings is empty, any RestrictAccess entry whose value is Block counts. Fill these in once confirmed to make matching strict.",
+    "promptSettings": [],
+    "labelSettings": [],
+    "webGroundingKeys": ["RestrictWebGrounding"],
+    "externalMail": [{ "key": "FromScope", "value": "NotInOrganization" }]
+  },
+  "microsoftPublisher": "^microsoft"
+}

@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.0
+# ToolkitVersion: 2.1
 <#
   Phase: Exchange  -  audit config, encryption (IRM/OME/Customer Key), mail flow rules, journaling,
   MRM, Privileged Access, audit ingestion sample, optional mailbox hold/archive inventory.
@@ -33,6 +33,22 @@ Invoke-ReviewCollection -Area $area -Name 'PAMApprovalPolicies'  -Command 'Get-E
 Invoke-ReviewCollection -Area $area -Name 'UALIngestionSample' -Command 'Search-UnifiedAuditLog' -NoParameterFallback `
     -Parameters @{ StartDate = (Get-Date).AddDays(-2); EndDate = (Get-Date); ResultSize = 25 } `
     -IncludeProperty CreationDate, RecordType, Operations
+
+# ---- Copilot interaction audit sample: counts and field names only (no prompt text, users or files exported)
+if (-not $SkipCopilotAuditSample) {
+    $cpDays = if ($CopilotAuditDays) { $CopilotAuditDays } else { 7 }
+    $cpSize = if ($CopilotAuditSampleSize) { $CopilotAuditSampleSize } else { 50 }
+    try {
+        $cp = @(Invoke-ReadOnlyCommand -Command 'Search-UnifiedAuditLog' -Parameters @{
+                StartDate = (Get-Date).AddDays(-$cpDays); EndDate = (Get-Date); RecordType = 'CopilotInteraction'; ResultSize = $cpSize })
+        Export-ReviewData -Area 'Audit' -Name 'CopilotInteractionSample' -Data @(ConvertTo-CopilotAuditSummary -Records $cp -Days $cpDays) `
+            -Source "Search-UnifiedAuditLog -RecordType CopilotInteraction, last $cpDays day(s), up to $cpSize records; counts and field names only"
+    }
+    catch {
+        Write-ReviewLog "Copilot audit sample not collected: $($_.Exception.Message)" -Level Warning
+        Add-ReviewManifestEntry -Area 'Audit' -Name 'CopilotInteractionSample' -Status 'Failed' -Note $_.Exception.Message
+    }
+}
 
 # ---- Optional: per-mailbox holds, archive, retention and audit state
 if ($IncludeMailboxInventory) {

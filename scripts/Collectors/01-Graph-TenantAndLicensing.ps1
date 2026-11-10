@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.0
+# ToolkitVersion: 2.1
 <#
   Phase: Graph  -  tenant profile, Purview-relevant licensing, Entra admin roles, PIM eligibility.
   READ-ONLY: every call is an HTTP GET through Get-ReviewGraphData.

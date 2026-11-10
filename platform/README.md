@@ -69,7 +69,7 @@ Learn verification (Nov 2026): DLP simulation alerts staying out of the alerts c
 
 ## Baseline Catalog report (per customer)
 
-The **Reports** page builds a customer-specific version of the "Purview Baseline Catalog: Label Posture and DLP Controls" document from the stored snapshot: label posture, DLP controls, lifecycle and oversight, rollout and decisions, licensing and Evidence. Download it as a self-contained interactive HTML file (tabs, a baseline-level selector, expandable cards, search and filters; follows light/dark mode; print to PDF) or a Word document (needs Python on this computer; `tools/build_catalog_docx.py`). The catalog content lives in `config/catalog.json`. The label set is a baseline you can tailor per customer on **Settings** (untick baseline labels, add customer labels); left-out labels are listed in the report.
+The **Reports** page builds a customer-specific version of the "Purview Baseline Catalog: Label Posture and DLP Controls" document from the stored snapshot: label posture, DLP controls, requirement coverage, Copilot and detection (DLP rules, detection volume split by enforced and simulation, Copilot audit trail), lifecycle and oversight, rollout and decisions, licensing and Evidence. Download it as a self-contained interactive HTML file (tabs, a baseline-level selector, expandable cards, search and filters; follows light/dark mode; print to PDF) or a Word document (needs Python on this computer; `tools/build_catalog_docx.py`). The catalog content lives in `config/catalog.json`. The label set is a baseline you can tailor per customer on **Settings** (untick baseline labels, add customer labels); left-out labels are listed in the report.
 
 ## Findings, trend and Environment Review
 

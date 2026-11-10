@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.0
+# ToolkitVersion: 2.1
 <#
     Offline tests for the access preflight and read-only review requests. No tenant connection.
     Run:  pwsh -NoProfile -File .\scripts\Tests\Test-ReviewAccess.Offline.ps1
@@ -128,11 +128,34 @@ try {
     Assert ($n.Members[0] -match '^id-[0-9a-f]{8}$' -and $n.Members[1] -eq 'All' -and $n.Members[2] -match '^user-' -and $n.Mode -eq 'Enforce') 'hashProperties pseudonymised, keywords kept'
     Assert ($script:PseudoMap.Count -ge 4) 'lookup table records originals locally'
 
+    Write-Host 'Activity summaries (counts and names only)'
+    Import-Module (Join-Path $root 'PurviewReview.Common.psm1') -Force
+    $ae = @(
+        [pscustomobject]@{ Activity = 'DLPRuleMatch'; Workload = 'Exchange'; User = 'jane.doe@contoso.com'; FilePath = 'secret.docx'; PolicyName = 'BL-Email'; RuleName = 'External PII'
+            SensitiveInfoTypeData = @([pscustomobject]@{ SensitiveInfoTypeName = 'Credit Card Number'; Count = 3 }); SensitivityLabel = 'Confidential' },
+        [pscustomobject]@{ Activity = 'DLPRuleMatch'; Workload = 'Exchange'; User = 'bob@contoso.com'; PolicyName = 'BL-Email'; RuleName = 'External PII'
+            SensitiveInfoTypeData = '[{"SensitiveInfoTypeName":"Credit Card Number"},{"SensitiveInfoTypeName":"ABA Routing Number"}]' }
+    )
+    $ds = @(ConvertTo-DetectionSummary -Records $ae)
+    $rule = $ds | Where-Object { $_.Kind -eq 'Rule' }
+    Assert ($rule.Name -eq 'External PII' -and $rule.Policy -eq 'BL-Email' -and $rule.Events -eq 2) 'rule matches counted with their policy'
+    Assert ((($ds | Where-Object { $_.Kind -eq 'SensitiveInfoType' -and $_.Name -eq 'Credit Card Number' }).Events) -eq 2) 'classifier names read from objects and JSON text'
+    $dsText = $ds | ConvertTo-Json -Depth 5
+    Assert ($dsText -notmatch 'contoso|secret\.docx') 'detection summary carries no users or file names'
+    $cpRec = [pscustomobject]@{ UserIds = 'jane.doe@contoso.com'; AuditData = (@{ CopilotEventData = @{ AppHost = 'Word'
+        Messages = @(@{ Id = '1'; isPrompt = $true; JailbreakDetected = $true }); AccessedResources = @(@{ Name = 'Board plan.docx'; SensitivityLabelId = 'abc'; PolicyDetails = @(@{ PolicyId = 'p' }) })
+        AISystemPlugin = @(@{ Id = 'BingWebSearch' }) } } | ConvertTo-Json -Depth 10) }
+    $cs = ConvertTo-CopilotAuditSummary -Records @($cpRec, $cpRec) -Days 7
+    Assert ($cs.Records -eq 2 -and $cs.WithSensitivityLabel -eq 2 -and $cs.JailbreakDetected -eq 2 -and $cs.WebSearch -eq 2 -and $cs.WithPolicyDetails -eq 2) 'Copilot summary counts'
+    Assert (($cs.AppHosts | Where-Object Name -eq 'Word').Count -eq 2 -and 'AccessedResources' -in $cs.FieldsPresent) 'Copilot summary hosts and field names'
+    Assert (($cs | ConvertTo-Json -Depth 5) -notmatch 'contoso|Board plan') 'Copilot summary carries no users or file names'
+    Assert ((ConvertTo-CopilotAuditSummary -Records @() -Days 7).Records -eq 0) 'empty Copilot sample'
+
     Write-Host 'Version stamps'
     $stale = Get-ChildItem $root -Recurse -Include *.ps1, *.psm1 | Where-Object {
-        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 2\.0$' -Quiet)
+        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 2\.1$' -Quiet)
     }
-    Assert (-not $stale) "every script carries ToolkitVersion 2.0 $(($stale.Name) -join ', ')"
+    Assert (-not $stale) "every script carries ToolkitVersion 2.1 $(($stale.Name) -join ', ')"
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

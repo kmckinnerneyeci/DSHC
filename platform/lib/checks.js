@@ -3,6 +3,8 @@
 // Each check declares the data it needs. Missing data gives "unknown" (not assessed), never a pass.
 //   status: pass | warn | fail | unknown | beyond (needs a higher tier than the customer's target)
 const TIERS = require('../config/tiers.json');
+const CAT = require('../config/catalog.json');
+const dlp = require('./dlprules');
 let REFS = {};
 try { REFS = require('../config/references.json'); } catch { /* references are optional */ }
 
@@ -24,6 +26,50 @@ function policySettings(p) {
   return out;
 }
 
+// ---- Rule-level DLP helpers (see lib/dlprules.js) ----
+const rulesOf = (c) => c.memo('rules', () => dlp.model(c.d('DLP', 'Policies'), c.d('DLP', 'Rules'), { labels: c.d('InfoProtection', 'SensitivityLabels'), sits: c.d('DLP', 'SensitiveInfoTypes') }));
+const rnames = (list, n = 4) => list.slice(0, n).map((r) => `${r.name} (${r.policy || 'no policy'})`).join('; ') + (list.length > n ? `; and ${list.length - n} more` : '');
+const tally = (list, key) => { const o = {}; for (const r of list) o[r[key]] = (o[r[key]] || 0) + 1; return Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', '); };
+const sitList = (name) => (CAT.protections.find((p) => p.name === name) || {}).sits || {};
+
+function externalCheck(c, workload) {
+  const all = rulesOf(c).filter((r) => r.workloads.includes(workload) && r.external);
+  const on = all.filter((r) => r.state === 'On'); const sim = all.filter((r) => r.state === 'Simulation');
+  const what = workload === 'Exchange' ? 'email sent outside the organization' : 'Teams messages shared with people outside the organization';
+  if (!all.length) return ['fail', `No DLP rule acts on ${what}.`];
+  if (!on.length) return ['warn', `${all.length} rules act on ${what}, but none is on (${sim.length} in simulation). By action: ${tally(all, 'action')}.`];
+  const acting = on.filter((r) => r.action !== 'Audit only');
+  const tail = sim.length ? ` ${sim.length} more in simulation.` : '';
+  return acting.length ? ['pass', `${on.length} rules are on. By action: ${tally(on, 'action')}.${tail}`] : ['warn', `${on.length} rules are on but only record matches (audit only); none warns, encrypts or blocks.${tail}`];
+}
+
+function sitCheck(c, name, what) {
+  const groups = sitList(name);
+  const rules = rulesOf(c);
+  const hit = (state) => { const found = rules.filter((r) => r.state === state).flatMap((r) => r.sits); return Object.entries(groups).map(([g, list]) => [g, dlp.sitMatch(found, list)]).filter(([, m]) => m.length); };
+  const on = hit('On'); const sim = hit('Simulation');
+  if (on.length) return ['pass', `Detected by rules that are on. ${on.map(([g, m]) => `${g}: ${m.join(', ')}`).join('. ')}.`];
+  if (sim.length) return ['warn', `Only rules in simulation detect ${what}: ${sim.map(([g, m]) => `${g}: ${m.join(', ')}`).join('. ')}.`];
+  return ['fail', `No rule detects ${what}. Looked for: ${Object.values(groups).flat().slice(0, 6).join(', ')} and similar types.`];
+}
+
+function alertCheck(c, workloads) {
+  const on = rulesOf(c).filter((r) => r.state === 'On' && r.workloads.some((w) => workloads.includes(w)));
+  if (!on.length) return ['fail', `No DLP rule is on for ${workloads.join(', ')}.`];
+  const silent = on.filter((r) => !r.alerts); const sev = tally(on.filter((r) => r.alerts && r.severity), 'severity');
+  if (!silent.length) return ['pass', `All ${on.length} rules raise alerts or incident reports.${sev ? ` Severity: ${sev}.` : ''}`];
+  return [silent.length === on.length ? 'fail' : 'warn', `${silent.length} of ${on.length} rules raise no alert or incident report: ${rnames(silent)}.${sev ? ` Alerting rules by severity: ${sev}.` : ''}`];
+}
+
+function copilotCheck(c, key, what) {
+  const all = rulesOf(c).filter((r) => r.workloads.includes('Copilot') && r.copilot[key]);
+  const on = all.filter((r) => r.state === 'On'); const sim = all.filter((r) => r.state === 'Simulation');
+  if (on.length) return ['pass', `${what}: ${rnames(on)}.${sim.length ? ` ${sim.length} more in simulation.` : ''}`];
+  if (sim.length) return ['warn', `Only in simulation: ${rnames(sim)}.`];
+  if (all.length) return ['fail', `Rules exist but are off: ${rnames(all)}.`];
+  return ['fail', 'No Copilot rule was found for this control.'];
+}
+
 const T = { labels: 'Sensitivity labels', auto: 'Automatic labeling', dlp: 'Data loss prevention', ai: 'Copilot and AI', ret: 'Retention and records', audit: 'Audit and alerts', irm: 'Insider Risk', cc: 'Communication Compliance', share: 'SharePoint sharing' };
 
 const CHECKS = [
@@ -42,7 +88,7 @@ const CHECKS = [
   { id: 'LBL-ORDER', topic: T.labels, minTier: 1, title: 'Labels are ordered from least to most sensitive', needs: [['InfoProtection', 'SensitivityLabels']],
     fix: 'Reorder labels so Public is lowest and Highly Confidential is highest. Label order decides whether a change counts as a downgrade.',
     run: (c) => {
-      const rank = (n) => (/^public/i.test(n) ? 1 : /^(general|internal)/i.test(n) ? 2 : /^confidential/i.test(n) ? 3 : /^(highly|restricted)/i.test(n) ? 4 : 0);
+      const rank = dlp.rank;
       const top = c.d('InfoProtection', 'SensitivityLabels').filter((l) => !l.ParentId && !l.Disabled).map((l) => ({ n: l.DisplayName || l.Name, r: rank(l.DisplayName || l.Name), p: Number(l.Priority) })).filter((l) => l.r && Number.isFinite(l.p));
       const bad = [];
       for (const a of top) for (const b of top) if (a.r < b.r && a.p > b.p) bad.push(`${a.n} is ranked above ${b.n}`);
@@ -115,14 +161,80 @@ const CHECKS = [
   { id: 'DLP-ENDPOINT', topic: T.dlp, minTier: 2, title: 'DLP covers devices and browsers', needs: [['DLP', 'Policies']], feature: 'EndpointDlp',
     fix: 'Onboard devices and add Endpoint DLP controls for USB, unsanctioned cloud services and unapproved AI sites. Audit first.',
     run: (c) => c.d('DLP', 'Policies').some((p) => isOn(p) && /endpoint/i.test(str(p.Workload))) ? ['pass', 'A policy that is on covers devices.'] : ['fail', 'No policy that is on covers devices.'] },
+  { id: 'DLP-EXT-EXO', topic: T.dlp, minTier: 1, title: 'Email sent outside the organization is warned, encrypted or blocked', needs: [['DLP', 'Policies'], ['DLP', 'Rules']], feature: 'ExchangeDlp',
+    fix: 'Add rules to the email DLP policy for content sent to people outside the organization. Record first, then show a policy tip with justification, then encrypt or block for the most sensitive content.',
+    run: (c) => externalCheck(c, 'Exchange') },
+  { id: 'DLP-EXT-TEAMS', topic: T.dlp, minTier: 2, title: 'Teams messages to external users are warned or blocked', needs: [['DLP', 'Policies'], ['DLP', 'Rules']], feature: 'TeamsDlp',
+    fix: 'Add rules to the Teams DLP policy for messages shared with external or guest users. Record first, then warn, then block.',
+    run: (c) => externalCheck(c, 'Teams') },
+  { id: 'DLP-ALERTING', topic: T.dlp, minTier: 1, title: 'DLP rules for email, Teams and Copilot raise alerts', needs: [['DLP', 'Policies'], ['DLP', 'Rules']],
+    fix: 'Turn on alerts (or incident reports) for every rule that is on, set a severity, and send them to the monitored mailbox or SOC.',
+    run: (c) => alertCheck(c, ['Exchange', 'Teams', 'Copilot']) },
+  { id: 'DLP-SIM-ALERT', topic: T.dlp, minTier: 1, title: 'Alerting is not expected from policies in simulation', needs: [['DLP', 'Policies'], ['DLP', 'Rules']],
+    fix: 'Alerts from simulation-mode policies appear only on the simulation tab and never reach the DLP alerts page or Microsoft Defender. Where alerts must reach a security team, turn the policy on with audit-only actions.',
+    run: (c) => { const s = rulesOf(c).filter((r) => r.state === 'Simulation' && r.alerts); return s.length ? ['warn', `${s.length} rules have alerts configured but their policy is in simulation, so no alert reaches the alerts page or Defender: ${rnames(s)}.`] : ['pass', 'No alerting rule sits in a simulation policy.']; } },
+  { id: 'DLP-SIT-PII', topic: T.dlp, minTier: 1, title: 'Personal and identity numbers are detected', needs: [['DLP', 'Policies'], ['DLP', 'Rules']],
+    fix: 'Add Microsoft sensitive information types for identity numbers in the regions where the customer holds personal data (passport, national ID, driver\'s licence, tax ID).',
+    run: (c) => sitCheck(c, 'Personal information', 'personal or identity numbers') },
+  { id: 'DLP-SIT-FIN', topic: T.dlp, minTier: 1, title: 'Bank and payment data is detected', needs: [['DLP', 'Policies'], ['DLP', 'Rules']],
+    fix: 'Add Microsoft sensitive information types for credit card, bank account, SWIFT, IBAN and routing numbers.',
+    run: (c) => sitCheck(c, 'Financial information', 'bank or payment data') },
+  { id: 'DLP-LABEL-COND', topic: T.dlp, minTier: 1, title: 'DLP acts on the two most sensitive label groups', needs: [['DLP', 'Policies'], ['DLP', 'Rules'], ['InfoProtection', 'SensitivityLabels']],
+    fix: 'Add rules with a sensitivity label condition for Confidential and Highly Confidential (or their equivalents), so labeled content is protected when it is shared.',
+    run: (c) => {
+      const tops = dlp.labelIndex(c.d('InfoProtection', 'SensitivityLabels')).topGroups;
+      if (!tops.length) return ['unknown', 'No recognisable top-level labels were found to compare with.'];
+      const cov = (state) => new Set(rulesOf(c).filter((r) => r.state === state).flatMap((r) => r.labels.map((l) => l.rank)));
+      const on = cov('On'); const sim = cov('Simulation');
+      const nm = (g) => g.names.join(' / ');
+      const miss = tops.filter((g) => !on.has(g.rank)); const simOnly = miss.filter((g) => sim.has(g.rank));
+      if (!miss.length) return ['pass', `Rules that are on cover ${tops.map(nm).join(' and ')}.`];
+      return [miss.length === tops.length && !simOnly.length ? 'fail' : 'warn', `Not covered by a rule that is on: ${miss.map(nm).join(', ')}${simOnly.length ? ` (in simulation only: ${simOnly.map(nm).join(', ')})` : ''}.`];
+    } },
+  { id: 'DLP-CUSTOM-INV', topic: T.dlp, minTier: 2, title: 'Custom classifiers are in use', needs: [['DLP', 'Policies'], ['DLP', 'Rules'], ['DLP', 'SensitiveInfoTypes']],
+    fix: 'Review custom sensitive information types that no rule uses: add them to a policy or retire them. This report does not judge the patterns themselves.',
+    run: (c) => {
+      const pub = new RegExp(dlp.CFG.microsoftPublisher, 'i');
+      const custom = c.d('DLP', 'SensitiveInfoTypes').filter((s) => !pub.test(str(s.Publisher)));
+      const used = new Set(rulesOf(c).filter((r) => r.state === 'On').flatMap((r) => r.sits.map((x) => lc(x))));
+      const unused = custom.filter((s) => ![s.Name, s.Id, s.Identity].some((k) => k && used.has(lc(k))));
+      const kd = c.has('DLP', 'KeywordDictionaries') ? `${c.d('DLP', 'KeywordDictionaries').length} keyword dictionaries` : 'keyword dictionaries not collected';
+      const edm = c.has('DLP', 'EdmSchemas') ? `${c.d('DLP', 'EdmSchemas').length} EDM schemas` : 'EDM schemas not collected';
+      const inv = `${custom.length} custom sensitive information types, ${kd}, ${edm}.`;
+      if (!custom.length) return ['pass', `No custom sensitive information types. ${inv}`];
+      return unused.length ? ['warn', `${inv} Not used by a rule that is on: ${names(unused)}.`] : ['pass', `${inv} Every custom type is used by a rule that is on.`];
+    } },
 
   { id: 'AI-COPILOT-DLP', topic: T.ai, minTier: 2, title: 'A DLP policy covers Microsoft 365 Copilot', needs: [['DLP', 'Policies']],
     fix: 'Create a DLP policy for the Microsoft 365 Copilot and Copilot Chat location that keeps the most sensitive labeled content out of Copilot and protects prompts containing sensitive information. Move it from simulation to enforcement.',
     run: (c) => {
-      const co = c.d('DLP', 'Policies').filter((p) => /copilot/i.test(str(p.Locations)) || /copilot/i.test(str(p.Applications)));
+      const co = c.d('DLP', 'Policies').filter(dlp.isCopilotPolicy);
       if (!co.length) return ['fail', 'No DLP policy targets Copilot.'];
       return co.some(isOn) ? ['pass', `${co.filter(isOn).length} of ${co.length} Copilot policies are on.`] : ['warn', `${co.length} Copilot policies exist but none is on: ${names(co)}.`];
     } },
+  { id: 'AI-CP-PROMPT', topic: T.ai, minTier: 2, title: 'Copilot does not respond to prompts containing sensitive information', needs: [['DLP', 'Policies'], ['DLP', 'Rules']], feature: 'CopilotDlp',
+    fix: 'In a Copilot DLP policy, add a rule with a sensitive information type condition and the action to prevent Copilot from processing prompts. Microsoft lists this capability as preview.',
+    run: (c) => copilotCheck(c, 'prompt', 'Prompts with sensitive information are blocked by') },
+  { id: 'AI-CP-LABEL', topic: T.ai, minTier: 2, title: 'Copilot does not use files and email with the most sensitive labels', needs: [['DLP', 'Policies'], ['DLP', 'Rules'], ['InfoProtection', 'SensitivityLabels']], feature: 'CopilotDlp',
+    fix: 'In a Copilot DLP policy, add a rule with a sensitivity label condition for Highly Confidential (and Confidential where agreed) and the action to prevent Copilot from processing content.',
+    run: (c) => {
+      const [st, detail] = copilotCheck(c, 'label', 'Labeled content is excluded by');
+      if (st !== 'pass') return [st, detail];
+      const tops = dlp.labelIndex(c.d('InfoProtection', 'SensitivityLabels')).topGroups;
+      const covered = new Set(rulesOf(c).filter((r) => r.state === 'On' && r.workloads.includes('Copilot') && r.copilot.label).flatMap((r) => r.labels.map((l) => l.rank)));
+      const labels = [...new Set(rulesOf(c).filter((r) => r.state === 'On' && r.copilot.label).flatMap((r) => r.labels.map((l) => l.full)))];
+      const miss = tops.filter((g) => !covered.has(g.rank)).map((g) => g.names.join(' / '));
+      return [miss.length ? 'warn' : 'pass', `Labels excluded from Copilot: ${labels.join(', ')}.${miss.length ? ` Not excluded: ${miss.join(', ')}.` : ''}`];
+    } },
+  { id: 'AI-CP-WEB', topic: T.ai, minTier: 2, title: 'Copilot does not use web search for prompts containing sensitive information', needs: [['DLP', 'Policies'], ['DLP', 'Rules']], feature: 'CopilotDlp',
+    fix: 'In a Copilot DLP policy, add a rule with a sensitive information type condition and the action to prevent Copilot from performing web searches.',
+    run: (c) => copilotCheck(c, 'web', 'Web search is blocked for sensitive prompts by') },
+  { id: 'AI-CP-EXTMAIL', topic: T.ai, minTier: 3, title: 'Copilot does not use email received from external senders', needs: [['DLP', 'Policies'], ['DLP', 'Rules']], feature: 'CopilotDlp',
+    fix: 'Optional (Microsoft preview): add a Copilot DLP rule with the condition "email is received from external users" to reduce prompt-injection risk from external email.',
+    run: (c) => copilotCheck(c, 'externalMail', 'External email is excluded by') },
+  { id: 'AI-CP-ALERT', topic: T.ai, minTier: 2, title: 'Copilot DLP rules raise alerts', needs: [['DLP', 'Policies'], ['DLP', 'Rules']], feature: 'CopilotDlp',
+    fix: 'Turn on alerts for Copilot DLP rules and send them to the monitored mailbox or SOC.',
+    run: (c) => alertCheck(c, ['Copilot']) },
   { id: 'AI-DSPM', topic: T.ai, minTier: 2, title: 'Data Security Posture Management (DSPM for AI) is in use', needs: [['Risk', 'DSPMforAICollectionPolicies']],
     fix: 'Use DSPM for AI to see how users interact with AI apps and to deploy Microsoft\'s recommended policies.',
     run: (c) => { const n = c.d('Risk', 'DSPMforAICollectionPolicies').length; return n ? ['pass', `${n} collection policies exist.`] : ['fail', 'No DSPM for AI collection policies exist.']; } },
@@ -175,6 +287,20 @@ const CHECKS = [
   { id: 'AUD-RETENTION', topic: T.audit, minTier: 3, title: 'Audit retention is set to the customer\'s needs', needs: [['Audit', 'AuditRetentionPolicies']], feature: 'AuditPremium',
     fix: 'Create audit retention policies for the records and operations investigators need beyond the licence default.',
     run: (c) => { const n = c.d('Audit', 'AuditRetentionPolicies').length; return n ? ['pass', `${n} audit retention policies.`] : ['fail', 'No custom audit retention policy exists.']; } },
+  { id: 'AUD-RET-COPILOT', topic: T.audit, minTier: 3, title: 'Copilot interaction records are kept as long as investigations need', needs: [['Audit', 'AuditRetentionPolicies']], feature: 'AuditPremium',
+    fix: 'Create an audit retention policy for the CopilotInteraction record type with the agreed retention period (for example one year or longer), so Copilot use can be investigated after the default period ends.',
+    run: (c) => {
+      const p = c.d('Audit', 'AuditRetentionPolicies').filter((x) => arr(x.RecordTypes).some((t) => /copilotinteraction/i.test(str(t))));
+      if (!p.length) return ['fail', 'No audit retention policy covers the CopilotInteraction record type; the licence default applies.'];
+      return ['pass', p.map((x) => `${x.Name || x.Identity}: ${x.RetentionDuration || 'duration not shown'}`).join('; ') + '.'];
+    } },
+  { id: 'AUD-COPILOT-SAMPLE', topic: T.audit, minTier: 2, title: 'Copilot interactions are being audited', needs: [['Audit', 'CopilotInteractionSample']],
+    fix: 'Confirm the unified audit log is on and that Copilot is in use. Copilot interaction records are created automatically when users use Copilot.',
+    run: (c) => {
+      const s = c.d('Audit', 'CopilotInteractionSample')[0] || {};
+      const n = Number(s.Records) || 0;
+      return n ? ['pass', `${n} Copilot interaction records were sampled from the last ${s.DaysSearched || '?'} days.`] : ['warn', `No Copilot interaction records were found in the last ${s.DaysSearched || '?'} days. Either Copilot is not in use or its activity is not reaching the audit log.`];
+    } },
 
   { id: 'IRM-COVER', topic: T.irm, minTier: 2, title: 'Insider Risk covers departing users, data leaks and risky AI use', needs: [['Risk', 'InsiderRiskPolicies']], feature: 'InsiderRisk',
     fix: 'Start with three policies scoped to all users: data theft by departing users, data leaks, and risky AI usage. Agree privacy, HR and legal guidelines first.',
@@ -198,7 +324,8 @@ const STAGE_PASS = [null, null, ['LBL-PUBLISHED', 'LBL-DEFAULT'], ['DLP-ENFORCED
 function run(get, customer, lic, now = Date.now()) {
   const tier = TIERS.tiers.find((t) => t.id === (customer.tier || 'standard')) || TIERS.tiers[1];
   const inputs = customer.inputs || {};
-  const c = { now, inputs, d: (a, n) => arr(get(a, n)) };
+  const memo = {};
+  const c = { now, inputs, d: (a, n) => arr(get(a, n)), has: (a, n) => get(a, n) != null, memo: (k, f) => (k in memo ? memo[k] : (memo[k] = f())) };
   const have = (a, n) => get(a, n) != null;
   const feat = Object.fromEntries(((lic && lic.assessed && lic.features) || []).map((f) => [f.id, f]));
 
@@ -209,7 +336,7 @@ function run(get, customer, lic, now = Date.now()) {
     if (missing.length) return { ...out, status: 'unknown', detail: `Not assessed: ${[...new Set(missing.map(([a]) => a))].join(', ')} data has not been collected.` };
     let status, detail;
     try { [status, detail] = k.run(c); } catch (e) { status = 'unknown'; detail = 'Could not be evaluated from the collected data.'; }
-    if (k.feature && feat[k.feature] && !feat[k.feature].licensed) detail += ' The licence for this capability was not found; Microsoft charges apply per user.';
+    if (k.feature && feat[k.feature] && feat[k.feature].licensed === false) detail += ' The licence for this capability was not found; Microsoft charges apply per user.';
     return { ...out, status, detail };
   });
 

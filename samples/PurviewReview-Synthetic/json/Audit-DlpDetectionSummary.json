@@ -1,0 +1,8 @@
+[
+ { "Kind": "Policy", "Name": "Highly Confidential - Block External", "Policy": "", "Workload": "Exchange", "Activity": "DLPRuleMatch", "Events": 42 },
+ { "Kind": "Policy", "Name": "Confidential - Exchange", "Policy": "", "Workload": "Exchange", "Activity": "DLPRuleMatch", "Events": 118 },
+ { "Kind": "Rule", "Name": "Block external", "Policy": "Highly Confidential - Block External", "Workload": "Exchange", "Activity": "DLPRuleMatch", "Events": 42 },
+ { "Kind": "Rule", "Name": "Warn", "Policy": "Confidential - Exchange", "Workload": "Exchange", "Activity": "DLPRuleMatch", "Events": 118 },
+ { "Kind": "SensitiveInfoType", "Name": "Credit Card Number", "Policy": "", "Workload": "Exchange", "Activity": "DLPRuleMatch", "Events": 77 },
+ { "Kind": "Label", "Name": "Highly Confidential", "Policy": "", "Workload": "Exchange", "Activity": "DLPRuleMatch", "Events": 42 }
+]

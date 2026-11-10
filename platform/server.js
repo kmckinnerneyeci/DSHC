@@ -21,6 +21,7 @@ const pkgLib = require('./lib/package');
 const snapshot = require('./lib/snapshot');
 const licensing = require('./lib/licensing');
 const checks = require('./lib/checks');
+const requirements = require('./lib/requirements');
 const catalogLib = require('./lib/catalog');
 const envReport = require('./lib/envreport');
 const findingsLib = require('./lib/findings');
@@ -124,7 +125,8 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/assessment$/)) && req.method === 'GET') {
       const v = view(r[1]);
       const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
-      return send(res, 200, checks.run(get, v.customer, licensing.review(get)));
+      const lic = licensing.review(get);
+      return send(res, 200, { ...checks.run(get, v.customer, lic), coverage: requirements.coverage(get, v.customer, lic) });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings$/)) && req.method === 'GET') {
       const { model } = envModel(r[1]);

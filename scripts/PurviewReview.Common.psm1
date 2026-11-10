@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.0
+# ToolkitVersion: 2.1
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -453,8 +453,103 @@ function Add-ReviewModulePath {
     if ($parts -notcontains $dir) { $env:PSModulePath = (@($dir) + $parts) -join $sep }
 }
 
+# ---- Activity summaries: pure functions over already-retrieved records. Counts and names of policies,
+# rules, classifiers and labels only; user names, file names, prompt text and other values are never kept.
+function Get-ReviewRecordValue {
+    param($Object, [string[]]$Name)
+    foreach ($n in $Name) {
+        $cur = $Object
+        foreach ($part in $n -split '\.') {
+            if ($null -eq $cur) { break }
+            if ($cur -is [System.Collections.IDictionary]) { $cur = $cur[$part] }
+            else { $p = $cur.PSObject.Properties[$part]; $cur = if ($p) { $p.Value } else { $null } }
+        }
+        if ($null -ne $cur -and "$cur" -ne '') { return $cur }
+    }
+    $null
+}
+
+function Get-ReviewRecordNames {
+    param($Value)
+    if ($null -eq $Value) { return }
+    if ($Value -is [string]) {
+        $t = $Value.Trim()
+        if ($t -match '^[\[{]') { try { Get-ReviewRecordNames ($t | ConvertFrom-Json -Depth 20); return } catch { } }
+        if ($t) { $t }
+        return
+    }
+    if ($Value -is [System.Collections.IEnumerable] -and $Value -isnot [System.Collections.IDictionary]) { foreach ($v in $Value) { Get-ReviewRecordNames $v }; return }
+    $n = Get-ReviewRecordValue $Value @('SensitiveInfoTypeName', 'SensitiveInformationTypeName', 'LabelName', 'DisplayName', 'Name')
+    if ($n) { "$n" }
+}
+
+function ConvertTo-DetectionSummary {
+    <# Activity explorer records -> one row per policy, rule, sensitive information type and label with event counts. #>
+    param([object[]]$Records)
+    $map = @{
+        Policy            = @('PolicyName', 'DlpPolicyName', 'PolicyMatchInfo.PolicyName')
+        Rule              = @('RuleName', 'DlpRuleName', 'PolicyMatchInfo.RuleName')
+        SensitiveInfoType = @('SensitiveInfoTypeData', 'SensitiveInfoTypes', 'SensitiveInformationTypes', 'SensitiveInfoTypeName')
+        Label             = @('SensitivityLabel', 'SensitivityLabelName', 'TargetSensitivityLabel', 'LabelName')
+    }
+    $counts = @{}
+    foreach ($r in @($Records)) {
+        if ($null -eq $r) { continue }
+        $workload = "$(Get-ReviewRecordValue $r @('Workload'))"
+        $activity = "$(Get-ReviewRecordValue $r @('Activity'))"
+        $policy = @(Get-ReviewRecordNames (Get-ReviewRecordValue $r $map.Policy)) | Select-Object -First 1
+        foreach ($kind in $map.Keys) {
+            foreach ($name in @(Get-ReviewRecordNames (Get-ReviewRecordValue $r $map[$kind]) | Select-Object -Unique)) {
+                $key = '{0}|{1}|{2}|{3}|{4}' -f $kind, $name, $(if ($kind -eq 'Rule') { $policy } else { '' }), $workload, $activity
+                $counts[$key] = 1 + [int]$counts[$key]
+            }
+        }
+    }
+    foreach ($k in $counts.Keys) {
+        $p = $k -split '\|', 5
+        [pscustomobject]@{ Kind = $p[0]; Name = $p[1]; Policy = $p[2]; Workload = $p[3]; Activity = $p[4]; Events = $counts[$k] }
+    }
+}
+
+function ConvertTo-CopilotAuditSummary {
+    <# CopilotInteraction audit records -> one summary row of counts and the field names present (no values). #>
+    param([object[]]$Records, [int]$Days)
+    $hosts = @{}; $fields = [System.Collections.Generic.HashSet[string]]::new()
+    $label = 0; $policy = 0; $jail = 0; $xpia = 0; $web = 0; $n = 0
+    foreach ($r in @($Records)) {
+        if ($null -eq $r) { continue }
+        $ad = Get-ReviewRecordValue $r @('AuditData')
+        if ($ad -is [string]) { try { $ad = $ad | ConvertFrom-Json -Depth 20 } catch { $ad = $null } }
+        if ($null -eq $ad) { $ad = $r }
+        $ce = Get-ReviewRecordValue $ad @('CopilotEventData')
+        if ($null -eq $ce) { $ce = $ad }
+        $n++
+        foreach ($p in $ce.PSObject.Properties) { [void]$fields.Add($p.Name) }
+        $appHost = "$(Get-ReviewRecordValue $ce @('AppHost'))"; if (-not $appHost) { $appHost = 'Not stated' }
+        $hosts[$appHost] = 1 + [int]$hosts[$appHost]
+        $res = @(Get-ReviewRecordValue $ce @('AccessedResources'))
+        if ($res | Where-Object { $_ -and (Get-ReviewRecordValue $_ @('SensitivityLabelId')) }) { $label++ }
+        if ($res | Where-Object { $_ -and (Get-ReviewRecordValue $_ @('PolicyDetails')) }) { $policy++ }
+        if ($res | Where-Object { $_ -and (Get-ReviewRecordValue $_ @('XPIADetected')) -eq $true }) { $xpia++ }
+        if (@(Get-ReviewRecordValue $ce @('Messages')) | Where-Object { $_ -and (Get-ReviewRecordValue $_ @('JailbreakDetected')) -eq $true }) { $jail++ }
+        if (@(Get-ReviewRecordValue $ce @('AISystemPlugin')) | Where-Object { $_ -and "$(Get-ReviewRecordValue $_ @('Id', 'Name'))" -match 'bing|web' }) { $web++ }
+    }
+    [pscustomobject]@{
+        DaysSearched         = $Days
+        Records              = $n
+        AppHosts             = @($hosts.Keys | Sort-Object | ForEach-Object { [pscustomobject]@{ Name = $_; Count = $hosts[$_] } })
+        WithSensitivityLabel = $label
+        WithPolicyDetails    = $policy
+        JailbreakDetected    = $jail
+        XpiaDetected         = $xpia
+        WebSearch            = $web
+        FieldsPresent        = @($fields | Sort-Object)
+    }
+}
+
 Add-ReviewModulePath
 
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
+    ConvertTo-DetectionSummary, ConvertTo-CopilotAuditSummary

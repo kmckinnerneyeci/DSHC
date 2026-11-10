@@ -48,8 +48,10 @@ function review(get) {
       s.purchased > 0 && s.status !== 'Suspended' && s.status !== 'Deleted' && (
         f.skuContains.some((x) => norm(s.part).includes(norm(x))) ||
         s.plans.some((p) => f.servicePlans.includes(p.servicePlanName) && (!p.provisioningStatus || p.provisioningStatus === 'Success'))));
-    const out = { id: f.id, label: f.label, licensed: grantingSkus.length > 0, skus: grantingSkus.map((s) => s.part), users: null, coverage: null };
-    if (enabledUsers) {
+    const unverified = !f.servicePlans.length && !f.skuContains.length;
+    const out = { id: f.id, label: f.label, licensed: unverified ? null : grantingSkus.length > 0, skus: grantingSkus.map((s) => s.part), users: null, coverage: null };
+    if (unverified) out.note = 'The service plans for this capability are not yet confirmed in the licence map, so licensing is not assessed.';
+    if (enabledUsers && !unverified) {
       const bySku = new Map(grantingSkus.map((s) => [s.skuId, s]));
       const covers = (l) => {
         const s = bySku.get(l.sku);
@@ -70,8 +72,9 @@ function review(get) {
     if (!f._cfg) continue;
     const raw = get(f._cfg.area, f._cfg.dataset);
     if (raw === undefined) { alignment.push({ feature: f.label, state: 'unknown', text: `The ${f._cfg.what} were not collected, so use against licensing cannot be checked.` }); continue; }
-    const n = arr(raw).length;
-    if (n > 0 && !f.licensed) alignment.push({ feature: f.label, state: 'gap', text: `${n} ${f._cfg.what} found, but no licence for this capability was found. Confirm entitlement; Microsoft charges apply to the capability.` });
+    const n = arr(raw).filter((x) => !f._cfg.match || new RegExp(f._cfg.match, 'i').test(JSON.stringify(x))).length;
+    if (f.licensed === null) alignment.push({ feature: f.label, state: 'unknown', text: `${n} ${f._cfg.what} found. The licence for this capability is not yet mapped, so entitlement is not checked; Microsoft charges apply per user.` });
+    else if (n > 0 && !f.licensed) alignment.push({ feature: f.label, state: 'gap', text: `${n} ${f._cfg.what} found, but no licence for this capability was found. Confirm entitlement; Microsoft charges apply to the capability.` });
     else if (n > 0) alignment.push({ feature: f.label, state: 'ok', text: `${n} ${f._cfg.what} configured and the capability is licensed.` });
     else if (f.licensed) alignment.push({ feature: f.label, state: 'unused', text: `Licensed, but no ${f._cfg.what} are configured.` });
     else alignment.push({ feature: f.label, state: 'none', text: `Not licensed and not configured.` });

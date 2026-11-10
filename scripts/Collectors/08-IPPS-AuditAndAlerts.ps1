@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.0
+# ToolkitVersion: 2.1
 <#
   Phase: Purview  -  Audit retention policies, alert policies, optional Activity explorer summary.
   (Unified audit log ingestion state is collected in the Exchange phase via Get-AdminAuditLogConfig.)
@@ -40,6 +40,15 @@ if ($IncludeActivityExplorer) {
             $note = if ($page -ge $maxPages) { "Stopped at $maxPages pages; counts are partial." } else { '' }
             Export-ReviewData -Area $area -Name 'ActivityExplorerSummary' -Data @($summary) -Note $note `
                 -Source "Export-ActivityExplorerData last $ActivityExplorerDays day(s), $($records.Count) records"
+            # Detection volume by policy, rule, sensitive information type and label (counts and names only)
+            try {
+                Export-ReviewData -Area $area -Name 'DlpDetectionSummary' -Data @(ConvertTo-DetectionSummary -Records $records.ToArray()) -Note $note `
+                    -Source "Export-ActivityExplorerData last $ActivityExplorerDays day(s), $($records.Count) records; counts only"
+            }
+            catch {
+                Write-ReviewLog "Detection summary not built: $($_.Exception.Message)" -Level Warning
+                Add-ReviewManifestEntry -Area $area -Name 'DlpDetectionSummary' -Status 'Failed' -Note $_.Exception.Message
+            }
         }
         catch {
             Write-ReviewLog "Activity explorer not collected: $($_.Exception.Message)" -Level Warning

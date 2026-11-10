@@ -430,6 +430,18 @@
       "why": "Reads user activity records, so it is never part of a review request."
     },
     {
+      "id": "Audit-DlpDetectionSummary", "area": "Audit", "title": "DLP detection volume by policy, rule, classifier and label", "workload": "Purview",
+      "command": "Export-ActivityExplorerData", "optional": true, "bundle": "global-reader", "dataClass": "Activity", "requestable": false,
+      "usedBy": { "eci": [ "DLP detection volume" ], "phcSection": "", "phcFindings": [] },
+      "why": "Built from the same Activity explorer records; keeps counts and policy, rule, classifier and label names only. Never part of a review request."
+    },
+    {
+      "id": "Audit-CopilotInteractionSample", "area": "Audit", "title": "Copilot interaction audit sample", "workload": "Exchange",
+      "command": "Search-UnifiedAuditLog", "bundle": "global-reader", "dataClass": "Activity", "requestable": false,
+      "usedBy": { "eci": [ "Copilot audit evidence" ], "phcSection": "", "phcFindings": [] },
+      "why": "Confirms Copilot interactions are audited and which fields the records carry. Keeps counts and field names only, no prompt text, users or files. Reads activity records, so it is never part of a review request."
+    },
+    {
       "id": "Risk-InsiderRiskPolicies", "area": "Risk", "title": "Insider Risk policies", "workload": "Purview",
       "command": "Get-InsiderRiskPolicy", "bundle": "insider-risk", "dataClass": "ConfigurationWithIdentities", "requestable": true,
       "usedBy": { "eci": [ "insider risk" ], "phcSection": "inventory.insiderRisk.policies", "phcFindings": [ "IRM-01" ] },

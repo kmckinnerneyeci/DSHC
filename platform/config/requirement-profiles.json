@@ -1,0 +1,22 @@
+{
+  "_note": "Reusable requirement profiles. Each requirement maps a plain-language need to check ids (lib/checks.js) and, optionally, licence feature ids (license-map.json). Ratings: Covered (all assessed checks pass), Partly, Gap (nothing passes), Not assessed (no data). No customer names here.",
+  "profiles": [
+    {
+      "id": "dlp-email-teams-copilot",
+      "name": "DLP for email, Teams and Copilot",
+      "requirements": [
+        { "id": "detect", "text": "Personal, financial and labeled information is detected", "checks": ["DLP-SIT-PII", "DLP-SIT-FIN", "DLP-LABEL-COND", "DLP-CUSTOM-INV"] },
+        { "id": "email-external", "text": "Sensitive email sent outside the organization is warned, encrypted or blocked", "checks": ["DLP-EXT-EXO"] },
+        { "id": "teams-external", "text": "Sensitive Teams messages to external users are warned or blocked", "checks": ["DLP-TEAMS", "DLP-EXT-TEAMS"] },
+        { "id": "copilot-prompts", "text": "Copilot does not respond to prompts containing sensitive information", "checks": ["AI-COPILOT-DLP", "AI-CP-PROMPT"] },
+        { "id": "copilot-labels", "text": "Copilot does not use the most sensitive labeled files and email", "checks": ["AI-CP-LABEL"] },
+        { "id": "copilot-web", "text": "Copilot does not send sensitive prompts to web search", "checks": ["AI-CP-WEB"] },
+        { "id": "copilot-extmail", "text": "Copilot does not use email from external senders (optional, Microsoft preview)", "checks": ["AI-CP-EXTMAIL"], "optional": true },
+        { "id": "alerts", "text": "DLP matches raise alerts that reach the security team", "checks": ["DLP-ALERTING", "AI-CP-ALERT", "DLP-SIM-ALERT", "AUD-ROUTE"] },
+        { "id": "rollout", "text": "Policies are simulated first and then turned on", "checks": ["DLP-SIM", "DLP-ENFORCED"] },
+        { "id": "audit", "text": "Copilot activity is audited and kept long enough to investigate", "checks": ["AUD-ON", "AUD-COPILOT-SAMPLE", "AUD-RET-COPILOT"] },
+        { "id": "licensing", "text": "Licences cover DLP for email, Teams and Copilot", "checks": [], "features": ["ExchangeDlp", "TeamsDlp", "CopilotDlp"] }
+      ]
+    }
+  ]
+}

@@ -15,5 +15,20 @@
   "AI-RETENTION": [{ "title": "Retention for Copilot and AI apps", "url": "https://learn.microsoft.com/en-us/purview/retention-policies-copilot" }],
   "RET-LOCK": [{ "title": "Preservation Lock", "url": "https://learn.microsoft.com/en-us/purview/retention-preservation-lock" }],
   "AUD-ON": [{ "title": "Turn auditing on or off", "url": "https://learn.microsoft.com/en-us/purview/audit-log-enable-disable" }],
-  "AUD-ALERTS": [{ "title": "Alert policies", "url": "https://learn.microsoft.com/en-us/defender-xdr/alert-policies" }]
+  "AUD-ALERTS": [{ "title": "Alert policies", "url": "https://learn.microsoft.com/en-us/defender-xdr/alert-policies" }],
+  "DLP-EXT-EXO": [{ "title": "DLP policy reference (conditions and actions)", "url": "https://learn.microsoft.com/en-us/purview/dlp-policy-reference" }, { "title": "New-DlpComplianceRule", "url": "https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/new-dlpcompliancerule" }],
+  "DLP-EXT-TEAMS": [{ "title": "DLP for Microsoft Teams", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft-teams" }, { "title": "New-DlpComplianceRule", "url": "https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/new-dlpcompliancerule" }],
+  "DLP-ALERTING": [{ "title": "Configure and view DLP alerts", "url": "https://learn.microsoft.com/en-us/purview/dlp-configure-view-alerts-policies" }, { "title": "New-DlpComplianceRule", "url": "https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/new-dlpcompliancerule" }],
+  "DLP-SIM-ALERT": [{ "title": "DLP simulation mode", "url": "https://learn.microsoft.com/en-us/purview/dlp-simulation-mode-learn" }, { "title": "Configure and view DLP alerts", "url": "https://learn.microsoft.com/en-us/purview/dlp-configure-view-alerts-policies" }],
+  "DLP-SIT-PII": [{ "title": "Sensitive information type entity definitions", "url": "https://learn.microsoft.com/en-us/purview/sit-sensitive-information-type-entity-definitions" }],
+  "DLP-SIT-FIN": [{ "title": "Sensitive information type entity definitions", "url": "https://learn.microsoft.com/en-us/purview/sit-sensitive-information-type-entity-definitions" }],
+  "DLP-LABEL-COND": [{ "title": "Use sensitivity labels as conditions in DLP policies", "url": "https://learn.microsoft.com/en-us/purview/dlp-sensitivity-label-as-condition" }, { "title": "DLP policy reference (conditions and actions)", "url": "https://learn.microsoft.com/en-us/purview/dlp-policy-reference" }],
+  "DLP-CUSTOM-INV": [{ "title": "Create custom sensitive information types", "url": "https://learn.microsoft.com/en-us/purview/create-a-custom-sensitive-information-type" }, { "title": "Exact data match", "url": "https://learn.microsoft.com/en-us/purview/sit-learn-about-exact-data-match-based-sits" }],
+  "AI-CP-PROMPT": [{ "title": "DLP for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about" }],
+  "AI-CP-LABEL": [{ "title": "DLP for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about" }],
+  "AI-CP-WEB": [{ "title": "DLP for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about" }],
+  "AI-CP-EXTMAIL": [{ "title": "DLP for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about" }],
+  "AI-CP-ALERT": [{ "title": "DLP for Microsoft 365 Copilot", "url": "https://learn.microsoft.com/en-us/purview/dlp-microsoft365-copilot-location-learn-about" }, { "title": "Configure and view DLP alerts", "url": "https://learn.microsoft.com/en-us/purview/dlp-configure-view-alerts-policies" }],
+  "AUD-RET-COPILOT": [{ "title": "Manage audit log retention policies", "url": "https://learn.microsoft.com/en-us/purview/audit-log-retention-policies" }, { "title": "Audit logs for Copilot and AI applications", "url": "https://learn.microsoft.com/en-us/purview/audit-copilot" }],
+  "AUD-COPILOT-SAMPLE": [{ "title": "Audit logs for Copilot and AI applications", "url": "https://learn.microsoft.com/en-us/purview/audit-copilot" }]
 }

@@ -1,0 +1,13 @@
+[
+ {
+  "DaysSearched": 7,
+  "Records": 50,
+  "AppHosts": [ { "Name": "Copilot Chat", "Count": 21 }, { "Name": "Teams", "Count": 18 }, { "Name": "Word", "Count": 11 } ],
+  "WithSensitivityLabel": 9,
+  "WithPolicyDetails": 2,
+  "JailbreakDetected": 0,
+  "XpiaDetected": 0,
+  "WebSearch": 6,
+  "FieldsPresent": [ "AISystemPlugin", "AccessedResources", "AppHost", "Contexts", "Messages", "ThreadId" ]
+ }
+]

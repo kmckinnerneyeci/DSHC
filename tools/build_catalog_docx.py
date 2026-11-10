@@ -131,6 +131,66 @@ def render(m, path):
     d.table(rows, widths=[1.1, 1.6, 1.4, 0.8, 1.6], font_size=8)
     d.para([('Policies are matched by name and by the sensitive information types in their rules. A policy that protects the same content under a different name may appear as Not found; confirm against the policy list before acting.', {'i': True, 'color': '5B6470', 'size': 8})])
 
+    if m.get('coverage'):
+        d.heading('Requirement coverage', page_break=True)
+        d.para('Customer requirements mapped to what the tenant is configured to detect today, rated from the checks behind each one.')
+        for pr in m['coverage']:
+            d.heading(pr['name'], 2)
+            rows = [['Requirement', 'Rating', 'Evidence']]
+            for r in pr['requirements']:
+                ev = '\n'.join(f'{e["id"]}: {e["detail"]}' for e in r['evidence']) or 'No automated evidence. Confirm in the portal.'
+                rows.append([[(r['text'], {'b': True})] + ([('\nOptional', {'color': '5B6470', 'size': 7})] if r.get('optional') else []), r['rating'], ev])
+            d.table(rows, widths=[2.2, 0.9, 3.4], font_size=8)
+
+    d.heading('Copilot and detection', page_break=True)
+    d.heading('DLP rules', 2)
+    rules = m.get('dlpRules')
+    if rules is None:
+        d.para('DLP rules were not collected.')
+    elif not rules:
+        d.para('No DLP rules were found.')
+    else:
+        rows = [['Rule', 'Policy', 'Mode', 'Locations', 'Detects', 'Action', 'Alerts']]
+        for r in rules:
+            det = '; '.join(r['detects']) or 'Not identified'
+            if r['copilot']:
+                det += '\nCopilot: ' + '; '.join(r['copilot'])
+            rows.append([[(r['name'], {'b': True})], r['policy'], r['state'], ', '.join(r['workloads']) + (' (external only)' if r['external'] else ''), det, r['action'], ('Yes' + (f' ({r["severity"]})' if r['severity'] else '')) if r['alerts'] else 'No'])
+        d.table(rows, widths=[1.1, 1.0, 0.6, 0.9, 1.6, 0.8, 0.5], font_size=7.5)
+    d.heading('Detection volume', 2)
+    v = m.get('volume')
+    if not v:
+        d.para('Activity Explorer data was not collected.')
+    else:
+        if v['breakdown']:
+            d.para(f'Matches from enforced policies: {v["enforced"]}. Matches from policies in simulation: {v["simulation"]}. Simulation matches do not reach the DLP alerts console or Microsoft Defender.')
+            for title, key, head in (('Policies', 'policies', 'Policy'), ('Sensitive information types detected', 'sits', 'Type'), ('Labels on matched content', 'labels', 'Label')):
+                if v[key]:
+                    d.para([(title, {'b': True})])
+                    extra = key == 'policies'
+                    d.table([[head] + (['Mode'] if extra else []) + ['Location', 'Matches']] + [[x['name']] + ([x['state']] if extra else []) + [x['workload'], str(x['events'])] for x in v[key]], font_size=8)
+        else:
+            d.para('Only activity totals were collected. Re-run the toolkit at version 2.1 or later for a breakdown by policy, rule and sensitive information type.')
+        if v['activities']:
+            d.para([('Activity totals', {'b': True})])
+            d.table([['Activity', 'Location', 'Events']] + [[x['activity'], x['workload'], str(x['events'])] for x in v['activities']], font_size=8)
+    c = m['copilotAudit']
+    d.heading('Copilot audit trail', 2)
+    for x in c['shows']:
+        d.bullet(x)
+    d.para([(c['notShown'], {'i': True, 'color': '5B6470', 'size': 8})])
+    s = c.get('sample')
+    if not s:
+        d.para('A Copilot audit sample was not collected.')
+    elif not s['records']:
+        d.para(f'No Copilot interaction records were found in the last {s["days"]} days.')
+    else:
+        d.table([['Measure', 'Value'],
+                 [f'Records sampled (last {s["days"]} days)', str(s['records'])],
+                 ['Copilot experiences', ', '.join(f'{h["name"]} ({h["count"]})' for h in s['hosts'])],
+                 ['Records referencing labeled content', str(s['withLabel'])], ['Records with DLP policy details', str(s['withPolicy'])],
+                 ['Jailbreak attempts detected', str(s['jailbreak'])], ['Prompt-injection attempts detected', str(s['xpia'])], ['Records using web search', str(s['web'])]], widths=[3.0, 3.5], font_size=8)
+
     d.heading('Lifecycle and oversight', page_break=True)
     rows = [['Control', 'Essentials', 'Standard', 'Advanced', 'Regulated', 'This tenant']]
     for l in m['lifecycle']:
@@ -148,7 +208,7 @@ def render(m, path):
     lic = m.get('licensing')
     if lic:
         d.para(lic['note'])
-        d.table([['Capability', 'Licence found', 'User coverage']] + [[f['label'], 'Found' if f['licensed'] else 'Not found', 'Not assessed' if f['coverage'] is None else f'{f["coverage"]}%'] for f in lic['features']], widths=[3.5, 1.5, 1.5])
+        d.table([['Capability', 'Licence found', 'User coverage']] + [[f['label'], 'Not confirmed' if f['licensed'] is None else 'Found' if f['licensed'] else 'Not found', 'Not assessed' if f['coverage'] is None else f'{f["coverage"]}%'] for f in lic['features']], widths=[3.5, 1.5, 1.5])
     else:
         d.para('Licensing has not been collected for this customer.')
 

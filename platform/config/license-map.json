@@ -9,6 +9,9 @@
     { "id": "CommCompliance", "label": "Communication Compliance", "servicePlans": ["MICROSOFT_COMMUNICATION_COMPLIANCE", "COMMUNICATIONS_COMPLIANCE"], "skuContains": [], "configuredBy": { "area": "Risk", "dataset": "CommCompliancePolicies", "what": "Communication Compliance policies" } },
     { "id": "EntraP1", "label": "Microsoft Entra ID P1", "servicePlans": ["AAD_PREMIUM", "AAD_PREMIUM_P2"], "skuContains": [] },
     { "id": "EntraP2", "label": "Microsoft Entra ID P2", "servicePlans": ["AAD_PREMIUM_P2"], "skuContains": [] },
-    { "id": "Copilot", "label": "Microsoft 365 Copilot", "servicePlans": [], "skuContains": ["COPILOT"] }
+    { "id": "Copilot", "label": "Microsoft 365 Copilot", "servicePlans": [], "skuContains": ["COPILOT"] },
+    { "id": "CopilotDlp", "label": "DLP for Microsoft 365 Copilot", "servicePlans": [], "skuContains": [], "_verify": "Confirm the service plans against the Microsoft 365 service descriptions and the licensing service-plan reference before filling in. Until then licensing is reported as not assessed.", "configuredBy": { "area": "DLP", "dataset": "Policies", "match": "copilot", "what": "DLP policies for Copilot" } },
+    { "id": "ExchangeDlp", "label": "DLP for Exchange email", "servicePlans": [], "skuContains": [], "_verify": "Confirm the Exchange Online service plans that include DLP before filling in.", "configuredBy": { "area": "DLP", "dataset": "Policies", "match": "exchange", "what": "DLP policies for email" } },
+    { "id": "CopilotAudit", "label": "Audit of Copilot interactions", "servicePlans": [], "skuContains": [], "_verify": "Confirm which plans include Copilot interaction auditing and longer audit retention before filling in.", "configuredBy": { "area": "Audit", "dataset": "AuditRetentionPolicies", "match": "copilotinteraction", "what": "audit retention policies for Copilot interactions" } }
   ]
 }

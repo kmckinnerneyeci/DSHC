@@ -88,6 +88,8 @@ By default the script pseudonymises email addresses, names and SharePoint site p
 ```
 Each service prompts for its own interactive sign-in. Each collector runs in its own error boundary, so one failure is logged in the manifest and the run carries on. Warning noise from the Purview cmdlets is suppressed. The Exchange session is disconnected before the Purview session starts, so cmdlets that share a name, such as `Get-RoleGroup`, read from the correct service.
 
+From version 2.1 the Exchange phase also samples Copilot interaction audit records (`Search-UnifiedAuditLog -RecordType CopilotInteraction`, last 7 days, up to 50 records; change with `-CopilotAuditDays` and `-CopilotAuditSampleSize`, or turn off with `-SkipCopilotAuditSample`). Only counts and field names are exported (`Audit/CopilotInteractionSample`), never users, files or prompt text. With `-IncludeActivityExplorer`, the Purview phase also exports `Audit/DlpDetectionSummary`: DLP match counts by policy, rule, sensitive information type and label, with no user or file names.
+
 ## What is collected
 | Phase / script | Data sets |
 |---|---|

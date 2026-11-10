@@ -5,6 +5,8 @@
 const CAT = require('../config/catalog.json');
 const { BRAND, logoDataUri, fontFaceCss, cssVars } = require('./brand');
 const checksLib = require('./checks');
+const dlpLib = require('./dlprules');
+const reqLib = require('./requirements');
 
 const arr = (v) => (Array.isArray(v) ? v : v && Array.isArray(v.value) ? v.value : v ? [v] : []);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -63,6 +65,48 @@ function protectionModel(get, rank) {
   });
 }
 
+function dlpRuleModel(get) {
+  const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  if (get('DLP', 'Rules') == null) return null;
+  return dlpLib.model(arr(get('DLP', 'Policies')), arr(get('DLP', 'Rules')), { labels: arr(get('InfoProtection', 'SensitivityLabels')), sits: arr(get('DLP', 'SensitiveInfoTypes')) })
+    .filter((r) => r.workloads.length)
+    .map((r) => ({ name: r.name, policy: r.policy, state: r.state, workloads: r.workloads, external: r.external, action: r.action, alerts: r.alerts, severity: r.severity, detects: [...r.sits, ...r.labels.map((l) => `Label: ${l.full}`)],
+      copilot: Object.entries(r.copilot).filter(([, v]) => v).map(([k]) => ({ prompt: 'Blocks sensitive prompts', label: 'Excludes labeled content', web: 'Blocks web search', externalMail: 'Excludes external email' })[k]) }));
+}
+
+function volumeModel(get) {
+  const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  const ae = get('Audit', 'ActivityExplorerSummary'); const ds = get('Audit', 'DlpDetectionSummary');
+  if (ae == null && ds == null) return null;
+  const state = new Map(arr(get('DLP', 'Policies')).map((p) => [String(p.Name || '').toLowerCase(), dlpLib.policyState(p)]));
+  const sum = (rows) => { const o = new Map(); for (const r of rows) { const k = `${r.Name}|${r.Policy || ''}|${r.Workload || ''}`; const x = o.get(k) || { name: r.Name, policy: r.Policy || '', workload: r.Workload || '', events: 0 }; x.events += Number(r.Events) || 0; o.set(k, x); } return [...o.values()].sort((a, b) => b.events - a.events); };
+  const rows = arr(ds); const kind = (k) => rows.filter((r) => r.Kind === k);
+  const policies = sum(kind('Policy')).map((p) => ({ ...p, state: state.get(p.name.toLowerCase()) || 'Not found' }));
+  const total = (s) => policies.filter((p) => p.state === s).reduce((n, p) => n + p.events, 0);
+  return {
+    activities: arr(ae).map((r) => ({ activity: r.Activity, workload: r.Workload, events: Number(r.Events) || 0 })).sort((a, b) => b.events - a.events).slice(0, 20),
+    breakdown: ds != null,
+    enforced: total('On'), simulation: total('Simulation'),
+    policies: policies.slice(0, 20), rules: sum(kind('Rule')).slice(0, 20), sits: sum(kind('SensitiveInfoType')).slice(0, 20), labels: sum(kind('Label')).slice(0, 20),
+  };
+}
+
+function copilotAuditModel(get) {
+  const s = (Array.isArray(get('Audit', 'CopilotInteractionSample')) ? get('Audit', 'CopilotInteractionSample') : [])[0];
+  return {
+    collected: Boolean(s),
+    sample: s ? { days: s.DaysSearched, records: Number(s.Records) || 0, hosts: (s.AppHosts || []).map((h) => ({ name: h.Name, count: h.Count })), withLabel: s.WithSensitivityLabel || 0, withPolicy: s.WithPolicyDetails || 0, jailbreak: s.JailbreakDetected || 0, xpia: s.XpiaDetected || 0, web: s.WebSearch || 0, fields: s.FieldsPresent || [] } : null,
+    shows: [
+      'Which Copilot experience was used (for example Word, Teams or Copilot Chat) and when.',
+      'Which files, emails and sites Copilot referenced, with their sensitivity label when one is applied.',
+      'Whether a DLP policy applied to the referenced content.',
+      'Whether Microsoft detected a jailbreak or prompt-injection attempt.',
+      'Whether Copilot used a plugin such as web search.',
+    ],
+    notShown: 'Audit records carry message identifiers, not the prompt or response text. The text itself is kept in the user\'s mailbox and is reached through eDiscovery or DSPM for AI, which are outside this review.',
+  };
+}
+
 function build(customer, get, licensing, now = Date.now()) {
   const assessment = checksLib.run(get, customer, licensing, now);
   const rank = checksLib.TIERS.tiers.find((t) => t.id === assessment.tier).rank;
@@ -95,6 +139,10 @@ function build(customer, get, licensing, now = Date.now()) {
     licensing: licensing && licensing.assessed ? { perUser: licensing.perUser, note: licensing.perUserNote, features: licensing.features.map((f) => ({ label: f.label, licensed: f.licensed, coverage: f.coverage })), alignment: licensing.alignment } : null,
     topics: assessment.topics,
     checks: assessment.checks,
+    coverage: reqLib.coverage(get, customer, licensing, now),
+    dlpRules: dlpRuleModel(get),
+    volume: volumeModel(get),
+    copilotAudit: copilotAuditModel(get),
     kpis: [
       { label: 'Baseline level', value: assessment.tierLabel, sub: 'Target agreed for this customer' },
       { label: 'Labels in place', value: `${present} of ${required}`, sub: labels.assessed ? 'Compared with the catalog label set' : 'Label data not collected' },
@@ -116,7 +164,7 @@ function html(m, opts = {}) {
   const title = opts.title || CAT.title;
   const tabs = [
     ...(f ? [['summary', 'Summary'], ['findings', 'Findings'], ['changes', 'Changes and trend'], ['plan', 'Remediation plan']] : []),
-    ['levels', f ? 'Baseline catalog' : 'Overview'], ['labels', 'Label posture'], ['dlp', 'DLP controls'], ['life', 'Lifecycle and oversight'],
+    ['levels', f ? 'Baseline catalog' : 'Overview'], ['req', 'Requirement coverage'], ['labels', 'Label posture'], ['dlp', 'DLP controls'], ['ai', 'Copilot and detection'], ['life', 'Lifecycle and oversight'],
     ['roll', 'Rollout and decisions'], ['lic', 'Licensing and Microsoft charges'], ['ev', 'Evidence'],
   ];
   const data = { m: { ...m, findings: undefined }, f };

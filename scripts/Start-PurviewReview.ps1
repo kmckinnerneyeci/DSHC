@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.0
+# ToolkitVersion: 2.1
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -60,6 +60,11 @@ param(
     [switch]$IncludeActivityExplorer,
     [ValidateRange(1, 30)][int]$ActivityExplorerDays = 7,
 
+    # Copilot interaction audit sample (Exchange phase): counts and field names only
+    [ValidateRange(1, 90)][int]$CopilotAuditDays = 7,
+    [ValidateRange(1, 1000)][int]$CopilotAuditSampleSize = 50,
+    [switch]$SkipCopilotAuditSample,
+
     # Use device code sign-in for Graph (use if the WAM sign-in window is hidden or cancelled)
     [switch]$UseDeviceCode,
 
@@ -72,7 +77,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.0'
+$expectedVersion = '2.1'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -129,6 +134,9 @@ $runInfo = [ordered]@{
         IncludeSiteInventory    = [bool]$IncludeSiteInventory
         IncludeActivityExplorer = [bool]$IncludeActivityExplorer
         ActivityExplorerDays    = $ActivityExplorerDays
+        CopilotAuditDays        = $CopilotAuditDays
+        CopilotAuditSampleSize  = $CopilotAuditSampleSize
+        SkipCopilotAuditSample  = [bool]$SkipCopilotAuditSample
     }
     Modules           = @(Get-Module -ListAvailable ExchangeOnlineManagement, Microsoft.Graph.Authentication, Microsoft.Online.SharePoint.PowerShell |
                           Group-Object Name | ForEach-Object { '{0} {1}' -f $_.Name, ($_.Group | Sort-Object Version -Descending | Select-Object -First 1).Version })
