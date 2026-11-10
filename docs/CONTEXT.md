@@ -39,7 +39,7 @@ So ECI's tenant is intended to become the **reference build** -> captured as an 
 ## Local web interface (Nov 2026)
 `ui/` is a browser front end so consultants do not need the command line. `ui/server.js` (Node, no packages) listens on 127.0.0.1 only, needs a per-launch token, and can run only a fixed list of actions (preflight, requests, scoped/full review, summary, analysis, baseline, module install) with validated parameters. Sign-in is chosen in the UI: browser window (sets `PURVIEW_REVIEW_SIGNIN=Browser`, which `Get-ReviewSignInParameters` turns into `-DisableWAM`), device code (code shown in the page) or the Windows account picker. A fully serverless version is not possible because Exchange Online and Purview cmdlets have no browser-callable API.
 
-## Current state and handoff (9 Nov 2026)
+## Current state and handoff (10 Nov 2026)
 Read this section first when picking the work up in a new Copilot session or on another machine; everything below is on `main`. **Keep it current with every change** (procedure: "Session handoff" in `.github/copilot-instructions.md`).
 
 **Apps**
@@ -58,6 +58,7 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Decide the base for the Azure build: `platform/` vs the colleague's `external/purview-health-check` (see `docs/HEALTHCHECK-CODE-REVIEW.md`).
 - Start Azure plan phase 1 (async storage and job interfaces) in `docs/PLAN-PLATFORM.md`.
 - Branding: SVG logos and a standalone symbol not yet supplied by Marketing; `branding/BRAND.md` is truncated in section 6. Legacy `tools/build_findings_html.py` and `tools/env-review/` are not rebranded.
+- Detection gaps for DLP on email, Teams and Copilot (rule actions, alerting, Copilot prompt/label/web-search controls, Copilot audit sample, licence entries, requirement coverage view): `docs/DETECTION-GAPS-DLP-COPILOT.md` (added 10 Nov 2026). Generic detection only; tenant-specific classifiers stay out of scope.
 - Items in `docs/BACKLOG.md` and `docs/KNOWN-ISSUES.md`.
 
-**History**: PR #1 (preflight, review requests, `ui/`), PR #2 (Executive report, sign-in fixes), PR #3 (branding, running-collection fix, Azure plan), then direct pushes to main: interactive report layout, full rollout and decision detail, report CSS now uses brand tokens via `cssVars()`.
+**History**: PR #1 (preflight, review requests, `ui/`), PR #2 (Executive report, sign-in fixes), PR #3 (branding, running-collection fix, Azure plan), then direct pushes to main: interactive report layout, full rollout and decision detail, report CSS now uses brand tokens via `cssVars()`; detection-gaps note for DLP and Copilot (10 Nov 2026).
