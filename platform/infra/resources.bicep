@@ -13,7 +13,7 @@ var acrName = take('acrpurview${environmentName}${suffix}', 50)
 
 // Built-in role definition IDs.
 var roleBlobDataContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
-var roleKeyVaultSecretsUser = '4633458b-17de-404a-b8c7-c1f1b4f1f13e'
+var roleKeyVaultSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'
 var roleAcrPull = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {

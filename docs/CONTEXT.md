@@ -62,3 +62,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Items in `docs/BACKLOG.md` and `docs/KNOWN-ISSUES.md`.
 
 **History**: PR #1 (preflight, review requests, `ui/`), PR #2 (Executive report, sign-in fixes), PR #3 (branding, running-collection fix, Azure plan), then direct pushes to main: interactive report layout, full rollout and decision detail, report CSS now uses brand tokens via `cssVars()`; detection-gaps note for DLP and Copilot (10 Nov 2026); detection checks, Copilot audit sample, requirement coverage and toolkit 2.1 (11 Nov 2026).
+
+- **Azure infra deployed (dev).** Resource group `rg-purview-platform-dev` (East US, Brownbear subscription) from `platform/infra`: storage, Key Vault, ACR, Container Apps (internal ingress, placeholder image), Log Analytics, App Insights, managed identity. Not usable by consultants yet: needs hosted mode in `server.js` (bind 0.0.0.0, Host allow-list, Entra sign-in), then image build and `appImage`.
+

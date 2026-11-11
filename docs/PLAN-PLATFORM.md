@@ -95,3 +95,6 @@ Phases:
 Order: 1, 2, 3, with 4 and 5 in parallel; 6 needs 1 and 2.
 
 Decided 11 Nov 2026: `platform/` is the base. Phase 1 is done for storage (async `Store` with local and Azure Blob backends, one contract suite, tested against Azurite); the job queue and runner interfaces are still local only.
+
+- **Azure infra deployed (dev).** Resource group `rg-purview-platform-dev` (East US, Brownbear subscription) from `platform/infra`: storage, Key Vault, ACR, Container Apps (internal ingress, placeholder image), Log Analytics, App Insights, managed identity. Not usable by consultants yet: needs hosted mode in `server.js` (bind 0.0.0.0, Host allow-list, Entra sign-in), then image build and `appImage`.
+
