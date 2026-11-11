@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.2
+# ToolkitVersion: 2.3
 <#
   Phase: Purview  -  Audit retention policies, alert policies, optional Activity explorer summary.
   (Unified audit log ingestion state is collected in the Exchange phase via Get-AdminAuditLogConfig.)

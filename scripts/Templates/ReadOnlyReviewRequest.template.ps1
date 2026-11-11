@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.2
+# ToolkitVersion: 2.3
 <#
 .SYNOPSIS
     Read-only Microsoft 365 configuration review request: __BUNDLE_TITLE__
@@ -336,7 +336,10 @@ if ('SharePoint' -in $workloads) {
             try { Import-Module Microsoft.Online.SharePoint.PowerShell -ErrorAction Stop -WarningAction SilentlyContinue }
             catch { if ($IsWindows) { Import-Module Microsoft.Online.SharePoint.PowerShell -UseWindowsPowerShell -ErrorAction Stop -WarningAction SilentlyContinue } else { throw } }
             Write-RequestLog 'SharePoint Online: signing in'
-            Connect-SPOService -Url $SharePointAdminUrl -ErrorAction Stop
+            # The default sign-in (WAM) fails on some machines under PowerShell 7; the system browser does not use it.
+            $spoParams = @{ Url = $SharePointAdminUrl; ErrorAction = 'Stop' }
+            if ((Get-Command Connect-SPOService).Parameters.ContainsKey('UseSystemBrowser')) { $spoParams['UseSystemBrowser'] = $true }
+            Connect-SPOService @spoParams
             foreach ($c in $spoChecks) { Invoke-Check $c }
         }
         catch { foreach ($c in $spoChecks | Where-Object { $_.id -notin $results.Id }) { Save-CheckResult $c 'Failed' @() "SharePoint sign-in failed: $($_.Exception.Message)" } }

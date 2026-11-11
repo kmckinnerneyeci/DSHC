@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.2
+# ToolkitVersion: 2.3
 <#
 .SYNOPSIS
     Generates read-only review request packages: a self-contained script plus a plain-language README

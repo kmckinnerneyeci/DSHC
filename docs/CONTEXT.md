@@ -83,3 +83,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **Toolkit 2.2 (hosted Purview sign-in):** `Connect-IPPSSession` has no `-Device` switch, so in DeviceCode mode `Get-ReviewDeviceCodeToken` (Common module) gets a delegated token for the compliance resource via the device-code flow and passes it with `-AccessToken`. Verified live locally (labels and DLP policies read). Hosted image 0.5 deployed. Open: re-run collection in the hosted app; `Get-OrganizationConfig`/`Get-OMEConfiguration` still return a Microsoft server-side error (tenant-side, unresolved).
 
+
+- **Toolkit 2.3:** the review-request template signs in to SharePoint with `-UseSystemBrowser` (WAM threw a native-interop error under PowerShell 7). Re-send the SharePoint request package regenerated from the platform.
+

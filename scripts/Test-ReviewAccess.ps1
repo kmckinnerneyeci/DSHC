@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.2
+# ToolkitVersion: 2.3
 <#
 .SYNOPSIS
     Access preflight: signs in, checks what the signed-in account can read, and predicts which review
@@ -250,7 +250,7 @@ $summary = [ordered]@{}
 foreach ($s in 'Ready', 'Partial', 'NotAvailable', 'NotChecked') { $summary[$s] = @($rows | Where-Object Status -eq $s).Count }
 $result = [ordered]@{
     Tool           = 'Test-ReviewAccess'
-    ToolkitVersion = '2.2'
+    ToolkitVersion = '2.3'
     RunAt          = (Get-Date).ToString('s')
     TenantLabel    = $TenantLabel
     Accounts       = $accountInfo
