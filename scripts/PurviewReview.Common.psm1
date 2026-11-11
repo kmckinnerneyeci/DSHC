@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.1
+# ToolkitVersion: 2.2
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -375,6 +375,40 @@ function Save-ReviewManifest {
     Write-ReviewLog ('Manifest saved ({0})' -f ($byStatus -join ', ')) -Level Success
 }
 
+function Get-ReviewDeviceCodeToken {
+    <#
+      Device-code sign-in for commands that have no -Device switch (Connect-IPPSSession). Signs in as the user with
+      the same public client the Exchange Online module uses, then returns the access token and the account name for
+      Connect-IPPSSession -AccessToken. Only talks to the Microsoft sign-in endpoint; it reads no tenant data.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Resource, [string]$ClientId = 'fb78d390-0c51-40cd-8e17-fdbfab77341b', [int]$TimeoutSeconds = 300)
+    $base = 'https://login.microsoftonline.com/organizations/oauth2/v2.0'
+    $dc = Invoke-RestMethod -Method Post -Uri "$base/devicecode" -Body @{ client_id = $ClientId; scope = "$Resource/.default" }
+    Write-Host ('To sign in, use a web browser to open the page {0} and enter the code {1} to authenticate.' -f $dc.verification_uri, $dc.user_code)
+    $interval = [Math]::Max(1, [int]$dc.interval)
+    $deadline = (Get-Date).AddSeconds([Math]::Min($TimeoutSeconds, [int]$dc.expires_in))
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds $interval
+        try {
+            $t = Invoke-RestMethod -Method Post -Uri "$base/token" -Body @{ grant_type = 'urn:ietf:params:oauth:grant-type:device_code'; client_id = $ClientId; device_code = $dc.device_code }
+            $payload = $t.access_token.Split('.')[1].Replace('-', '+').Replace('_', '/')
+            $payload = $payload.PadRight($payload.Length + (4 - $payload.Length % 4) % 4, '=')
+            $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
+            $upn = @($claims.upn, $claims.preferred_username, $claims.unique_name) | Where-Object { $_ } | Select-Object -First 1
+            return [pscustomobject]@{ AccessToken = $t.access_token; UserPrincipalName = $upn }
+        }
+        catch {
+            $err = $null
+            try { $err = ($_.ErrorDetails.Message | ConvertFrom-Json).error } catch { }
+            if ($err -eq 'authorization_pending') { continue }
+            if ($err -eq 'slow_down') { $interval += 5; continue }
+            throw
+        }
+    }
+    throw 'Device-code sign-in timed out before it was completed.'
+}
+
 function Get-ReviewSignInParameters {
     <#
       Adds sign-in options for Connect-ExchangeOnline / Connect-IPPSSession when the run was started from
@@ -391,7 +425,13 @@ function Get-ReviewSignInParameters {
     if ($mode -notin 'Browser', 'DeviceCode') { return $p }
     $cmd = Get-Command -Name $Command -ErrorAction SilentlyContinue
     if (-not $cmd) { return $p }
-    if ($mode -eq 'DeviceCode' -and $cmd.Parameters.ContainsKey('Device')) {
+    if ($mode -eq 'DeviceCode' -and $Command -eq 'Connect-IPPSSession' -and $cmd.Parameters.ContainsKey('AccessToken') -and -not $cmd.Parameters.ContainsKey('Device')) {
+        $tok = Get-ReviewDeviceCodeToken -Resource 'https://ps.compliance.protection.outlook.com'
+        $p.Remove('UserPrincipalName')
+        $p['AccessToken'] = $tok.AccessToken
+        if ($tok.UserPrincipalName) { $p['UserPrincipalName'] = $tok.UserPrincipalName }
+    }
+    elseif ($mode -eq 'DeviceCode' -and $cmd.Parameters.ContainsKey('Device')) {
         $p.Remove('UserPrincipalName')
         $p['Device'] = $true
     }

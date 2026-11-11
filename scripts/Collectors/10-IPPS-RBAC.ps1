@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.1
+# ToolkitVersion: 2.2
 <#
   Phase: Purview  -  Purview role groups and their members, compliance security filters.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-IPPSSession.

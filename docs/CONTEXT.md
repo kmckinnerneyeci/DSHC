@@ -80,3 +80,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **Collection runs on the server (hosted).** Image `0.4` includes PowerShell 7.4 and ExchangeOnlineManagement and Microsoft.Graph.Authentication (`/opt/purview-modules`). In hosted mode the runner forces device-code sign-in and the UI shows only that option (`GET /api/config`). Run output is held in the container's temporary storage and imported to Blob Storage on completion; job state is in-process (single replica, lost on restart). Container is 1 vCPU, 2 GiB. **Not yet verified against a live customer tenant.** SharePoint admin module is not in the image (Windows-only), so the SharePoint area still needs import from a consultant machine. Later: move runs to Container Apps Jobs with durable job records.
 
+
+- **Toolkit 2.2 (hosted Purview sign-in):** `Connect-IPPSSession` has no `-Device` switch, so in DeviceCode mode `Get-ReviewDeviceCodeToken` (Common module) gets a delegated token for the compliance resource via the device-code flow and passes it with `-AccessToken`. Verified live locally (labels and DLP policies read). Hosted image 0.5 deployed. Open: re-run collection in the hosted app; `Get-OrganizationConfig`/`Get-OMEConfiguration` still return a Microsoft server-side error (tenant-side, unresolved).
+
