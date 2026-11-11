@@ -7,6 +7,11 @@ param publicIngress bool
 @description('Entra group object ID allowed to use the app (empty = any signed-in user of the tenant).')
 param allowedGroupId string = ''
 
+@description('Entra app registration (client) ID used for Container Apps sign-in. Empty leaves authentication off.')
+param authClientId string = ''
+@secure()
+param authClientSecret string = ''
+
 var appName = 'ca-purview-platform-${environmentName}'
 param tags object
 
@@ -166,6 +171,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
       }
+      secrets: empty(authClientId) ? [] : [ { name: 'auth-client-secret', value: authClientSecret } ]
       registries: [
         { server: registry.properties.loginServer, identity: identity.id }
       ]
@@ -189,6 +195,29 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 1 }
+    }
+  }
+}
+
+resource auth 'Microsoft.App/containerApps/authConfigs@2024-03-01' = if (!empty(authClientId)) {
+  parent: app
+  name: 'current'
+  properties: {
+    platform: { enabled: true }
+    globalValidation: {
+      unauthenticatedClientAction: 'RedirectToLoginPage'
+      redirectToProvider: 'azureactivedirectory'
+      excludedPaths: [ '/healthz' ]
+    }
+    identityProviders: {
+      azureActiveDirectory: {
+        enabled: true
+        registration: {
+          clientId: authClientId
+          clientSecretSettingName: 'auth-client-secret'
+          openIdIssuer: '${environment().authentication.loginEndpoint}${tenant().tenantId}/v2.0'
+        }
+      }
     }
   }
 }

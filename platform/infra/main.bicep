@@ -15,6 +15,14 @@ param appImage string = 'mcr.microsoft.com/k8se/quickstart:latest'
 @description('False keeps the app reachable only inside the Container Apps environment. Set true only after Entra sign-in is in front of the app.')
 param publicIngress bool = false
 
+@description('Entra group object ID allowed to use the app (empty = any signed-in user of the tenant).')
+param allowedGroupId string = ''
+
+@description('Entra app registration (client) ID for sign-in. Empty leaves authentication off.')
+param authClientId string = ''
+@secure()
+param authClientSecret string = ''
+
 param tags object = {
   app: 'purview-platform'
   owner: 'ECI Purview consulting'
@@ -37,6 +45,9 @@ module platform 'resources.bicep' = {
     location: location
     appImage: appImage
     publicIngress: publicIngress
+    allowedGroupId: allowedGroupId
+    authClientId: authClientId
+    authClientSecret: authClientSecret
     tags: tags
   }
 }
