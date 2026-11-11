@@ -179,7 +179,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         {
           name: 'platform'
           image: appImage
-          resources: { cpu: json('0.5'), memory: '1Gi' }
+          resources: { cpu: json('1.0'), memory: '2Gi' }
           env: [
             { name: 'PLATFORM_BACKEND', value: 'azure' }
             { name: 'PLATFORM_HOSTED', value: '1' }

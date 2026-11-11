@@ -265,9 +265,10 @@
     const log = h('pre', { class: 'log', tabindex: '0', 'aria-label': 'Run output' });
     const status = h('div'); const sign = h('div'); const out = h('div');
     const WL = ['Graph', 'Exchange', 'SharePoint', 'Purview'];
+    const { hosted } = await api('GET', '/api/config');
     const form = h('form', { class: 'card' },
       h('label', { for: 'r-mode' }, 'Sign-in method'),
-      h('select', { id: 'r-mode', name: 'signIn' }, [['browser', 'Browser window'], ['devicecode', 'Device code (shown here)'], ['wam', 'Windows account prompt']].map(([v, t]) => h('option', { value: v }, t))),
+      h('select', { id: 'r-mode', name: 'signIn' }, [['browser', 'Browser window'], ['devicecode', 'Device code (shown here)'], ['wam', 'Windows account prompt']].filter(([v]) => !hosted || v === 'devicecode').map(([v, t]) => h('option', { value: v }, t))),
       h('label', { for: 'r-upn' }, 'Account to sign in with (optional)'), h('input', { id: 'r-upn', name: 'upn', type: 'text', placeholder: 'admin@customer.com' }),
       h('label', { for: 'r-spo' }, 'SharePoint admin URL'), h('input', { id: 'r-spo', name: 'spoUrl', type: 'url', value: c.spoAdminUrl || '', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('fieldset', null, h('legend', null, 'Areas to include'), WL.map((w) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'w-' + w, checked: '' }), ` ${w}`))),
@@ -277,7 +278,7 @@
         h('button', { type: 'button', onclick: (e) => go('access') }, 'Run access check'),
         h('button', { type: 'button', class: 'alt', onclick: (e) => go('collect') }, 'Run collection and import'),
         h('button', { type: 'button', class: 'alt', title: 'Collects only what this account can read; skips Graph, SharePoint admin and restricted Exchange areas', onclick: (e) => go('scoped') }, 'Run access-scoped collection')),
-      h('p', { class: 'small muted' }, 'Runs the read-only toolkit scripts on this computer, signed in as you. Nothing is changed in the tenant. A sign-in window or code appears here; complete it before the run times out. Collected data is imported into this customer automatically.'));
+      h('p', { class: 'small muted' }, 'Runs the read-only toolkit scripts ' + (hosted ? 'on the platform server. Sign in with the device code shown here, using an account in the customer tenant.' : 'on this computer, signed in as you.') + ' Nothing is changed in the tenant. A sign-in window or code appears here; complete it before the run times out. Collected data is imported into this customer automatically.'));
     const fd = () => { const f = Object.fromEntries(new FormData(form)); const w = WL.filter((x) => f['w-' + x]); return { signIn: f.signIn, upn: f.upn || undefined, spoUrl: f.spoUrl || undefined, workloads: w, probe: !!f.probe, activityExplorer: !!f.activityExplorer }; };
     let jobId = null, seen = 0;
     const tick = async () => {

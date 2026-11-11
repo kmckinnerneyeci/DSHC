@@ -103,7 +103,7 @@ function listRequests(runDir) {
 function build(kind, customer, p, outRoot) {
   if (kind === 'requests') return buildRequest(customer, p, outRoot);
   const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
-  const mode = ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
+  const mode = process.env.PLATFORM_HOSTED === '1' ? 'devicecode' : ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
   const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
   if (kind === 'scoped') {
     // Collects only what the signed-in account can read; the script takes no workload, SharePoint or device-code options.

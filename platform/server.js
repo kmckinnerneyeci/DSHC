@@ -88,6 +88,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
   async function route(req, res, url) {
     const m = (re) => url.pathname.match(re);
     let r;
+    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
     if (req.method === 'GET' && url.pathname === '/api/customers') {
       return send(res, 200, await Promise.all((await store.listCustomers()).map(async (c) => {
