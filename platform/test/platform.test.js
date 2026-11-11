@@ -23,15 +23,15 @@ test('package validation', () => {
   assert.ok(validate(mk('DLP', [{ name: 'a', status: 'Success', data: { clientSecret: 'abc' } }])).some((e) => /secret/i.test(e)));
 });
 
-test('store rejects a package for another tenant and duplicate tenants', () => {
+test('store rejects a package for another tenant and duplicate tenants', async () => {
   const s = new Store(tmp());
-  const c = s.createCustomer({ name: 'Acme Corp', tenantId: T });
-  assert.throws(() => s.createCustomer({ name: 'Other', tenantId: T.toUpperCase() }), /already exists/);
+  const c = await s.createCustomer({ name: 'Acme Corp', tenantId: T });
+  await assert.rejects(() => s.createCustomer({ name: 'Other', tenantId: T.toUpperCase() }), /already exists/);
   const other = normalise(mk('DLP', [{ name: 'P', status: 'Success', data: [] }], { tenantId: '99999999-2222-3333-4444-555555555555' }));
-  assert.throws(() => s.addPackage(c.id, other), /Nothing was imported/);
-  s.addPackage(c.id, normalise(mk('DLP', [{ name: 'P', status: 'Success', data: [1] }])));
-  assert.strictEqual(s.allPackages(c.id).length, 1);
-  assert.throws(() => s.createCustomer({ name: 'x', tenantId: T.replace('1111', '2222'), spoAdminUrl: 'http://x' }), /https/);
+  await assert.rejects(() => s.addPackage(c.id, other), /Nothing was imported/);
+  await s.addPackage(c.id, normalise(mk('DLP', [{ name: 'P', status: 'Success', data: [1] }])));
+  assert.strictEqual((await s.allPackages(c.id)).length, 1);
+  await assert.rejects(() => s.createCustomer({ name: 'x', tenantId: T.replace('1111', '2222'), spoAdminUrl: 'http://x' }), /https/);
 });
 
 test('snapshot: a later failed dataset does not erase earlier good data; imports fill gaps', () => {

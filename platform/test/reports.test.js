@@ -52,11 +52,11 @@ test('access results are grouped by the role to request from', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('snapshot is written back out as an export folder the Python tools can read', () => {
+test('snapshot is written back out as an export folder the Python tools can read', async () => {
   const store = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'plat-')));
-  const c = store.createCustomer({ name: 'Acme', tenantId: T });
-  for (const p of samplePackages()) store.addPackage(c.id, pkgLib.normalise(p));
-  const packages = store.allPackages(c.id);
+  const c = await store.createCustomer({ name: 'Acme', tenantId: T });
+  for (const p of samplePackages()) await store.addPackage(c.id, pkgLib.normalise(p));
+  const packages = await store.allPackages(c.id);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mat-'));
   const n = materialise.write(dir, c, packages, snapshot.build(packages));
   assert.ok(n > 0);

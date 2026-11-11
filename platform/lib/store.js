@@ -1,104 +1,125 @@
 'use strict';
-// File-backed store. Layout is shaped so each method can later move to Azure Table/Blob storage unchanged:
+// Customer data store. Business rules live in Store; raw reads and writes go through four storage primitives
+// (_get, _put, _names, _del) so the same rules run on local files or Azure Blob Storage (see store.azure.js).
+// Key layout, identical on both backends:
 //   customers/<id>/customer.json
 //   customers/<id>/packages/<area>/<stamp>-<rand>.json   (every import is kept as history)
+//   customers/<id>/assessments/<stamp>-<rand>.json
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
-const { isArea } = require('./areas');
+const { isArea, AREAS } = require('./areas');
 const { GUID } = require('./package');
 const TIERS = require('../config/tiers.json');
 const CATALOG = require('../config/catalog.json');
 
 const ID = /^[a-z0-9][a-z0-9-]{2,63}$/;
 const FILE = /^[0-9TZ.-]+-[a-f0-9]{8}\.json$/;
+const KEEP_ASSESSMENTS = 200;
 
 class Store {
+  // root is the local working folder. Run output (pwsh, python) always lives there; on Azure it is job-local scratch space.
   constructor(root) { this.root = path.resolve(root); fs.mkdirSync(path.join(this.root, 'customers'), { recursive: true }); }
 
   dir(id) { if (!ID.test(id)) throw httpError(400, 'Invalid customer id.'); return path.join(this.root, 'customers', id); }
-  writeJson(file, obj) { fs.mkdirSync(path.dirname(file), { recursive: true }); const t = `${file}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify(obj, null, 2)); fs.renameSync(t, file); }
-  readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
+  key(id, ...parts) { if (!ID.test(id)) throw httpError(400, 'Invalid customer id.'); return ['customers', id, ...parts].join('/'); }
 
-  listCustomers() {
-    const base = path.join(this.root, 'customers');
-    return fs.readdirSync(base).filter((n) => ID.test(n)).map((n) => this.getCustomer(n)).filter(Boolean)
-      .sort((a, b) => a.name.localeCompare(b.name));
+  // Storage primitives (local implementation). _names returns the immediate child names under a key prefix.
+  async _get(key) { try { return JSON.parse(fs.readFileSync(path.join(this.root, ...key.split('/')), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } }
+  async _put(key, obj) {
+    const file = path.join(this.root, ...key.split('/')); fs.mkdirSync(path.dirname(file), { recursive: true });
+    const t = `${file}.${process.pid}.tmp`; fs.writeFileSync(t, JSON.stringify(obj, null, 2)); fs.renameSync(t, file);
   }
-  getCustomer(id) { return this.readJson(path.join(this.dir(id), 'customer.json')); }
+  async _names(prefix) { try { return fs.readdirSync(path.join(this.root, ...prefix.split('/'))).sort(); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } }
+  async _del(key) { fs.rmSync(path.join(this.root, ...key.split('/')), { force: true }); }
 
-  createCustomer(f) {
+  async listCustomers() {
+    const out = [];
+    for (const n of await this._names('customers')) if (ID.test(n)) { const c = await this.getCustomer(n); if (c) out.push(c); }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async getCustomer(id) { return this._get(this.key(id, 'customer.json')); }
+
+  async createCustomer(f) {
     const name = String(f.name || '').trim();
     if (!name || name.length > 120) throw httpError(400, 'Customer name is required (up to 120 characters).');
     if (!GUID.test(String(f.tenantId || ''))) throw httpError(400, 'Tenant ID must be a GUID.');
     const tenantId = f.tenantId.toLowerCase();
-    if (this.listCustomers().some((c) => c.tenantId === tenantId)) throw httpError(409, 'A customer with this tenant ID already exists.');
+    if ((await this.listCustomers()).some((c) => c.tenantId === tenantId)) throw httpError(409, 'A customer with this tenant ID already exists.');
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'customer';
     const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
     const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl), primaryDomain: str(f.primaryDomain, 120), contacts: str(f.contacts, 500), notes: str(f.notes, 2000), tier: cleanTier(f.tier), inputs: cleanInputs(f.inputs), createdAt: new Date().toISOString(), baseline: null };
-    this.writeJson(path.join(this.dir(id), 'customer.json'), customer);
+    await this._put(this.key(id, 'customer.json'), customer);
     return customer;
   }
-  updateCustomer(id, f) {
-    const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+  async updateCustomer(id, f) {
+    const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
     if (f.name !== undefined) { const n = String(f.name).trim(); if (!n || n.length > 120) throw httpError(400, 'Invalid name.'); c.name = n; }
     if (f.spoAdminUrl !== undefined) c.spoAdminUrl = cleanUrl(f.spoAdminUrl);
     for (const k of ['primaryDomain', 'contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], k === 'primaryDomain' ? 120 : 2000);
     if (f.tier !== undefined) c.tier = cleanTier(f.tier);
     if (f.inputs !== undefined) c.inputs = cleanInputs(f.inputs);
     if (f.labelPlan !== undefined) c.labelPlan = cleanLabelPlan(f.labelPlan);
-    this.writeJson(path.join(this.dir(id), 'customer.json'), c);
+    await this._put(this.key(id, 'customer.json'), c);
     return c;
   }
 
   // A package is accepted only for the customer whose tenant ID it carries.
-  addPackage(id, pkg, via = 'imported') {
-    const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+  async addPackage(id, pkg, via = 'imported') {
+    const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
     if (pkg.tenantId !== c.tenantId) throw httpError(409, `Package is for tenant ${pkg.tenantId}, but this customer is ${c.tenantId}. Nothing was imported.`);
     const file = `${new Date().toISOString().replace(/[:]/g, '-')}-${crypto.randomBytes(4).toString('hex')}.json`;
-    this.writeJson(path.join(this.dir(id), 'packages', pkg.area, file), { ...pkg, import: { via, importedAt: new Date().toISOString() } });
+    await this._put(this.key(id, 'packages', pkg.area, file), { ...pkg, import: { via, importedAt: new Date().toISOString() } });
     return { area: pkg.area, file };
   }
-  packageFiles(id, area) {
+  async packageFiles(id, area) {
     if (!isArea(area)) throw httpError(400, 'Unknown area.');
-    const d = path.join(this.dir(id), 'packages', area);
-    return fs.existsSync(d) ? fs.readdirSync(d).filter((n) => FILE.test(n)).sort() : [];
+    return (await this._names(this.key(id, 'packages', area))).filter((n) => FILE.test(n)).sort();
   }
-  readPackage(id, area, file) {
+  async readPackage(id, area, file) {
     if (!isArea(area) || !FILE.test(file)) throw httpError(400, 'Invalid package reference.');
-    return this.readJson(path.join(this.dir(id), 'packages', area, file));
+    return this._get(this.key(id, 'packages', area, file));
   }
-  allPackages(id) {
+  async allPackages(id) {
     const out = [];
-    for (const { id: area } of require('./areas').AREAS) for (const file of this.packageFiles(id, area)) { const p = this.readPackage(id, area, file); if (p) out.push({ ...p, _file: file }); }
+    for (const { id: area } of AREAS) for (const file of await this.packageFiles(id, area)) { const p = await this.readPackage(id, area, file); if (p) out.push({ ...p, _file: file }); }
     return out;
   }
 
   // Assessment history: one small record per distinct assessed state, oldest first.
-  listAssessments(id) {
-    const d = path.join(this.dir(id), 'assessments');
-    if (!fs.existsSync(d)) return [];
-    return fs.readdirSync(d).filter((n) => FILE.test(n)).sort().slice(-200).map((n) => this.readJson(path.join(d, n))).filter(Boolean);
+  async listAssessments(id) {
+    const names = (await this._names(this.key(id, 'assessments'))).filter((n) => FILE.test(n)).sort().slice(-KEEP_ASSESSMENTS);
+    const out = [];
+    for (const n of names) { const r = await this._get(this.key(id, 'assessments', n)); if (r) out.push(r); }
+    return out;
   }
-  addAssessment(id, record) {
-    if (!this.getCustomer(id)) throw httpError(404, 'Customer not found.');
-    const list = this.listAssessments(id);
+  async addAssessment(id, record) {
+    if (!(await this.getCustomer(id))) throw httpError(404, 'Customer not found.');
+    const list = await this.listAssessments(id);
     if (list.length && list[list.length - 1].signature === record.signature) return { saved: false, record: list[list.length - 1] };
     const file = `${new Date(record.at).toISOString().replace(/[:]/g, '-')}-${crypto.randomBytes(4).toString('hex')}.json`;
-    this.writeJson(path.join(this.dir(id), 'assessments', file), record);
-    const d = path.join(this.dir(id), 'assessments');
-    const names = fs.readdirSync(d).filter((n) => FILE.test(n)).sort();
-    for (const n of names.slice(0, Math.max(0, names.length - 200))) fs.rmSync(path.join(d, n), { force: true });
+    await this._put(this.key(id, 'assessments', file), record);
+    const names = (await this._names(this.key(id, 'assessments'))).filter((n) => FILE.test(n)).sort();
+    for (const n of names.slice(0, Math.max(0, names.length - KEEP_ASSESSMENTS))) await this._del(this.key(id, 'assessments', n));
     return { saved: true, record };
   }
 
   // Baseline = the set of packages that were current when the consultant marked it.
-  setBaseline(id, refs) {
-    const c = this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+  async setBaseline(id, refs) {
+    const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
     c.baseline = { setAt: new Date().toISOString(), refs };
-    this.writeJson(path.join(this.dir(id), 'customer.json'), c);
+    await this._put(this.key(id, 'customer.json'), c);
     return c;
   }
+}
+
+// PLATFORM_BACKEND=local (default) or azure. Azure loads lazily so local mode needs no packages.
+function createStore(root, env = process.env) {
+  const backend = String(env.PLATFORM_BACKEND || 'local').toLowerCase();
+  if (backend === 'local') return new Store(root);
+  if (backend === 'azure') { const { AzureStore } = require('./store.azure'); return new AzureStore(root || path.join(os.tmpdir(), 'purview-platform'), env); }
+  throw new Error(`Unknown PLATFORM_BACKEND "${backend}". Use local or azure.`);
 }
 
 function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
@@ -140,4 +161,4 @@ function cleanUrl(v) {
   return u.origin;
 }
 
-module.exports = { Store, httpError };
+module.exports = { Store, createStore, httpError };

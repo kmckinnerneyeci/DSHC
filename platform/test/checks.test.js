@@ -48,15 +48,15 @@ test('learn references are attached', () => {
   assert.ok(byId(run({}), 'RET-LOCK').learn.some((l) => /^https:\/\/learn\.microsoft\.com\//.test(l.url)));
 });
 
-test('customer tier and inputs are validated and bounded', () => {
+test('customer tier and inputs are validated and bounded', async () => {
   const s = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'plat-')));
-  const c = s.createCustomer({ name: 'Acme', tenantId: '11111111-2222-3333-4444-555555555555' });
+  const c = await s.createCustomer({ name: 'Acme', tenantId: '11111111-2222-3333-4444-555555555555' });
   assert.strictEqual(c.tier, 'standard');
-  assert.throws(() => s.updateCustomer(c.id, { tier: 'platinum' }), /tier/i);
-  const u = s.updateCustomer(c.id, { tier: 'regulated', inputs: { alertMailbox: 'a@example.com', retentionYears: '7', approvedAIApps: 'x\ny', evil: 'no' } });
+  await assert.rejects(() => s.updateCustomer(c.id, { tier: 'platinum' }), /tier/i);
+  const u = await s.updateCustomer(c.id, { tier: 'regulated', inputs: { alertMailbox: 'a@example.com', retentionYears: '7', approvedAIApps: 'x\ny', evil: 'no' } });
   assert.strictEqual(u.tier, 'regulated');
   assert.strictEqual(u.inputs.retentionYears, 7);
   assert.deepStrictEqual(u.inputs.approvedAIApps, ['x', 'y']);
   assert.strictEqual(u.inputs.evil, undefined);
-  assert.throws(() => s.updateCustomer(c.id, { inputs: { retentionYears: 500 } }), /number/);
+  await assert.rejects(() => s.updateCustomer(c.id, { inputs: { retentionYears: 500 } }), /number/);
 });

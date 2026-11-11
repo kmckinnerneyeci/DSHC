@@ -15,7 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { Store, httpError } = require('./lib/store');
+const { createStore, httpError } = require('./lib/store');
 const { AREAS } = require('./lib/areas');
 const pkgLib = require('./lib/package');
 const snapshot = require('./lib/snapshot');
@@ -39,17 +39,17 @@ const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0 }) {
-  const store = new Store(dataDir);
+  const store = createStore(dataDir);
   const runner = new Runner(store);
 
-  const view = (id) => {
-    const customer = store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
-    const packages = store.allPackages(id);
+  const view = async (id) => {
+    const customer = await store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
+    const packages = await store.allPackages(id);
     return { customer, packages, snap: snapshot.build(packages) };
   };
   // Writes the snapshot to a temporary export folder for the offline Python tools, then removes it.
   const withExport = async (id, fn) => {
-    const v = view(id);
+    const v = await view(id);
     if (!Object.values(v.snap.areas).some((a) => a.ok)) throw httpError(409, 'Import at least one collection package first.');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'export-'));
     try { materialise.write(dir, v.customer, v.packages, v.snap); return await fn(dir, v); }
@@ -57,8 +57,8 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
   };
   const getter = (v) => (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
   // Catalog model plus findings, compared with the previous saved assessment and the agreed baseline.
-  const envModel = (id) => {
-    const v = view(id);
+  const envModel = async (id) => {
+    const v = await view(id);
     const get = getter(v);
     const lic = licensing.review(get);
     const model = catalogLib.build(v.customer, get, lic);
@@ -71,18 +71,18 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const bget = (area, name) => snapshot.dataFor(bp, bsnap, area, name);
       baselineItems = findingsLib.itemsOf(findingsLib.fromModel(catalogLib.build(v.customer, bget, licensing.review(bget))));
     }
-    const findings = findingsLib.build(model, { records: store.listAssessments(id), baselineItems });
+    const findings = findingsLib.build(model, { records: await store.listAssessments(id), baselineItems });
     return { v, model: { ...model, findings } };
   };
-  const recordPoint = (id) => {
-    const v = view(id);
+  const recordPoint = async (id) => {
+    const v = await view(id);
     if (!Object.values(v.snap.areas).some((a) => a.ok)) return { saved: false };
     const get = getter(v);
     const model = catalogLib.build(v.customer, get, licensing.review(get));
     const items = findingsLib.itemsOf(findingsLib.fromModel(model));
-    return store.addAssessment(id, history.makeRecord({ at: new Date().toISOString(), tier: model.tierId, stage: model.stage, items }));
+    return await store.addAssessment(id, history.makeRecord({ at: new Date().toISOString(), tier: model.tierId, stage: model.stage, items }));
   };
-  runner.onImported = (id) => { try { recordPoint(id); } catch { /* history is best effort */ } };
+  runner.onImported = async (id) => { try { await recordPoint(id); } catch { /* history is best effort */ } };
   const slim = (snap) => ({ ...snap, areas: Object.fromEntries(Object.entries(snap.areas).map(([k, a]) => [k, a])) });
 
   async function route(req, res, url) {
@@ -90,55 +90,56 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     let r;
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
     if (req.method === 'GET' && url.pathname === '/api/customers') {
-      return send(res, 200, store.listCustomers().map((c) => {
-        const s = snapshot.build(store.allPackages(c.id));
+      return send(res, 200, await Promise.all((await store.listCustomers()).map(async (c) => {
+        const s = snapshot.build(await store.allPackages(c.id));
         const areas = Object.values(s.areas);
         return { ...c, coverage: { current: areas.filter((a) => a.state === 'current').length, partial: areas.filter((a) => ['partial', 'stale'].includes(a.state)).length, missing: areas.filter((a) => ['missing', 'failed'].includes(a.state)).length, total: areas.length } };
-      }));
+      })));
     }
-    if (req.method === 'POST' && url.pathname === '/api/customers') return send(res, 201, store.createCustomer(await body(req)));
+    if (req.method === 'POST' && url.pathname === '/api/customers') return send(res, 201, await store.createCustomer(await body(req)));
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)$/))) {
-      if (req.method === 'GET') { const v = view(r[1]); return send(res, 200, { customer: v.customer, snapshot: slim(v.snap) }); }
-      if (req.method === 'PATCH') return send(res, 200, store.updateCustomer(r[1], await body(req)));
+      if (req.method === 'GET') { const v = await view(r[1]); return send(res, 200, { customer: v.customer, snapshot: slim(v.snap) }); }
+      if (req.method === 'PATCH') return send(res, 200, await store.updateCustomer(r[1], await body(req)));
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/import$/)) && req.method === 'POST') {
       const raw = await body(req);
       const list = Array.isArray(raw) ? raw : [raw];
-      const results = list.map((p) => {
+      const results = [];
+      for (const p of list) {
         const errors = pkgLib.validate(p);
-        if (errors.length) return { ok: false, area: p && p.area, errors };
-        try { const out = store.addPackage(r[1], pkgLib.normalise(p)); return { ok: true, area: out.area, datasets: p.datasets.length }; }
-        catch (e) { if (!e.status) throw e; return { ok: false, area: p.area, errors: [e.message] }; }
-      });
-      if (results.some((x) => x.ok)) runner.onImported(r[1]);
+        if (errors.length) { results.push({ ok: false, area: p && p.area, errors }); continue; }
+        try { const out = await store.addPackage(r[1], pkgLib.normalise(p)); results.push({ ok: true, area: out.area, datasets: p.datasets.length }); }
+        catch (e) { if (!e.status) throw e; results.push({ ok: false, area: p.area, errors: [e.message] }); }
+      }
+      if (results.some((x) => x.ok)) await runner.onImported(r[1]);
       return send(res, results.some((x) => x.ok) ? 200 : 422, { results });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/imports$/)) && req.method === 'GET') {
-      const v = view(r[1]);
+      const v = await view(r[1]);
       return send(res, 200, v.packages.map((p) => ({ area: p.area, collectedAt: p.collectedAt, collector: p.collector.account, toolkitVersion: p.toolkitVersion, importedAt: p.import && p.import.importedAt, datasets: p.datasets.length, failed: p.datasets.filter((d) => d.status !== 'Success').length }))
         .sort((a, b) => String(b.importedAt).localeCompare(String(a.importedAt))));
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/licensing$/)) && req.method === 'GET') {
-      const v = view(r[1]);
+      const v = await view(r[1]);
       return send(res, 200, licensing.review((area, name) => snapshot.dataFor(v.packages, v.snap, area, name)));
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/assessment$/)) && req.method === 'GET') {
-      const v = view(r[1]);
+      const v = await view(r[1]);
       const get = (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
       const lic = licensing.review(get);
       return send(res, 200, { ...checks.run(get, v.customer, lic), coverage: requirements.coverage(get, v.customer, lic) });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings$/)) && req.method === 'GET') {
-      const { model } = envModel(r[1]);
+      const { model } = await envModel(r[1]);
       return send(res, 200, { tier: model.tier, stage: model.stage, ...model.findings });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings\/record$/)) && req.method === 'POST') {
-      const out = recordPoint(r[1]);
+      const out = await recordPoint(r[1]);
       return send(res, 200, { saved: out.saved });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/(catalog|env-review)\.(html|docx)$/)) && req.method === 'GET') {
       const env = r[2] === 'env-review';
-      const { v, model } = env ? envModel(r[1]) : (() => { const vv = view(r[1]); const get = getter(vv); return { v: vv, model: catalogLib.build(vv.customer, get, licensing.review(get)) }; })();
+      const { v, model } = env ? await envModel(r[1]) : await (async () => { const vv = await view(r[1]); const get = getter(vv); return { v: vv, model: catalogLib.build(vv.customer, get, licensing.review(get)) }; })();
       const safe = String(v.customer.name).replace(/[^\w.-]+/g, '-');
       const stem = env ? 'EnvironmentReview' : 'BaselineCatalog';
       r[2] = r[3];
@@ -164,7 +165,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/exec-report\.(html|docx)$/)) && req.method === 'GET') {
-      const safe = String(view(r[1]).customer.name).replace(/[^\w.-]+/g, '-');
+      const safe = String((await view(r[1])).customer.name).replace(/[^\w.-]+/g, '-');
       const fmt = r[2];
       const b = await withExport(r[1], async (dir, v) => {
         const out = path.join(dir, 'out');
@@ -183,15 +184,15 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       return send(res, 200, { tool: r[2], output: text.replace(/\u001b\[[0-9;]*m/g, '') });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/access$/)) && req.method === 'GET') {
-      view(r[1]);
+      await view(r[1]);
       return send(res, 200, accessSummary(path.join(store.dir(r[1]), 'runs', 'access')));
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/requests$/)) && req.method === 'GET') {
-      view(r[1]);
+      await view(r[1]);
       return send(res, 200, listRequests(path.join(store.dir(r[1]), 'runs', 'requests')));
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/requests\/(RR-[A-Za-z0-9._-]+)\.zip$/)) && req.method === 'GET') {
-      view(r[1]);
+      await view(r[1]);
       const root = path.join(store.dir(r[1]), 'runs', 'requests');
       const found = listRequests(root).find((x) => x.name === r[2]);
       if (!found) throw httpError(404, 'Request package not found.');
@@ -204,18 +205,18 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/run$/)) && req.method === 'POST') {
       const b = await body(req);
-      return send(res, 202, runner.start(view(r[1]).customer, b.kind, b));
+      return send(res, 202, runner.start((await view(r[1])).customer, b.kind, b));
     }
-    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/jobs$/)) && req.method === 'GET') { view(r[1]); return send(res, 200, runner.list(r[1])); }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/jobs$/)) && req.method === 'GET') { await view(r[1]); return send(res, 200, runner.list(r[1])); }
     if ((r = m(/^\/api\/jobs\/([a-f0-9]+)$/)) && req.method === 'GET') return send(res, 200, runner.get(r[1], url.searchParams.get('since')));
     if ((r = m(/^\/api\/jobs\/([a-f0-9]+)\/cancel$/)) && req.method === 'POST') return send(res, 200, runner.cancel(r[1]));
     if (req.method === 'GET' && url.pathname === '/api/tiers') return send(res, 200, { tiers: checks.TIERS.tiers, inputs: checks.TIERS.inputs, labels: catalogLib.CAT.labels.map((l) => ({ name: l.name, tiers: l.tiers })) });
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/baseline$/)) && req.method === 'POST') {
-      const v = view(r[1]);
+      const v = await view(r[1]);
       const refs = {};
       for (const a of Object.values(v.snap.areas)) for (const d of Object.values(a.datasets)) if (d.status === 'Success') refs[`${a.id}/${d.name}`] = d.pkg;
       if (!Object.keys(refs).length) throw httpError(409, 'Import at least one package before setting a baseline.');
-      return send(res, 200, store.setBaseline(r[1], refs));
+      return send(res, 200, await store.setBaseline(r[1], refs));
     }
     throw httpError(404, 'Not found.');
   }

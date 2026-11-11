@@ -59,13 +59,13 @@ test('html report escapes customer content', () => {
   assert.match(html, /Purview Baseline Catalog/);
 });
 
-test('label plan is validated and bounded', () => {
+test('label plan is validated and bounded', async () => {
   const s = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'plat-')));
-  const c = s.createCustomer({ name: 'Acme', tenantId: '11111111-2222-3333-4444-555555555555' });
-  assert.throws(() => s.updateCustomer(c.id, { labelPlan: { removed: ['Nope'] } }), /Unknown baseline label/);
-  assert.throws(() => s.updateCustomer(c.id, { labelPlan: { added: [{ name: 'General' }] } }), /already a baseline/);
-  assert.throws(() => s.updateCustomer(c.id, { labelPlan: { added: [{ name: '' }] } }), /needs a name/);
-  const u = s.updateCustomer(c.id, { labelPlan: { removed: ['Public'], added: [{ name: 'Mine', use: 'x', evil: 'y' }] } });
+  const c = await s.createCustomer({ name: 'Acme', tenantId: '11111111-2222-3333-4444-555555555555' });
+  await assert.rejects(() => s.updateCustomer(c.id, { labelPlan: { removed: ['Nope'] } }), /Unknown baseline label/);
+  await assert.rejects(() => s.updateCustomer(c.id, { labelPlan: { added: [{ name: 'General' }] } }), /already a baseline/);
+  await assert.rejects(() => s.updateCustomer(c.id, { labelPlan: { added: [{ name: '' }] } }), /needs a name/);
+  const u = await s.updateCustomer(c.id, { labelPlan: { removed: ['Public'], added: [{ name: 'Mine', use: 'x', evil: 'y' }] } });
   assert.deepStrictEqual(u.labelPlan.removed, ['Public']);
   assert.strictEqual(u.labelPlan.added[0].evil, undefined);
 });

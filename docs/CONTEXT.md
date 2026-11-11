@@ -1,4 +1,4 @@
-# Project context
+# Projech conhext
 
 **Owner:** Kevin McKinnerney, Microsoft Purview Principal Consultant, ECI (Product Management, Chicago).
 **Sponsor:** Director, Microsoft Modern Work & AI Solutions.
@@ -55,8 +55,7 @@ Read this section first when picking the work up in a new Copilot session or on 
 - **ECI branding** on the app and every export, per `branding/BRAND.md` (official palette and contrast rules, Darker Grotesque + Poppins, official Marketing logos only, sentence case). Single source: `branding/` read by `platform/lib/brand.js` and `tools/_brand.py`. Word uses Arial.
 
 **Open items**
-- Decide the base for the Azure build: `platform/` vs the colleague's `external/purview-health-check` (see `docs/HEALTHCHECK-CODE-REVIEW.md`).
-- Start Azure plan phase 1 (async storage and job interfaces) in `docs/PLAN-PLATFORM.md`.
+- Azure plan phase 1: storage is done (`PLATFORM_BACKEND=local|azure`, `platform/lib/store.azure.js`; Azure needs `AZURE_STORAGE_ACCOUNT` or `AZURE_STORAGE_CONNECTION_STRING`). Next: job record, queue and runner interfaces, then phase 6 hosting. Base decided: `platform/`. The Azure subscription for the Brownbear environment is empty and needs a sign-in to its tenant before anything is provisioned.
 - Branding: SVG logos and a standalone symbol not yet supplied by Marketing; `branding/BRAND.md` is truncated in section 6. Legacy `tools/build_findings_html.py` and `tools/env-review/` are not rebranded.
 - Detection for DLP on email, Teams and Copilot is **built** (11 Nov 2026, toolkit 2.1): rule-level DLP and Copilot checks, Copilot audit sample, detection volume, requirement coverage view. **Verify** the field names and licence service plans listed in `docs/DETECTION-GAPS-DLP-COPILOT.md` against a live tenant export; until then the three new licence features show "Not confirmed". Tenant-specific classifiers stay out of scope.
 - Tests also include the PowerShell offline suite: `pwsh -NoProfile -File scripts/Tests/Test-ReviewAccess.Offline.ps1`.

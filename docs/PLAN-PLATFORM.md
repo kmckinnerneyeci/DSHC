@@ -4,7 +4,7 @@ Goal: move from independent local runs to an Azure-hosted service where each cus
 
 ## Decisions
 - **Sign-in model: attended.** A consultant signs in for each run (browser or device code). Unattended scanning (GDAP or app consent) is a later option, not a dependency.
-- **Base:** build on `external/purview-health-check` (Express web app, scan worker on Azure Container Apps, Storage tables/queue/blobs, Key Vault, Bicep, scan diff, licence map). Port this toolkit's collectors and baseline checks into it rather than running two tools.
+- **Base: `platform/` (decided 11 Nov 2026).** Port ideas from `external/purview-health-check` (scan diff, licence map, Bicep, Container Apps) into it rather than running two tools.
 - **Hard rules unchanged:** read-only against tenants, tenant data stays in Azure storage and never in git, no dollar figures in outputs, toolkit version bump across all scripts and both runners on any script change.
 - **Access: ECI consultants only, all customers.** One Entra ID group of ECI consultants signs in to the app; every member can see every customer. There is no per-customer access control.
 - **Audit trail kept.** Record who imported, collected, exported and changed baselines or customer inputs, and when.
@@ -94,4 +94,4 @@ Phases:
 
 Order: 1, 2, 3, with 4 and 5 in parallel; 6 needs 1 and 2.
 
-Open decision: this plan treats `platform/` as the base. The earlier decision above was to build on `external/purview-health-check`; confirm which one before Phase 1.
+Decided 11 Nov 2026: `platform/` is the base. Phase 1 is done for storage (async `Store` with local and Azure Blob backends, one contract suite, tested against Azurite); the job queue and runner interfaces are still local only.

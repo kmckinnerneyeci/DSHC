@@ -3,6 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "description": "Customer projects, collection package import, tenant snapshot and licensing review",
-  "scripts": { "start": "node server.js", "test": "node --test test/" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "@azure/identity": "^4.5.0",
+    "@azure/storage-blob": "^12.26.0"
+  },
+  "devDependencies": {
+    "azurite": "^3.33.0"
+  }
 }

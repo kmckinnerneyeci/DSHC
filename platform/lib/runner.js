@@ -166,8 +166,8 @@ class Runner {
       child[s].on('data', (c) => { buf += c; const parts = buf.split(/\r?\n/); buf = parts.pop(); for (const l of parts) this.line(job, l, s); });
       child[s].on('end', () => { if (buf) this.line(job, buf, s); });
     }
-    child.on('error', (e) => { this.line(job, `Could not start ${PWSH}: ${e.message}. Install PowerShell 7.2 or later.`, 'stderr'); this.finish(job, -1); });
-    child.on('close', (code) => this.finish(job, code));
+    child.on('error', (e) => { this.line(job, `Could not start ${PWSH}: ${e.message}. Install PowerShell 7.2 or later.`, 'stderr');     this.finish(job, -1).catch(() => {}); });
+        child.on('close', (code) => { this.finish(job, code).catch(() => {}); });
     return this.pub(job, 0);
   }
 
@@ -178,27 +178,28 @@ class Runner {
     if (m && (!job.signIn || job.signIn.code !== m[2])) job.signIn = { url: m[1].replace(/[.,;)]+$/, ''), code: m[2] };
   }
 
-  finish(job, code) {
+  async finish(job, code) {
     if (job.status !== 'running') return;
     job.exitCode = code; job.signIn = null; job.endedAt = new Date().toISOString();
     job.status = job.cancelled ? 'cancelled' : code === 0 ? 'succeeded' : 'failed';
     if (['collect', 'scoped'].includes(job.kind) && job.status !== 'cancelled') {
-      try { job.imported = this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; if (this.onImported && job.imported.some((r) => r.ok)) this.onImported(job.customerId); }
+      try { job.imported = await this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; if (this.onImported && job.imported.some((r) => r.ok)) await this.onImported(job.customerId); }
       catch (e) { this.line(job, `Import failed: ${e.message}`, 'stderr'); }
     }
   }
 
   // Turns the newest export folder into per-area packages for this customer; nothing is kept outside the data folder.
-  importRun(job) {
+  async importRun(job) {
     const dir = latestExport(job.runDir);
     if (!dir) { this.line(job, 'No export folder was produced, so nothing was imported.', 'stderr'); return []; }
-    const customer = this.store.getCustomer(job.customerId);
-    const results = pack(dir, { tenantId: customer.tenantId }).map((p) => {
+    const customer = await this.store.getCustomer(job.customerId);
+    const results = [];
+    for (const p of pack(dir, { tenantId: customer.tenantId })) {
       const errors = pkgLib.validate(p);
-      if (errors.length) return { ok: false, area: p.area, errors };
-      try { this.store.addPackage(customer.id, pkgLib.normalise(p)); return { ok: true, area: p.area, datasets: p.datasets.length }; }
-      catch (e) { return { ok: false, area: p.area, errors: [e.message] }; }
-    });
+      if (errors.length) { results.push({ ok: false, area: p.area, errors }); continue; }
+      try { await this.store.addPackage(customer.id, pkgLib.normalise(p)); results.push({ ok: true, area: p.area, datasets: p.datasets.length }); }
+      catch (e) { results.push({ ok: false, area: p.area, errors: [e.message] }); }
+    }
     for (const r of results) this.line(job, r.ok ? `Imported ${r.area}: ${r.datasets} data sets.` : `Not imported ${r.area}: ${r.errors.join(' ')}`, r.ok ? 'stdout' : 'stderr');
     return results;
   }
