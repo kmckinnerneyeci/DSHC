@@ -6,7 +6,7 @@
     for (const [k, v] of Object.entries(attrs || {})) {
       if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v);
     }
-    for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+    for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
     return e;
   };
   const when = (iso) => iso ? new Date(iso).toLocaleString() : 'never';

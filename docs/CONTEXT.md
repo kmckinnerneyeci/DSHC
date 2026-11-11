@@ -92,3 +92,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **Import accepts review-request zips:** drop the returned `RR-*.zip` on Collection and imports. `platform/lib/unzip.js` and `requestpack.js` turn `request-manifest.json` + `json/<Area>-<Name>.json` into per-area packages for the customer's tenant (checksums verified; `run-log.txt` is skipped because the template writes to it after hashing). Image 0.7.
 
+
+- Fixed Settings page: nested form rows were printed as `[object HTMLLabelElement]` (UI helper now flattens nested arrays). Image 0.8.
+
