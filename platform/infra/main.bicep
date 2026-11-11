@@ -20,8 +20,6 @@ param allowedGroupId string = ''
 
 @description('Entra app registration (client) ID for sign-in. Empty leaves authentication off.')
 param authClientId string = ''
-@secure()
-param authClientSecret string = ''
 
 param tags object = {
   app: 'purview-platform'
@@ -47,7 +45,6 @@ module platform 'resources.bicep' = {
     publicIngress: publicIngress
     allowedGroupId: allowedGroupId
     authClientId: authClientId
-    authClientSecret: authClientSecret
     tags: tags
   }
 }

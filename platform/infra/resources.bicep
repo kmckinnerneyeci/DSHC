@@ -7,10 +7,8 @@ param publicIngress bool
 @description('Entra group object ID allowed to use the app (empty = any signed-in user of the tenant).')
 param allowedGroupId string = ''
 
-@description('Entra app registration (client) ID used for Container Apps sign-in. Empty leaves authentication off.')
+@description('Entra app registration (client) ID used for Container Apps sign-in. Empty leaves authentication off. The client secret is read from the Key Vault secret auth-client-secret, which must exist before deploying.')
 param authClientId string = ''
-@secure()
-param authClientSecret string = ''
 
 var appName = 'ca-purview-platform-${environmentName}'
 param tags object
@@ -171,7 +169,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
       }
-      secrets: empty(authClientId) ? [] : [ { name: 'auth-client-secret', value: authClientSecret } ]
+      secrets: empty(authClientId) ? [] : [ { name: 'auth-client-secret', keyVaultUrl: '${vault.properties.vaultUri}secrets/auth-client-secret', identity: identity.id } ]
       registries: [
         { server: registry.properties.loginServer, identity: identity.id }
       ]

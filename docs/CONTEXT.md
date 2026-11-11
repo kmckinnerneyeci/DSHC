@@ -74,3 +74,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **UI flow change.** Creating a customer now lands on the collection page. The overview has Run collection and Import buttons; Set/Reset baseline moved to the Baseline assessment page. Image not rebuilt yet (hosted POC still runs 0.1).
 
+
+- **Client secret now in Key Vault.** Secret `auth-client-secret` in the platform vault (1 year expiry; rotate with `az ad app credential reset` then `az keyvault secret set`, then restart the revision). The container app reads it through its managed identity, so deploys need no secret parameter (supersedes the earlier `authClientSecret` note). Hosted POC now runs image `0.2` with the new collection and import flow.
+
