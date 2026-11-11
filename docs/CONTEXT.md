@@ -65,3 +65,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **Azure infra deployed (dev).** Resource group `rg-purview-platform-dev` (East US, Brownbear subscription) from `platform/infra`: storage, Key Vault, ACR, Container Apps (internal ingress, placeholder image), Log Analytics, App Insights, managed identity. Not usable by consultants yet: needs hosted mode in `server.js` (bind 0.0.0.0, Host allow-list, Entra sign-in), then image build and `appImage`.
 
+
+- **Hosted mode built (server.js).** PLATFORM_HOSTED=1 binds 0.0.0.0, enforces PLATFORM_ALLOWED_HOSTS, requires the Container Apps Entra identity headers and optionally PLATFORM_ALLOWED_GROUP; /healthz for probes; no API token when hosted. Bicep sets these. **Open:** create the Entra app registration and enable Container Apps authentication (needs the consultants group ID, passed as llowedGroupId), build and push the image (z acr build), set ppImage. Without Easy Auth configured the identity headers are not trustworthy, so keep ingress internal until then. 54 platform tests pass.
+

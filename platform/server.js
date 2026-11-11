@@ -38,7 +38,7 @@ const MAX_BODY = 100 * 1024 * 1024;
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
-function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0 }) {
+function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0, hosted = process.env.PLATFORM_HOSTED === '1', allowedHosts = (process.env.PLATFORM_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), allowedGroup = process.env.PLATFORM_ALLOWED_GROUP || '' }) {
   const store = createStore(dataDir);
   const runner = new Runner(store);
 
@@ -223,14 +223,17 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
 
   const server = http.createServer(async (req, res) => {
     try {
-      const host = (req.headers.host || '').split(':')[0];
-      if (host !== '127.0.0.1' && host !== 'localhost') return send(res, 403, { error: 'Forbidden host.' });
+      if (hosted && req.url === '/healthz') return send(res, 200, { ok: true });
+      const host = (req.headers.host || '').split(':')[0].toLowerCase();
+      const isLocal = host === '127.0.0.1' || host === 'localhost';
+      if (!isLocal && !(hosted && allowedHosts.includes(host))) return send(res, 403, { error: 'Forbidden host.' });
+      if (hosted && !isLocal) { const denied = hostedAuth(req, allowedGroup); if (denied) return send(res, denied.status, { error: denied.error }); }
       const url = new URL(req.url, 'http://127.0.0.1');
       if (url.pathname.startsWith('/api/')) {
         const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
-        if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return send(res, 401, { error: 'Missing or invalid token.' });
+        if (!(hosted && !isLocal) && (given.length !== want.length || !crypto.timingSafeEqual(given, want))) return send(res, 401, { error: 'Missing or invalid token.' });
         return await route(req, res, url);
       }
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
@@ -248,7 +251,18 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       console.error(e); send(res, 500, { error: 'Unexpected error.' });
     }
   });
-  return { server, token, store, listen: () => new Promise((ok) => server.listen(port, '127.0.0.1', () => ok(server.address().port))) };
+  return { server, token, store, listen: () => new Promise((ok) => server.listen(port, hosted ? '0.0.0.0' : '127.0.0.1', () => ok(server.address().port))) };
+}
+
+// Hosted mode relies on Container Apps built-in authentication (Entra), which injects and protects these headers.
+function hostedAuth(req, group) {
+  if (!req.headers['x-ms-client-principal-id']) return { status: 401, error: 'Sign in required.' };
+  if (!group) return null;
+  try {
+    const p = JSON.parse(Buffer.from(String(req.headers['x-ms-client-principal'] || ''), 'base64').toString('utf8'));
+    if ((p.claims || []).some((c) => c.typ === 'groups' && c.val === group)) return null;
+  } catch { /* fall through */ }
+  return { status: 403, error: 'Not a member of the consultants group.' };
 }
 
 function send(res, status, obj) {
@@ -270,6 +284,6 @@ module.exports = { create };
 if (require.main === module) {
   const a = process.argv.slice(2);
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
-  const app = create({ dataDir: opt('--data', process.env.PURVIEW_PLATFORM_DATA || path.join(os.homedir(), 'PurviewPlatformData')), port: Number(opt('--port', 8780)) });
-  app.listen().then((p) => console.log(`Purview platform: http://127.0.0.1:${p}/#token=${app.token}`));
+  const app = create({ dataDir: opt('--data', process.env.PURVIEW_PLATFORM_DATA || path.join(os.homedir(), 'PurviewPlatformData')), port: Number(opt('--port', process.env.PORT || 8780)) });
+  app.listen().then((p) => console.log(process.env.PLATFORM_HOSTED === '1' ? `Purview platform (hosted) on port ${p}` : `Purview platform: http://127.0.0.1:${p}/#token=${app.token}`));
 }
