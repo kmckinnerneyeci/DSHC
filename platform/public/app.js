@@ -40,7 +40,7 @@
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
       const f = Object.fromEntries(new FormData(ev.target));
-      try { const c = await api('POST', '/api/customers', f); location.hash = `#/c/${c.id}`; } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+      try { const c = await api('POST', '/api/customers', f); location.hash = `#/c/${c.id}/collect`; } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } },
       h('h3', null, 'New customer'),
       h('label', { for: 'f-name' }, 'Customer name'), h('input', { id: 'f-name', name: 'name', type: 'text', required: '' }),
@@ -67,12 +67,9 @@
       h('h3', null, a.label), h('div', null, pill(a.state), ' ', a.lastCollected ? h('span', { class: 'muted small' }, `collected ${when(a.lastCollected)}`) : null),
       a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}.`) : h('div', { class: 'small muted' }, `${a.ok} of ${a.total} data sets`),
       a.gaps && a.gaps.length ? h('ul', null, a.gaps.map((g) => h('li', null, `${g.name}: ${g.reason || g.status}`))) : null));
-    const bl = h('button', { class: 'alt', onclick: async () => {
-      try { await api('POST', `/api/customers/${id}/baseline`); overview(id); } catch (e) { out.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
-    } }, c.baseline ? 'Reset baseline to current snapshot' : 'Set current snapshot as baseline');
     setView(h('h2', null, c.name),
       h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'SharePoint admin URL'), c.spoAdminUrl || 'not set'), h('div', null, h('span', null, 'Baseline'), c.baseline ? when(c.baseline.setAt) : 'not set')),
-      h('div', { class: 'row' }, bl, h('a', { href: `#/c/${id}/imports` }, 'Import a collection package')), out,
+      h('div', { class: 'row' }, h('a', { class: 'btn', href: `#/c/${id}/collect` }, 'Run collection'), h('a', { class: 'btn alt', href: `#/c/${id}/imports` }, 'Import a collection package')), out,
       h('h3', null, 'Snapshot by area'), h('p', { class: 'muted small' }, 'Each area is collected separately and can be imported from a different engineer. A missing area means those findings are not assessed, not that they passed.'),
       h('div', { class: 'grid' }, cards));
   }
@@ -139,12 +136,17 @@
         k.status === 'warn' || k.status === 'fail' ? h('div', { class: 'small muted' }, k.recommendation) : null,
         k.learn && k.learn.length ? h('div', { class: 'small' }, k.learn.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `${l.title} `))) : null)) : [h('p', { class: 'muted' }, 'Nothing in this view.')]));
     };
+    const blOut = h('div');
+    const bl = h('button', { class: 'alt', onclick: async () => {
+      try { await api('POST', `/api/customers/${id}/baseline`); assessment(id); } catch (e) { blOut.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    } }, c.baseline ? 'Reset baseline to current snapshot' : 'Set current snapshot as baseline');
     const sel = h('select', { onchange: (e) => { filter = e.target.value; draw(); } },
       [['action', 'Needs attention and gaps'], ['all', 'All checks'], ['pass', 'Meets baseline'], ['unknown', 'Not assessed'], ['beyond', 'Higher tier']].map(([v, t]) => h('option', { value: v }, t)));
     draw();
     setView(h('h2', null, 'Baseline assessment'),
       h('p', { class: 'muted' }, `Target: ${a.tierLabel}. Maturity stage ${a.stage.n} of ${a.stages.length}: ${a.stage.label}. ${a.stage.meaning}.`),
       h('div', { class: 'row' }, a.stages.map((s) => pill(s.n <= a.stage.n ? 'ok' : '', `${s.n}. ${s.label}`))),
+      h('div', { class: 'row' }, bl, h('span', { class: 'muted small' }, c.baseline ? `Baseline set ${when(c.baseline.setAt)}` : 'No baseline set yet. The baseline is the agreed starting point that later runs are compared with.')), blOut,
       h('h3', null, 'By area'),
       h('div', { class: 'grid' }, a.topics.map((t) => h('div', { class: 'card' }, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the baseline${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')))),
       ...(a.coverage || []).flatMap((pr) => [h('h3', null, `Requirement coverage: ${pr.name}`),

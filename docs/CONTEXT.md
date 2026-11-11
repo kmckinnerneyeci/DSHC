@@ -71,3 +71,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **Platform live in POC (dev).** URL `https://ca-purview-platform-dev.delightfulmoss-feb5860d.eastus.azurecontainerapps.io`. Image `purview-platform:0.1` built in ACR (stage a clean context without node_modules, as `az acr build` from the repo root fails on long paths). Public ingress is on, with Container Apps Entra sign-in (app registration `ECI Purview Platform (POC)`, client ID in `main.bicepparam`; secret was passed on the command line at deploy and is not in the repo, rotate within 1 year). Access limited to Entra group `ECI Purview Platform Users (POC)` (ID in `main.bicepparam`). Redeploy needs `--parameters authClientSecret=<secret>` or the secret is blanked. **Verified:** redirect to Microsoft sign-in, `/healthz`. **Not yet verified:** a signed-in session (group claim check), report downloads, collection (pwsh is not in the image, so scans still run only on a consultant machine and are imported).
 
+
+- **UI flow change.** Creating a customer now lands on the collection page. The overview has Run collection and Import buttons; Set/Reset baseline moved to the Baseline assessment page. Image not rebuilt yet (hosted POC still runs 0.1).
+
