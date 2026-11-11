@@ -86,3 +86,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - **Toolkit 2.3:** the review-request template signs in to SharePoint with `-UseSystemBrowser` (WAM threw a native-interop error under PowerShell 7). Re-send the SharePoint request package regenerated from the platform.
 
+
+- Hosted image 0.6 deployed (carries toolkit 2.3). Request packages are named by role and date, so regenerating on the same day reuses the same folder name.
+
