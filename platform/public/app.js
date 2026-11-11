@@ -94,13 +94,22 @@
     const [{ customer: c }, list] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/imports`)]);
     custNav(id, 'imports', c.name);
     const out = h('div');
-    const input = h('input', { type: 'file', accept: '.json,application/json', multiple: '', hidden: '' });
+    const input = h('input', { type: 'file', accept: '.json,.zip,application/json,application/zip', multiple: '', hidden: '' });
     const run = async (files) => {
       out.replaceChildren(h('div', { class: 'msg' }, 'Importing...'));
-      const pkgs = [];
-      for (const f of files) { try { pkgs.push(JSON.parse(await f.text())); } catch { out.replaceChildren(h('div', { class: 'msg bad' }, `${f.name} is not valid JSON.`)); return; } }
+      const pkgs = [], pre = [];
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name)) {
+          const zr = await fetch(`/api/customers/${id}/import`, { method: 'POST', headers: { 'x-platform-token': token(), 'content-type': 'application/zip' }, body: await f.arrayBuffer() });
+          const zj = await zr.json().catch(() => ({}));
+          pre.push(...(zj.results || [{ ok: false, area: f.name, errors: [zj.error || `Request failed (${zr.status})`] }]));
+          continue;
+        }
+        try { pkgs.push(JSON.parse(await f.text())); } catch { out.replaceChildren(h('div', { class: 'msg bad' }, `${f.name} is not valid JSON.`)); return; }
+      }
       try {
-        const r = await api('POST', `/api/customers/${id}/import`, pkgs);
+        const r = pkgs.length ? await api('POST', `/api/customers/${id}/import`, pkgs) : { results: [] };
+        r.results.unshift(...pre);
         out.replaceChildren(...r.results.map((x) => h('div', { class: `msg ${x.ok ? 'ok' : 'bad'}` }, x.ok ? `${x.area}: imported ${x.datasets} data sets.` : `${x.area || 'Package'}: ${x.errors.join(' ')}`)));
         if (r.results.some((x) => x.ok)) setTimeout(() => imports(id), 1500);
       } catch (e) { out.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }

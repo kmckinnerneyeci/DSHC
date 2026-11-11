@@ -29,6 +29,7 @@ const history = require('./lib/history');
 const { execFile } = require('child_process');
 const { Runner, listRequests, accessSummary } = require('./lib/runner');
 const { makeZip } = require('./lib/zip');
+const requestPack = require('./lib/requestpack');
 const materialise = require('./lib/materialise');
 const pyrun = require('./lib/pyrun');
 const brand = require('./lib/brand');
@@ -103,8 +104,12 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (req.method === 'PATCH') return send(res, 200, await store.updateCustomer(r[1], await body(req)));
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/import$/)) && req.method === 'POST') {
-      const raw = await body(req);
-      const list = Array.isArray(raw) ? raw : [raw];
+      let list;
+      if (/zip/i.test(req.headers['content-type'] || '')) {
+        const cust = await store.getCustomer(r[1]); if (!cust) throw httpError(404, 'Customer not found.');
+        try { list = requestPack.fromRequestZip(await rawBody(req), { tenantId: cust.tenantId }); }
+        catch (e) { if (e.status) throw e; return send(res, 422, { results: [{ ok: false, area: 'Package', errors: [e.message] }] }); }
+      } else { const raw = await body(req); list = Array.isArray(raw) ? raw : [raw]; }
       const results = [];
       for (const p of list) {
         const errors = pkgLib.validate(p);
@@ -270,6 +275,14 @@ function send(res, status, obj) {
   const b = JSON.stringify(obj);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
   res.end(b);
+}
+function rawBody(req) {
+  return new Promise((ok, fail) => {
+    const chunks = []; let n = 0;
+    req.on('data', (c) => { n += c.length; if (n > MAX_BODY) { fail(httpError(413, 'Body too large.')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => ok(Buffer.concat(chunks)));
+    req.on('error', fail);
+  });
 }
 function body(req) {
   return new Promise((ok, fail) => {

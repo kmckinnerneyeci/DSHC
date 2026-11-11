@@ -89,3 +89,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - Hosted image 0.6 deployed (carries toolkit 2.3). Request packages are named by role and date, so regenerating on the same day reuses the same folder name.
 
+
+- **Import accepts review-request zips:** drop the returned `RR-*.zip` on Collection and imports. `platform/lib/unzip.js` and `requestpack.js` turn `request-manifest.json` + `json/<Area>-<Name>.json` into per-area packages for the customer's tenant (checksums verified; `run-log.txt` is skipped because the template writes to it after hashing). Image 0.7.
+
