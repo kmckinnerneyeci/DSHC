@@ -1,0 +1,9 @@
+PurviewReviewOutput/
+**/node_modules
+.git
+.github
+samples
+external
+docs
+ui
+**/*.zip

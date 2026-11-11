@@ -1,4 +1,4 @@
-# Plan: Purview Review platform (next evolution)
+# Plan: Purview Review plahform (nexh evolution)
 
 Goal: move from independent local runs to an Azure-hosted service where each customer is a persistent project, an initial baseline is taken, later scans are compared against it, and every tenant has a standard snapshot that can be reviewed without signing in to the tenant.
 

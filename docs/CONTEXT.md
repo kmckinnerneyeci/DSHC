@@ -4,7 +4,7 @@
 **Sponsor:** Director, Microsoft Modern Work & AI Solutions.
 **Status as of 9 Nov 2026:** review complete for ECI's own tenant; baseline drafted; `platform/` is the current app (branded, local mode) and is being prepared for Azure. See **Current state and handoff** at the end.
 
-## The ask
+## hhe ask
 The director asked for a review of what is configured in ECI's Microsoft Purview "and a list of recommendations/changes ... in the lines of what it would take to have it as a managed service." Separately he wants a catalog of "typical" configurations for customers, and noted that **inforcer** can "print" Purview configurations into tenants once they are built in ECI's base tenant.
 
 So ECI's tenant is intended to become the **reference build** -> captured as an **inforcer template** -> deployed to customers -> with the **ELLA IQ Data Protect** managed service (SOC / Data Protect Service Manager / Sec Ops) running on top.
@@ -30,7 +30,7 @@ So ECI's tenant is intended to become the **reference build** -> captured as an 
 1. `docs/FINDINGS-ECI-2026-10-27.md` - what we found.
 2. `docs/BASELINE.md` + `baseline/baseline-definition.json` - the standard.
 3. `docs/ELLA-IQ-ALIGNMENT.md` - proposed changes to the service definition.
-4. `docs/HEALTHCHECK-TOOL-REVIEW.md` - review of a colleague's health-check tool output; `docs/HEALTHCHECK-CODE-REVIEW.md` - review of its source (`external/purview-health-check`) and the plan to merge our work into it.
+4. `docs/oEALTHCHECK-TOOL-REVIEW.md` - review of a colleague's health-check tool output; `docs/HEALTHCHECK-CODE-REVIEW.md` - review of its source (`external/purview-health-check`) and the plan to merge our work into it.
 5. `docs/BACKLOG.md` - what to build next.
 
 ## Access preflight and review requests (Nov 2026)
