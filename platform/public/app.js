@@ -23,38 +23,141 @@
     return j;
   }
 
+  let CUSTS = [];
   function nav(items, active, cust, custHref) {
     const n = $('#nav'); n.replaceChildren();
-    const c = $('#cust'); c.replaceChildren();
-    if (custHref) c.append(h('a', { href: custHref, title: 'Customer overview' }, cust)); else c.textContent = cust || 'Customers';
-    for (const [href, label, key] of items) {
-      if (!href) { n.append(h('div', { class: 'sep' }, label)); continue; }
-      n.append(h('a', { href, class: key === active ? 'active' : '' }, label));
+    const curId = custHref ? custHref.replace('#/c/', '') : null;
+    n.append(h('a', { href: '#/', class: active === 'home' ? 'active' : '' }, 'Overview'));
+    n.append(h('div', { class: 'sep' }, 'Customers'));
+    n.append(h('a', { href: '#/new', class: 'addcust' + (active === 'new' ? ' active' : '') }, '+ Customer'));
+    const list = CUSTS.slice();
+    if (curId && !list.some((c) => c.id === curId)) list.push({ id: curId, name: cust });
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    for (const c of list) {
+      const on = c.id === curId;
+      n.append(h('a', { href: `#/c/${c.id}`, class: 'ctile' + (on && active === 'overview' ? ' active' : on ? ' current' : '') }, c.name));
+      if (on) for (const [href, label, key] of items) if (key !== 'overview') n.append(h('a', { href, class: 'sub' + (key === active ? ' active' : '') }, label));
     }
-    if (custHref) n.append(h('a', { href: '#/', class: 'back' }, 'All customers'));
   }
   const setView = (...kids) => { const v = $('#view'); v.replaceChildren(...kids); v.focus(); window.scrollTo(0, 0); };
   const fail = (e) => setView(h('h2', null, 'Something went wrong'), h('div', { class: 'msg bad' }, e.message), h('p', { class: 'muted' }, 'If you opened this page without the start-up link, restart the server and use the link it prints.'));
 
-  async function customers() {
-    nav([], 'home');
-    const list = await api('GET', '/api/customers');
+  async function newCustomer() {
+    nav([], 'new');
+    const msg = h('div');
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
       const f = Object.fromEntries(new FormData(ev.target));
       try { const c = await api('POST', '/api/customers', f); location.hash = `#/c/${c.id}/collect`; } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } },
-      h('h3', null, 'New customer'),
       h('label', { for: 'f-name' }, 'Customer name'), h('input', { id: 'f-name', name: 'name', type: 'text', required: '' }),
       h('label', { for: 'f-tid' }, 'Tenant ID (GUID)'), h('input', { id: 'f-tid', name: 'tenantId', type: 'text', required: '', pattern: '[0-9a-fA-F-]{36}' }),
       h('label', { for: 'f-spo' }, 'SharePoint admin URL (optional)'), h('input', { id: 'f-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Create customer')));
-    const msg = h('div');
-    form.hidden = list.length > 0;
-    const add = h('button', { type: 'button', class: 'tile add', onclick: () => { form.hidden = !form.hidden; if (!form.hidden) document.getElementById('f-name').focus(); } }, '+ Customer');
-    setView(h('h2', null, 'Customers'),
-      h('div', { class: 'grid tiles' }, list.map((c) => h('a', { class: 'tile', href: `#/c/${c.id}` }, c.name)), add),
-      form, msg);
+    setView(h('h2', null, 'New customer'), form, msg);
+    document.getElementById('f-name').focus();
+  }
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs, ...kids) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+    return e;
+  };
+  const avg = (xs) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+  const sum = (xs, k) => xs.reduce((a, x) => a + (x[k] || 0), 0);
+  const delta = (a, b, goodWhenDown) => {
+    if (a == null || b == null) return null;
+    const d = b - a; if (!d) return h('span', { class: 'muted small' }, 'no change');
+    const good = goodWhenDown ? d < 0 : d > 0;
+    return h('span', { class: 'delta ' + (good ? 'up' : 'down') }, `${d > 0 ? '+' : ''}${d}`);
+  };
+  const kpiBox = (label, from, to, unit, goodWhenDown) => h('div', { class: 'card kpibox' },
+    h('div', { class: 'small muted' }, label),
+    h('div', { class: 'kpibig' }, to == null ? 'n/a' : `${to}${unit || ''}`, ' ', delta(from, to, goodWhenDown)),
+    h('div', { class: 'small muted' }, from == null ? '' : `Baseline ${from}${unit || ''}`));
+
+  function barsChart(groups, series, w, hgt) {
+    const pad = { l: 40, r: 10, t: 14, b: 32 };
+    const max = Math.max(1, ...groups.flatMap((g) => g.values));
+    const s = svg('svg', { viewBox: `0 0 ${w} ${hgt}`, class: 'chart', role: 'img' });
+    const iw = w - pad.l - pad.r, ih = hgt - pad.t - pad.b, gw = iw / groups.length, bw = Math.min(46, gw / (series.length + 1));
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + ih - (ih * i) / 4;
+      s.append(svg('line', { x1: pad.l, x2: w - pad.r, y1: y, y2: y, class: 'grid' }), svg('text', { x: pad.l - 6, y: y + 4, class: 'axis', 'text-anchor': 'end' }, Math.round((max * i) / 4)));
+    }
+    groups.forEach((g, gi) => {
+      const x0 = pad.l + gi * gw + gw / 2 - (bw * series.length) / 2;
+      g.values.forEach((v, si) => {
+        const bh = (ih * v) / max;
+        s.append(svg('rect', { x: x0 + si * bw, y: pad.t + ih - bh, width: bw - 3, height: bh, rx: 3, class: 's' + si }, svg('title', null, `${g.label}: ${series[si]} ${v}`)));
+        s.append(svg('text', { x: x0 + si * bw + (bw - 3) / 2, y: pad.t + ih - bh - 4, class: 'axis', 'text-anchor': 'middle' }, v));
+      });
+      s.append(svg('text', { x: pad.l + gi * gw + gw / 2, y: hgt - 10, class: 'axis', 'text-anchor': 'middle' }, g.label));
+    });
+    return s;
+  }
+  function lineChart(pts, w, hgt) {
+    const pad = { l: 40, r: 14, t: 14, b: 28 };
+    const s = svg('svg', { viewBox: `0 0 ${w} ${hgt}`, class: 'chart', role: 'img' });
+    const iw = w - pad.l - pad.r, ih = hgt - pad.t - pad.b;
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + ih - (ih * i) / 4;
+      s.append(svg('line', { x1: pad.l, x2: w - pad.r, y1: y, y2: y, class: 'grid' }), svg('text', { x: pad.l - 6, y: y + 4, class: 'axis', 'text-anchor': 'end' }, `${i * 25}%`));
+    }
+    const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    const X = (t) => pad.l + (t1 === t0 ? iw / 2 : (iw * (t - t0)) / (t1 - t0)), Y = (v) => pad.t + ih - (ih * v) / 100;
+    s.append(svg('path', { d: pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' '), class: 'line' }));
+    pts.forEach((p) => s.append(svg('circle', { cx: X(p.t), cy: Y(p.v), r: 4, class: 'dot' }, svg('title', null, `${new Date(p.t).toLocaleDateString()}: ${p.v}%`))));
+    s.append(svg('text', { x: pad.l, y: hgt - 8, class: 'axis' }, new Date(t0).toLocaleDateString()), svg('text', { x: w - pad.r, y: hgt - 8, class: 'axis', 'text-anchor': 'end' }, new Date(t1).toLocaleDateString()));
+    return s;
+  }
+  const legend = (items) => h('div', { class: 'legend' }, items.map(([cls, t]) => h('span', null, h('i', { class: cls }), t)));
+
+  async function portfolio() {
+    nav([], 'home');
+    const P = await api('GET', '/api/portfolio');
+    if (!P.length) {
+      return setView(h('h2', null, 'Overview'), h('div', { class: 'card' }, h('p', null, 'No customer has a baseline yet.'),
+        h('p', { class: 'muted' }, 'This page tracks progress for customers with an agreed baseline. Open a customer, import its collection and use Baseline assessment > Set current snapshot as baseline.')));
+    }
+    const bScore = avg(P.map((c) => c.baseline.score).filter((x) => x != null)), cScore = avg(P.map((c) => c.current.score).filter((x) => x != null));
+    const B = (k) => sum(P.map((c) => c.baseline), k), C = (k) => sum(P.map((c) => c.current), k);
+    const kpis = h('div', { class: 'grid kpis' },
+      kpiBox('Average alignment score', bScore, cScore, '%'),
+      kpiBox('High priority findings open', B('High'), C('High'), '', true),
+      kpiBox('All open findings', B('open'), C('open'), '', true),
+      h('div', { class: 'card kpibox' }, h('div', { class: 'small muted' }, 'Findings resolved since baseline'), h('div', { class: 'kpibig' }, sum(P, 'resolved')), h('div', { class: 'small muted' }, `${P.length} customer${P.length === 1 ? '' : 's'} with a baseline`)));
+
+    const bySev = barsChart([{ label: 'High', values: [B('High'), C('High')] }, { label: 'Medium', values: [B('Medium'), C('Medium')] }, { label: 'Low', values: [B('Low'), C('Low')] }], ['Baseline', 'Current'], 460, 240);
+    const perCust = h('div', { class: 'custbars' }, P.map((c) => {
+      const row = (cls, v) => h('div', { class: 'bar' }, h('i', { class: cls, style: `width:${v == null ? 0 : v}%` }), h('span', null, v == null ? 'n/a' : `${v}%`));
+      return h('a', { class: 'crow', href: `#/c/${c.id}/findings` }, h('b', null, c.name), row('s0', c.baseline.score), row('s1', c.current.score));
+    }));
+
+    const times = [...new Set(P.flatMap((c) => c.trend.map((t) => t.at)))].sort();
+    const series = times.map((at) => {
+      const vals = P.map((c) => { const last = c.trend.filter((t) => t.at <= at).pop(); return last ? last.score : c.baseline.score; }).filter((x) => x != null);
+      return { t: new Date(at).getTime(), v: avg(vals) };
+    }).filter((p) => p.v != null);
+    const first = { t: new Date(P.map((c) => c.baselineAt).sort()[0]).getTime(), v: bScore };
+    const line = [first, ...series.filter((p) => p.t > first.t)];
+
+    const tbl = h('div', { class: 'tw' }, h('table', null,
+      h('thead', null, h('tr', null, ['Customer', 'Baseline set', 'Score: baseline', 'Score: current', 'High', 'Medium', 'Low', 'Resolved'].map((t) => h('th', null, t)))),
+      h('tbody', null, P.map((c) => h('tr', null,
+        h('td', null, h('a', { href: `#/c/${c.id}/findings` }, c.name)), h('td', null, new Date(c.baselineAt).toLocaleDateString()),
+        h('td', null, c.baseline.score == null ? 'n/a' : `${c.baseline.score}%`), h('td', null, c.current.score == null ? 'n/a' : `${c.current.score}%`, ' ', delta(c.baseline.score, c.current.score)),
+        ...['High', 'Medium', 'Low'].map((k) => h('td', null, `${c.baseline[k]} > ${c.current[k]}`)), h('td', null, c.resolved))))));
+
+    setView(h('h2', null, 'Overview'), h('p', { class: 'muted' }, 'Progress for customers with an agreed baseline. Baseline is the snapshot set on each customer; current is the latest imported data. Remediation shows as a higher score and fewer open findings.'),
+      kpis,
+      h('div', { class: 'two' },
+        h('div', { class: 'card' }, h('h3', null, 'Open findings by priority'), legend([['s0', 'Baseline'], ['s1', 'Current']]), bySev),
+        h('div', { class: 'card' }, h('h3', null, 'Alignment score by customer'), legend([['s0', 'Baseline'], ['s1', 'Current']]), perCust)),
+      line.length > 1 ? h('div', { class: 'card' }, h('h3', null, 'Average alignment over time'), lineChart(line, 940, 220)) : h('div', { class: 'card muted small' }, 'The over-time chart appears once a customer has an assessment saved after its baseline (points are saved after each import).'),
+      h('h3', null, 'Customers'), tbl);
   }
 
   const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name, `#/c/${id}`);
@@ -417,6 +520,7 @@
 
   async function route() {
     clearInterval(poll);
+    try { CUSTS = await api('GET', '/api/customers?brief=1'); } catch { /* keep the last list */ }
     const p = location.hash.replace(/^#\/?/, '').split('/');
     try {
       if (p[0] === 'c' && p[1]) {
@@ -430,7 +534,8 @@
         if (p[2] === 'imports') return await imports(p[1]);
         return await overview(p[1]);
       }
-      await customers();
+      if (p[0] === 'new') return await newCustomer();
+      await portfolio();
     } catch (e) { fail(e); }
   }
   addEventListener('hashchange', route);

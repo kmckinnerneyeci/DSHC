@@ -57,23 +57,48 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
   const getter = (v) => (area, name) => snapshot.dataFor(v.packages, v.snap, area, name);
+  const baselineListOf = (v) => {
+    const refs = v.customer.baseline && v.customer.baseline.refs;
+    if (!refs || !Object.keys(refs).length) return null;
+    const keep = new Set(Object.values(refs).map((r) => `${r.area}/${r.file}`));
+    const bp = v.packages.filter((p) => keep.has(`${p.area}/${p._file}`));
+    const bsnap = snapshot.build(bp);
+    const bget = (area, name) => snapshot.dataFor(bp, bsnap, area, name);
+    return findingsLib.fromModel(catalogLib.build(v.customer, bget, licensing.review(bget)));
+  };
   // Catalog model plus findings, compared with the previous saved assessment and the agreed baseline.
   const envModel = async (id) => {
     const v = await view(id);
     const get = getter(v);
     const lic = licensing.review(get);
     const model = catalogLib.build(v.customer, get, lic);
-    let baselineItems = null;
-    const refs = v.customer.baseline && v.customer.baseline.refs;
-    if (refs && Object.keys(refs).length) {
-      const keep = new Set(Object.values(refs).map((r) => `${r.area}/${r.file}`));
-      const bp = v.packages.filter((p) => keep.has(`${p.area}/${p._file}`));
-      const bsnap = snapshot.build(bp);
-      const bget = (area, name) => snapshot.dataFor(bp, bsnap, area, name);
-      baselineItems = findingsLib.itemsOf(findingsLib.fromModel(catalogLib.build(v.customer, bget, licensing.review(bget))));
-    }
+    const bl = baselineListOf(v);
+    const baselineItems = bl ? findingsLib.itemsOf(bl) : null;
     const findings = findingsLib.build(model, { records: await store.listAssessments(id), baselineItems });
     return { v, model: { ...model, findings } };
+  };
+  // Portfolio overview: only customers with a baseline, comparing the baseline snapshot with the current one.
+  const point = (list) => {
+    const s = history.summarise(findingsLib.itemsOf(list));
+    const open = list.filter((f) => f.status === 'fail' || f.status === 'warn');
+    const sev = (n) => open.filter((f) => f.severity === n).length;
+    return { score: s.score, pass: s.pass, warn: s.warn, fail: s.fail, unknown: s.unknown, High: sev('High'), Medium: sev('Medium'), Low: sev('Low'), open: open.length };
+  };
+  const portfolio = async () => {
+    const out = [];
+    for (const c of await store.listCustomers()) {
+      if (!c.baseline) continue;
+      try {
+        const v = await view(c.id);
+        const bl = baselineListOf(v);
+        if (!bl) continue;
+        const cur = findingsLib.fromModel(catalogLib.build(v.customer, getter(v), licensing.review(getter(v))));
+        const was = new Map(bl.map((f) => [f.id, f.status]));
+        const resolved = cur.filter((f) => f.status === 'pass' && (was.get(f.id) === 'fail' || was.get(f.id) === 'warn')).length;
+        out.push({ id: c.id, name: c.name, tier: c.tier, baselineAt: c.baseline.setAt, baseline: point(bl), current: point(cur), resolved, trend: history.trend(await store.listAssessments(c.id)).filter((t) => t.score != null && t.at >= c.baseline.setAt) });
+      } catch { /* a customer with unreadable data is left out of the overview */ }
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
   };
   const recordPoint = async (id) => {
     const v = await view(id);
@@ -91,7 +116,9 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     let r;
     if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
+    if (req.method === 'GET' && url.pathname === '/api/portfolio') return send(res, 200, await portfolio());
     if (req.method === 'GET' && url.pathname === '/api/customers') {
+      if (url.searchParams.get('brief')) return send(res, 200, (await store.listCustomers()).map((c) => ({ id: c.id, name: c.name })));
       return send(res, 200, await Promise.all((await store.listCustomers()).map(async (c) => {
         const s = snapshot.build(await store.allPackages(c.id));
         const areas = Object.values(s.areas);
