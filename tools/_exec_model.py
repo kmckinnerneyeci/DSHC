@@ -154,9 +154,11 @@ class Assessment:
     def access(self):
         R = self.L('Tenant-DirectoryRoleMembers')
         if R is not None:
-            ga = {r.get('ObjectId') for r in R if r.get('RoleName') == 'Global Administrator' and r.get('MemberType', 'user') == 'user'
-                  and str(r.get('AssignmentState', 'Active')) == 'Active' and r.get('AccountEnabled') is not False}
-            pim = [r for r in (self.L('Tenant-PimEligibleRoleAssignments') or []) if r.get('RoleName') == 'Global Administrator']
+            def role(r): return r.get('RoleName') or r.get('_Parent') or r.get('roleDisplayName') or ''
+            def is_user(r): return str(r.get('MemberType') or r.get('@odata.type') or 'user').lower().split('.')[-1].lstrip('#') in ('user', '')
+            ga = {r.get('ObjectId') or r.get('id') or r.get('userPrincipalName') for r in R if role(r) == 'Global Administrator' and is_user(r)
+                  and str(r.get('AssignmentState', 'Active')) == 'Active' and r.get('AccountEnabled', r.get('accountEnabled')) is not False}
+            pim = [r for r in (self.L('Tenant-PimEligibleRoleAssignments') or []) if role(r) == 'Global Administrator']
             self.metrics['globalAdmins'] = len(ga)
             self.fact('access', f'{_plural(len(ga), "account")} hold permanent (active) Global Administrator access'
                       + (f'; {_plural(len(pim), "further assignment")} are eligible through Privileged Identity Management.' if pim else '.'))
