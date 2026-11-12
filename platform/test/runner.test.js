@@ -55,3 +55,19 @@ test('api: run endpoint rejects bad actions and reports a missing PowerShell as 
     assert.strictEqual((await call('GET', `/api/customers/${c.id}/jobs`)).body.length, 1);
   } finally { app.server.close(); }
 });
+
+test('app-only runs pass the certificate settings and need consent plus a domain', () => {
+  const c = { name: 'Acme', tenantId: '11111111-1111-1111-1111-111111111111', primaryDomain: 'acme.onmicrosoft.com', collector: { consentedAt: 'x' } };
+  const old = { a: process.env.PLATFORM_COLLECTOR_APP_ID, t: process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT };
+  process.env.PLATFORM_COLLECTOR_APP_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT = 'A'.repeat(40);
+  try {
+    const r = build('collect', c, { appOnly: true }, 'out');
+    assert.equal(r.env.PURVIEW_REVIEW_DOMAIN, 'acme.onmicrosoft.com');
+    assert.equal(r.env.PURVIEW_REVIEW_SIGNIN, undefined);
+    assert.throws(() => build('collect', { ...c, collector: null }, { appOnly: true }, 'out'), /consent/);
+    assert.throws(() => build('collect', { ...c, primaryDomain: '' }, { appOnly: true }, 'out'), /domain/);
+  } finally {
+    for (const [k, v] of [['PLATFORM_COLLECTOR_APP_ID', old.a], ['PLATFORM_COLLECTOR_CERT_THUMBPRINT', old.t]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
+  }
+});

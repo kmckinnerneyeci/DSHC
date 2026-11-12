@@ -109,6 +109,15 @@ function build(kind, customer, p, outRoot) {
   const a = { TenantLabel: label(customer.name), OutputRoot: outRoot };
   const mode = process.env.PLATFORM_HOSTED === '1' ? 'devicecode' : ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
   const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
+  if (p.appOnly === true) {
+    const appId = process.env.PLATFORM_COLLECTOR_APP_ID, thumb = process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT;
+    if (!appId || !thumb) throw httpError(409, 'App-only collection is not configured on this server (collector app ID and certificate thumbprint).');
+    if (!customer.collector) throw httpError(409, 'Connect the tenant first: consent has not been recorded for this customer.');
+    if (!customer.primaryDomain) throw httpError(409, 'Set the customer primary domain in Settings; Exchange and Purview need it for app-only sign-in.');
+    if (!/^[A-Fa-f0-9]{40}$/.test(thumb)) throw httpError(500, 'Collector certificate thumbprint is not valid.');
+    Object.keys(env).forEach((k) => delete env[k]);
+    Object.assign(env, { PURVIEW_REVIEW_APPID: appId, PURVIEW_REVIEW_CERT_THUMBPRINT: thumb, PURVIEW_REVIEW_TENANTID: customer.tenantId, PURVIEW_REVIEW_DOMAIN: customer.primaryDomain });
+  }
   if (kind === 'scoped') {
     // Collects only what the signed-in account can read; the script takes no workload, SharePoint or device-code options.
     if (p.upn) { if (!UPN.test(p.upn)) throw httpError(400, 'Account is not a valid sign-in name.'); a.UserPrincipalName = p.upn; }
@@ -116,7 +125,7 @@ function build(kind, customer, p, outRoot) {
     if (p.activityExplorer === true) { a.IncludeActivityExplorer = true; const d = Number(p.activityDays || 7); a.ActivityExplorerDays = Number.isInteger(d) && d >= 1 && d <= 30 ? d : 7; }
     return { script: 'Start-PurviewReview-AccessScoped.ps1', args: a, env };
   }
-  if (mode === 'devicecode') a.UseDeviceCode = true;
+  if (mode === 'devicecode' && p.appOnly !== true) a.UseDeviceCode = true;
   if (p.workloads !== undefined) {
     if (!Array.isArray(p.workloads) || p.workloads.some((w) => !WORKLOADS.has(w))) throw httpError(400, 'Unknown workload.');
     if (p.workloads.length) a[kind === 'access' ? 'Workload' : 'Phase'] = [...new Set(p.workloads)];

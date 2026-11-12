@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.8
+# ToolkitVersion: 2.9
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -80,7 +80,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.8'
+$expectedVersion = '2.9'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -165,11 +165,11 @@ if ('Graph' -in $runPhases) {
         Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
         # Delegated READ scopes only.
         $scopes = @('Organization.Read.All', 'Directory.Read.All', 'RoleManagement.Read.Directory', 'SharePointTenantSettings.Read.All')
-        $mgParams = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
-        if ($UseDeviceCode) { $mgParams['UseDeviceCode'] = $true }
+        $mgParams = Get-ReviewGraphConnectParameters -Scopes $scopes
+        if ($UseDeviceCode -and -not $mgParams.ContainsKey('ClientId')) { $mgParams['UseDeviceCode'] = $true }
         try { Connect-MgGraph @mgParams }
         catch {
-            if ($UseDeviceCode) { throw }
+            if ($UseDeviceCode -or $mgParams.ContainsKey('ClientId')) { throw }
             Write-ReviewLog "Interactive Graph sign-in failed ($($_.Exception.Message)). Retrying with device code - follow the instructions printed below." -Level Warning
             $mgParams['UseDeviceCode'] = $true
             Connect-MgGraph @mgParams
@@ -212,7 +212,11 @@ if ('Exchange' -in $runPhases) {
 
 # ---------------------------------------------------------------- Phase: SharePoint
 if ('SharePoint' -in $runPhases) {
-    if (-not $SharePointAdminUrl) {
+    if (Get-ReviewAppOnlyConfig) {
+        Write-ReviewLog 'SharePoint phase skipped in app-only mode (SharePoint admin has no certificate sign-in). Graph collects the tenant sharing settings it can.' -Level Warning
+        Add-ReviewManifestEntry -Area 'SharePoint' -Name 'TenantSettings' -Status 'Skipped' -Note 'App-only mode: SharePoint admin needs an interactive sign-in'
+    }
+    elseif (-not $SharePointAdminUrl) {
         Write-ReviewLog 'SharePoint phase skipped - supply -SharePointAdminUrl https://<tenant>-admin.sharepoint.com' -Level Warning
         Add-ReviewManifestEntry -Area 'SharePoint' -Name 'TenantSettings' -Status 'Skipped' -Note 'SharePointAdminUrl not supplied'
     }

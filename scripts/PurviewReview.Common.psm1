@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.8
+# ToolkitVersion: 2.9
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -409,6 +409,26 @@ function Get-ReviewDeviceCodeToken {
     throw 'Device-code sign-in timed out before it was completed.'
 }
 
+function Get-ReviewAppOnlyConfig {
+    <#
+      App-only (certificate) sign-in for the multi-tenant collector app, set by the platform through environment
+      variables so a run needs no interactive sign-in. Returns $null when not configured.
+      SharePoint admin (Connect-SPOService) has no app-only mode and is skipped in this mode.
+    #>
+    [CmdletBinding()] param()
+    if (-not ($env:PURVIEW_REVIEW_APPID -and $env:PURVIEW_REVIEW_CERT_THUMBPRINT -and $env:PURVIEW_REVIEW_TENANTID)) { return $null }
+    [pscustomobject]@{ AppId = $env:PURVIEW_REVIEW_APPID; Thumbprint = $env:PURVIEW_REVIEW_CERT_THUMBPRINT; TenantId = $env:PURVIEW_REVIEW_TENANTID; Domain = $env:PURVIEW_REVIEW_DOMAIN }
+}
+
+function Get-ReviewGraphConnectParameters {
+    <# Connect-MgGraph parameters: certificate app-only when configured, otherwise delegated READ scopes. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string[]]$Scopes)
+    $app = Get-ReviewAppOnlyConfig
+    if ($app) { return @{ ClientId = $app.AppId; TenantId = $app.TenantId; CertificateThumbprint = $app.Thumbprint; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' } }
+    @{ Scopes = $Scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
+}
+
 function Get-ReviewSignInParameters {
     <#
       Adds sign-in options for Connect-ExchangeOnline / Connect-IPPSSession when the run was started from
@@ -422,6 +442,13 @@ function Get-ReviewSignInParameters {
     param([Parameter(Mandatory)][string]$Command, [Parameter(Mandatory)][hashtable]$Parameters)
     $mode = $env:PURVIEW_REVIEW_SIGNIN
     $p = $Parameters.Clone()
+    $app = Get-ReviewAppOnlyConfig
+    if ($app) {
+        if (-not $app.Domain) { throw 'App-only sign-in needs the customer primary domain (PURVIEW_REVIEW_DOMAIN).' }
+        $p.Remove('UserPrincipalName')
+        $p['AppId'] = $app.AppId; $p['CertificateThumbprint'] = $app.Thumbprint; $p['Organization'] = $app.Domain
+        return $p
+    }
     if ($mode -notin 'Browser', 'DeviceCode') { return $p }
     $cmd = Get-Command -Name $Command -ErrorAction SilentlyContinue
     if (-not $cmd) { return $p }
@@ -591,5 +618,5 @@ Add-ReviewModulePath
 
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewAppOnlyConfig, Get-ReviewGraphConnectParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
     ConvertTo-DetectionSummary, ConvertTo-CopilotAuditSummary

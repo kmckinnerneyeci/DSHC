@@ -185,7 +185,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/onboarding$/)) && req.method === 'GET') {
       const c = await store.getCustomer(r[1]); if (!c) throw httpError(404, 'Customer not found.');
       const cfg = onboard.config();
-      return send(res, 200, { configured: !!(cfg.appId && cfg.publicUrl), consentUrl: onboard.consentUrl(c, cfg), roleScript: onboard.roleScript(cfg), roles: onboard.ROLES.map((x) => x.name), consent: c.collector || null });
+      return send(res, 200, { configured: !!(cfg.appId && cfg.publicUrl), appOnlyReady: !!(cfg.appId && process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT && c.collector && c.primaryDomain), consentUrl: onboard.consentUrl(c, cfg), roleScript: onboard.roleScript(cfg), roles: onboard.ROLES.map((x) => x.name), consent: c.collector || null });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/label-help\.html$/)) && req.method === 'GET') {
       const vv = await view(r[1]); const get = getter(vv);

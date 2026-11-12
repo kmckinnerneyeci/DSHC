@@ -4,7 +4,7 @@
 // grants consent and the read roles themselves, so the app holds no write permission anywhere.
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const config = () => ({ appId: process.env.PLATFORM_COLLECTOR_APP_ID || '', publicUrl: (process.env.PLATFORM_PUBLIC_URL || '').replace(/\/+$/, '') });
+const config = () => ({ appId: process.env.PLATFORM_COLLECTOR_APP_ID || '', publicUrl: (process.env.PLATFORM_PUBLIC_URL || (process.env.PLATFORM_HOSTED === '1' ? '' : `http://localhost:${process.env.PORT || 8780}`)).replace(/\/+$/, '') });
 
 function consentUrl(customer, cfg = config()) {
   if (!cfg.appId || !cfg.publicUrl) return null;

@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.8
+# ToolkitVersion: 2.9
 <#
 .SYNOPSIS
     Access preflight: signs in, checks what the signed-in account can read, and predicts which review
@@ -114,11 +114,11 @@ if ('Graph' -in $Workload) {
     try {
         Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
         $scopes = @('Organization.Read.All', 'Directory.Read.All', 'RoleManagement.Read.Directory', 'SharePointTenantSettings.Read.All')
-        $mg = @{ Scopes = $scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
-        if ($UseDeviceCode) { $mg['UseDeviceCode'] = $true }
+        $mg = Get-ReviewGraphConnectParameters -Scopes $scopes
+        if ($UseDeviceCode -and -not $mg.ContainsKey('ClientId')) { $mg['UseDeviceCode'] = $true }
         try { Connect-MgGraph @mg }
         catch {
-            if ($UseDeviceCode) { throw }
+            if ($UseDeviceCode -or $mg.ContainsKey('ClientId')) { throw }
             Write-ReviewLog "Interactive Graph sign-in failed ($($_.Exception.Message)); retrying with device code." -Level Warning
             $mg['UseDeviceCode'] = $true
             Connect-MgGraph @mg
@@ -174,8 +174,11 @@ if ('Exchange' -in $Workload) {
 
 # ---------------------------------------------------------------- SharePoint
 if ('SharePoint' -in $Workload) {
-    if (-not $SharePointAdminUrl) {
-        $session.Workloads['SharePoint'] = @{ Connected = $false; Error = 'Not checked: supply -SharePointAdminUrl https://<tenant>-admin.sharepoint.com' }
+    if (Get-ReviewAppOnlyConfig) {
+        $session.Workloads['SharePoint'] = @{ Connected = $false; Error = 'Not checked: SharePoint admin has no app-only sign-in' }
+    }
+    elseif (-not $SharePointAdminUrl) {
+        $session.Workloads['SharePoint'] = @{ Connected = $false; Error = 'Not checked: supply -SharePointAdminUrl         https://<tenant>-admin.sharepoint.com' }
     }
     else {
         Write-ReviewLog '=== Preflight: SharePoint Online ==='
@@ -250,7 +253,7 @@ $summary = [ordered]@{}
 foreach ($s in 'Ready', 'Partial', 'NotAvailable', 'NotChecked') { $summary[$s] = @($rows | Where-Object Status -eq $s).Count }
 $result = [ordered]@{
     Tool           = 'Test-ReviewAccess'
-    ToolkitVersion = '2.8'
+    ToolkitVersion = '2.9'
     RunAt          = (Get-Date).ToString('s')
     TenantLabel    = $TenantLabel
     Accounts       = $accountInfo
