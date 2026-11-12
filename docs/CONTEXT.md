@@ -52,6 +52,7 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Handoff between Copilot sessions and machines is via the repo only: every change updates this section (rule added 9 Nov 2026).
 - Target is a scaled app in **Azure**; local mode only simulates production. Storage and jobs go behind interfaces chosen by `PLATFORM_BACKEND=local|azure`. Phased plan: `docs/PLAN-PLATFORM.md`.
 - Access: ECI consultants only (Entra sign-in); every consultant sees every customer; no per-customer access control. Keep the audit trail.
+- Hosted collection from the POC container is blocked in tenants whose Conditional Access requires compliant devices or trusted locations (error 53003). Decision (11 Nov 2026): not worth solving in the POC; use request packages from a managed machine. When the app moves to the ECI prod tenant, give it a dedicated outbound IP and add it to the customer tenants' Conditional Access exclusions.
 - **ECI branding** on the app and every export, per `branding/BRAND.md` (official palette and contrast rules, Darker Grotesque + Poppins, official Marketing logos only, sentence case). Single source: `branding/` read by `platform/lib/brand.js` and `tools/_brand.py`. Word uses Arial.
 
 **Open items**
