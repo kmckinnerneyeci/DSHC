@@ -12,7 +12,7 @@ const SECTIONS = [
 const table = (head, rows) => `<div style="overflow:auto"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
 function build() {
-  const bar = `<nav class="bar">${SECTIONS.map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav>`;
+  const bar = `<nav class="bar" role="tablist">${SECTIONS.map(([id, t], i) => `<button role="tab" data-tab="${id}" aria-selected="${i === 0}">${i + 1}. ${t}</button>`).join('')}</nav>`;
 
   const context = diagram({
     w: 1000, h: 520, label: 'System context',
@@ -248,12 +248,17 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['Exchange organisation configuration', 'Some cmdlets return a Microsoft server-side error; collectors should fail fast'],
   ]);
 
-  const body = SECTIONS.map(([id, t], i) => `<section id="${id}"><h2>${i + 1}. ${t}</h2>${S[id]}</section>`).join('');
+  const body = SECTIONS.map(([id, t], i) => `<div class="panel" id="${id}"${i ? ' hidden' : ''}><section><h2>${i + 1}. ${t}</h2>${S[id]}</section></div>`).join('');
+  const script = `
+var IDS=${JSON.stringify(SECTIONS.map((s) => s[0]))};
+function show(id){document.querySelectorAll('.panel').forEach(function(p){p.hidden=p.id!==id});document.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===id)});window.scrollTo(0,0);history.replaceState(null,'','#'+id)}
+document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){show(b.dataset.tab)}});
+if(IDS.indexOf(location.hash.slice(1))>-1)show(location.hash.slice(1));`;
   return page({
     title: 'ECI Purview Review: technical design',
     subtitle: 'Architecture, data flow, hosting and technology stack.',
     meta: 'ECI Confidential. Kevin McKinnerney, Microsoft Purview Principal Consultant.',
-    bar, body, side: true,
+    bar, body, script,
   });
 }
 

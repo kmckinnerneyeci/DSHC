@@ -69,22 +69,27 @@ text.blue{fill:#fff}text.blue.dt-sub{fill:var(--eci-blue-25)}
 .dg-life{stroke:var(--eci-blue-50);stroke-dasharray:3 4}.dg-seq{font-size:12px;fill:var(--fg)}
 .cols{display:grid;gap:18px;grid-template-columns:1fr 1fr}@media(max-width:900px){.cols{grid-template-columns:1fr}}
 footer{padding:20px 6vw;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
-.layout{display:flex;align-items:flex-start;max-width:1500px;margin:0 auto}
-.layout .bar{flex:0 0 230px;flex-direction:column;flex-wrap:nowrap;overflow-x:visible;overflow-y:auto;white-space:normal;position:sticky;top:0;max-height:100vh;padding:18px 12px;border-bottom:0;border-right:1px solid var(--line);background:transparent;gap:2px}
-.layout .bar a{border-radius:var(--radius);padding:8px 12px}
-.layout .bar a:hover,.layout .bar a.on{background:var(--card);border-color:var(--line)}
-.layout main{flex:1;min-width:0;margin:0}
-@media(max-width:800px){.layout{display:block}.layout .bar{position:static;max-height:none;flex-direction:row;overflow-x:auto;white-space:nowrap;border-right:0;border-bottom:1px solid var(--line)}}
-@media print{.bar{display:none}.panel[hidden]{display:block}.hdr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.layout{display:flex;align-items:flex-start}
+.side{flex:0 0 280px;width:280px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--eci-blue);color:#fff;display:flex;flex-direction:column}
+.side .hdr{padding:24px 22px 14px}
+.side .hdr img{height:32px;margin-bottom:16px}
+.side .hdr h1{font-size:1.9rem}.side .hdr p{font-size:.9rem}.side .hdr .meta{font-size:.72rem}
+.side .bar{position:static;flex-direction:column;overflow:visible;white-space:normal;padding:8px 12px 24px;background:transparent;border:0;gap:2px}
+.side .bar a,.side .bar button{color:#fff;text-align:left;border-radius:var(--radius);padding:8px 12px;border:0;border-left:3px solid transparent}
+.side .bar a:hover,.side .bar button:hover{background:rgba(255,255,255,.12)}
+.side .bar button[aria-selected=true]{background:rgba(255,255,255,.16);color:#fff;border-left-color:var(--eci-lime)}
+.content{flex:1;min-width:0}
+.content main{margin:0}
+@media(max-width:800px){.layout{display:block}.side{position:static;width:auto;height:auto}.side .bar{flex-direction:row;overflow-x:auto;white-space:nowrap}}
+@media print{.side .bar{display:none}.side{position:static;height:auto;width:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}.layout{display:block}.panel[hidden]{display:block}}
 `;
 
-function page({ title, subtitle, meta, bar, body, script = '', side = false }) {
-  const content = side ? `<div class="layout">${bar}<main>${body}</main></div>` : `${bar}\n<main>${body}</main>`;
+function page({ title, subtitle, meta, bar, body, script = '' }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>${fontFaceCss({ inline: true })}${CSS}</style></head><body>
-<header class="hdr"><img src="${logoDataUri({ onDark: true })}" alt="${BRAND.company}"><h1>${title}</h1><p>${subtitle}</p><div class="meta">${meta}</div></header>
-${content}
-<footer>${BRAND.confidentiality}. ${BRAND.author}, ${BRAND.authorTitle}. Describes the ECI Purview Review application as built; Microsoft capabilities are described from Microsoft documentation.</footer>
+<style>${fontFaceCss({ inline: true })}${CSS}</style></head><body><div class="layout">
+<aside class="side"><header class="hdr"><img src="${logoDataUri({ onDark: true })}" alt="${BRAND.company}"><h1>${title}</h1><p>${subtitle}</p><div class="meta">${meta}</div></header>${bar}</aside>
+<div class="content"><main>${body}</main>
+<footer>${BRAND.confidentiality}. ${BRAND.author}, ${BRAND.authorTitle}. Describes the ECI Purview Review application as built; Microsoft capabilities are described from Microsoft documentation.</footer></div></div>
 <script>${script}</script></body></html>`;
 }
 
