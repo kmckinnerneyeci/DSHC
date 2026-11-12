@@ -48,24 +48,24 @@
       h('label', { for: 'f-spo' }, 'SharePoint admin URL (optional)'), h('input', { id: 'f-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Create customer')));
     const msg = h('div');
+    form.hidden = list.length > 0;
+    const add = h('button', { type: 'button', class: 'tile add', onclick: () => { form.hidden = !form.hidden; if (!form.hidden) document.getElementById('f-name').focus(); } }, '+ Customer');
     setView(h('h2', null, 'Customers'),
-      list.length ? h('div', { class: 'grid' }, list.map((c) => h('a', { href: `#/c/${c.id}`, style: 'text-decoration:none;color:inherit' }, h('div', { class: 'card' },
-        h('h3', null, c.name), h('div', { class: 'muted small' }, c.tenantId),
-        h('div', { class: 'row' }, pill('current', `${c.coverage.current} current`), pill('partial', `${c.coverage.partial} partial`), pill('missing', `${c.coverage.missing} missing`)),
-        c.baseline ? h('div', { class: 'small muted' }, `Baseline set ${when(c.baseline.setAt)}`) : h('div', { class: 'small muted' }, 'No baseline yet'))))) : h('p', { class: 'muted' }, 'No customers yet. Create the first one below.'),
+      h('div', { class: 'grid tiles' }, list.map((c) => h('a', { class: 'tile', href: `#/c/${c.id}` }, c.name)), add),
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/requests`, 'Review requests', 'requests'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
+  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
     custNav(id, 'overview', c.name);
     const areas = Object.values(s.areas);
     const out = h('div');
-    const cards = areas.map((a) => h('div', { class: `card area ${a.state}` },
-      h('h3', null, a.label), h('div', null, pill(a.state), ' ', a.lastCollected ? h('span', { class: 'muted small' }, `collected ${when(a.lastCollected)}`) : null),
-      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}. `, h('a', { href: `#/c/${id}/requests` }, 'Create the package for this role')) : h('div', { class: 'small muted' }, `${a.ok} of ${a.total} data sets`),
+    const cards = areas.map((a) => h('details', { class: `card area ${a.state}`, open: a.state === 'missing' || a.state === 'failed' ? '' : null },
+      h('summary', null, h('b', null, a.label), ' ', pill(a.state), a.state === 'missing' ? null : h('span', { class: 'muted small' }, ` ${a.ok} of ${a.total} data sets`)),
+      h('div', { class: 'small muted' }, a.lastCollected ? `Collected ${when(a.lastCollected)}` : null),
+      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}. `, h('a', { href: `#/c/${id}/collect/requests` }, 'Create the package for this role')) : null,
       a.gaps && a.gaps.length ? h('ul', null, a.gaps.map((g) => h('li', null, `${g.name}: ${g.reason || g.status}`))) : null));
     setView(h('h2', null, c.name),
       h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'SharePoint admin URL'), c.spoAdminUrl || 'not set'), h('div', null, h('span', null, 'Baseline'), c.baseline ? when(c.baseline.setAt) : 'not set')),
@@ -273,7 +273,7 @@
   }
 
   let poll = null;
-  async function collect(id) {
+  async function collect(id, openRequests) {
     clearInterval(poll);
     const [{ customer: c }, past] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/jobs`)]);
     custNav(id, 'collect', c.name);
@@ -318,7 +318,7 @@
         h('p', { class: 'small muted' }, `Last run ${when(a.runAt)} as ${a.account || 'unknown account'}. ${a.ready} of ${a.total} checks are ready${s.Partial ? `, ${s.Partial} partial` : ''}${s.NotAvailable ? `, ${s.NotAvailable} not available` : ''}.${a.directoryRoles.length ? ` Directory roles: ${a.directoryRoles.join(', ')}.` : ''}`),
         a.gaps.length ? h('div', null, a.gaps.map((g) => h('details', { class: 'card', open: '' }, h('summary', null, h('b', null, `Request from: ${g.role}`), ` (${g.checks.length} checks)`),
           h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Check', 'Service', 'Status', 'Reason'].map((x) => h('th', null, x)))), h('tbody', null, g.checks.map((k) => h('tr', null, h('td', null, k.title), h('td', null, k.workload), h('td', null, k.status), h('td', null, k.reason)))))))),
-          h('a', { class: 'btn', href: `#/c/${id}/requests` }, 'Create request packages for these gaps')) : h('div', { class: 'msg ok' }, 'This account can collect everything checked.'));
+          h('a', { class: 'btn', href: `#/c/${id}/collect/requests` }, 'Create request packages for these gaps')) : h('div', { class: 'msg ok' }, 'This account can collect everything checked.'));
     };
     showAccess();
     // Re-attaches the log, sign-in code and Cancel button to a run, e.g. after navigating away and back.
@@ -344,18 +344,19 @@
       h('p', { class: 'muted' }, 'Run the access check first to see which areas this account can collect, then run the collection. Each run is imported into this customer so later runs can be compared. To collect from a different engineer, use Collection and imports.'),
       form, status, sign, log, out,
       h('h3', null, 'Access check results'), accessBox,
+      h('details', { id: 'request-packages', class: 'card', open: openRequests ? '' : null }, h('summary', null, h('b', null, 'Request packages for an engineer with the right access')), await requestsPanel(id)),
       h('h3', null, 'Runs since the server started'),
       past.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Run', 'Started', 'Result'].map((x) => h('th', null, x)))), h('tbody', null, past.map((p) => h('tr', null, h('td', null, p.title), h('td', null, when(p.startedAt)),
         h('td', null, p.status, ' ', h('button', { type: 'button', class: 'alt', onclick: () => attach(p.id) }, p.status === 'running' ? 'Show' : 'Show log'),
           p.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => cancelRun(p.id) }, 'Cancel') : null)))))) : h('p', { class: 'muted' }, 'None yet.'));
+    if (openRequests) document.getElementById('request-packages').scrollIntoView();
     const live = past.find((p) => p.status === 'running');
     if (live) attach(live.id);
   }
 
-  async function requests(id) {
-    clearInterval(poll);
+  // Request packages: another way to run the collection, shown on the collection page.
+  async function requestsPanel(id) {
     const [{ customer: c, snapshot: snap }, cat, list] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/access-catalog'), api('GET', `/api/customers/${id}/requests`)]);
-    custNav(id, 'requests', c.name);
     const msg = h('div'); const listBox = h('div');
     const src = h('select', { id: 'q-src' }, [['bundles', 'By role (recommended)'], ['preflight', 'Roles with gaps from the latest access check'], ['all', 'Everything requestable'], ['checks', 'Specific checks']].map(([v, t]) => h('option', { value: v }, t)));
     const bundles = h('fieldset', null, h('legend', null, 'Roles'), cat.roleBundles.map((b) => h('label', { class: 'chk', title: b.explanation }, h('input', { type: 'checkbox', name: 'b-' + b.id }), ` ${b.title}`)));
@@ -406,9 +407,9 @@
         wait();
       } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     };
-    setView(h('h2', null, 'Review requests'),
+    return h('div', null,
       h('p', { class: 'muted' }, 'Build a read-only request package for an engineer who has the access this computer does not. The package contains a script that only reads settings and writes the results to a zip file. Send them the zip, then import what they return on Collection and imports.'),
-      missBox, h('h3', null, 'Create a package'), form, msg, h('h3', null, 'Request packages for this customer'), listBox);
+      missBox, h('h4', null, 'Create a package'), form, msg, h('h4', null, 'Request packages for this customer'), listBox);
   }
 
   async function route() {
@@ -416,11 +417,11 @@
     const p = location.hash.replace(/^#\/?/, '').split('/');
     try {
       if (p[0] === 'c' && p[1]) {
-        if (p[2] === 'collect') return await collect(p[1]);
+        if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);
     if (p[2] === 'findings') return await findingsView(p[1]);
         if (p[2] === 'reports') return await reports(p[1]);
-        if (p[2] === 'requests') return await requests(p[1]);
+        if (p[2] === 'requests') { location.hash = `#/c/${p[1]}/collect/requests`; return; }
         if (p[2] === 'settings') return await settings(p[1]);
         if (p[2] === 'licensing') return await licensingView(p[1]);
         if (p[2] === 'imports') return await imports(p[1]);
