@@ -57,6 +57,16 @@ test('findings include checks and capabilities with severity and stable ids', ()
   assert.strictEqual(f.summary.pass + f.summary.warn + f.summary.fail + f.summary.unknown, f.findings.length);
 });
 
+test('standing Global Admin check reads the raw Graph role-member shape', () => {
+  const ga = (n, on = true) => ({ _Parent: 'Global Administrator', '@odata.type': '#microsoft.graph.user', id: `u${n}`, accountEnabled: on });
+  const find = (rows) => findingsLib.build(model(dataset({ 'Tenant/DirectoryRoleMembers': rows }))).findings.find((x) => x.id === 'ADM-GA');
+  const bad = find([1, 2, 3, 4, 5, 6].map((n) => ga(n)).concat(ga(7, false)));
+  assert.strictEqual(bad.status, 'fail');
+  assert.strictEqual(bad.severity, 'High');
+  assert.match(bad.detail, /^6 accounts/);
+  assert.strictEqual(find([ga(1), ga(2), ga(3)]).status, 'pass');
+});
+
 test('findings compare with the previous record and the baseline', () => {
   const m = model(dataset());
   const first = findingsLib.build(m);

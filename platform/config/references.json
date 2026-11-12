@@ -14,6 +14,7 @@
   "AI-DSPM": [{ "title": "Data Security Posture Management", "url": "https://learn.microsoft.com/en-us/purview/data-security-posture-management-learn-about" }],
   "AI-RETENTION": [{ "title": "Retention for Copilot and AI apps", "url": "https://learn.microsoft.com/en-us/purview/retention-policies-copilot" }],
   "RET-LOCK": [{ "title": "Preservation Lock", "url": "https://learn.microsoft.com/en-us/purview/retention-preservation-lock" }],
+  "ADM-GA": [{ "title": "Best practices for Microsoft Entra roles", "url": "https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices" }],
   "AUD-ON": [{ "title": "Turn auditing on or off", "url": "https://learn.microsoft.com/en-us/purview/audit-log-enable-disable" }],
   "AUD-ALERTS": [{ "title": "Alert policies", "url": "https://learn.microsoft.com/en-us/defender-xdr/alert-policies" }],
   "DLP-EXT-EXO": [{ "title": "DLP policy reference (conditions and actions)", "url": "https://learn.microsoft.com/en-us/purview/dlp-policy-reference" }, { "title": "New-DlpComplianceRule", "url": "https://learn.microsoft.com/en-us/powershell/module/exchangepowershell/new-dlpcompliancerule" }],

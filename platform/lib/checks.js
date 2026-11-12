@@ -70,7 +70,7 @@ function copilotCheck(c, key, what) {
   return ['fail', 'No Copilot rule was found for this control.'];
 }
 
-const T = { labels: 'Sensitivity labels', auto: 'Automatic labeling', dlp: 'Data loss prevention', ai: 'Copilot and AI', ret: 'Retention and records', audit: 'Audit and alerts', irm: 'Insider Risk', cc: 'Communication Compliance', share: 'SharePoint sharing' };
+const T = { labels: 'Sensitivity labels', auto: 'Automatic labeling', dlp: 'Data loss prevention', ai: 'Copilot and AI', ret: 'Retention and records', audit: 'Audit and alerts', irm: 'Insider Risk', cc: 'Communication Compliance', share: 'SharePoint sharing', admin: 'Administrative access' };
 
 const CHECKS = [
   { id: 'LBL-PUBLISHED', topic: T.labels, minTier: 1, title: 'Labels are published to users', needs: [['InfoProtection', 'SensitivityLabels'], ['InfoProtection', 'LabelPolicies']],
@@ -268,6 +268,14 @@ const CHECKS = [
     fix: 'Use record labels and disposition review where content must be kept unchanged or reviewed before deletion.',
     run: (c) => { const n = c.d('Lifecycle', 'RetentionLabels').filter((l) => l.IsRecordLabel === true).length; return n ? ['pass', `${n} record labels.`] : ['fail', 'No record labels exist.']; } },
 
+  { id: 'ADM-GA', topic: T.admin, minTier: 1, title: 'Standing Global Administrator access is limited', needs: [['Tenant', 'DirectoryRoleMembers']],
+    fix: 'Move day-to-day administrators to least-privileged roles (for example Compliance Administrator or SharePoint Administrator). Make remaining Global Administrator access eligible and time-bound through Privileged Identity Management, and keep two monitored emergency access accounts.',
+    run: (c) => {
+      const ga = new Set(c.d('Tenant', 'DirectoryRoleMembers').filter((r) => (r.RoleName || r._Parent) === 'Global Administrator' && r.AccountEnabled !== false && r.accountEnabled !== false && /user$/i.test(String(r.MemberType || r['@odata.type'] || 'user'))).map((r) => r.ObjectId || r.id || r.userPrincipalName));
+      if (ga.size >= 5) return ['fail', `${ga.size} accounts hold permanent Global Administrator access. Microsoft recommends fewer than five.`];
+      if (ga.size < 2) return ['warn', `${ga.size} account holds Global Administrator access. Microsoft recommends at least two so the tenant is not locked out.`];
+      return ['pass', `${ga.size} accounts hold permanent Global Administrator access.`];
+    } },
   { id: 'AUD-ON', topic: T.audit, minTier: 1, title: 'The unified audit log is on', needs: [['Exchange', 'AdminAuditLogConfig']],
     fix: 'Turn on the unified audit log. Most investigations and several Purview features depend on it.',
     run: (c) => { const v = (c.d('Exchange', 'AdminAuditLogConfig')[0] || {}).UnifiedAuditLogIngestionEnabled; return v === true ? ['pass', 'On.'] : v === false ? ['fail', 'Off.'] : ['unknown', 'Not present in the collected data.']; } },

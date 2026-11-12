@@ -648,7 +648,7 @@ def align(m, asm):
 
 
 TOPIC_AREA = {'Sensitivity labels': 'ip', 'Automatic labeling': 'ip', 'Data loss prevention': 'dlp', 'Copilot and AI': 'ai', 'Retention and records': 'ret',
-              'Audit and alerts': 'audit', 'Insider Risk': 'risk', 'Communication Compliance': 'risk', 'SharePoint sharing': 'sharing'}
+              'Audit and alerts': 'audit', 'Insider Risk': 'risk', 'Communication Compliance': 'risk', 'SharePoint sharing': 'sharing', 'Administrative access': 'access'}
 
 
 def _reprioritise(m, f):
