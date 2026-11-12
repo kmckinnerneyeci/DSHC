@@ -121,7 +121,7 @@ if ($Combined -and $groups.Count -gt 1) {
 # ---------------------------------------------------------------- write packages
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 $embedFields = 'id', 'title', 'workload', 'command', 'graphUri', 'parameters', 'distributionDetail', 'forEach',
-               'includeProperties', 'excludeProperties', 'hashProperties', 'whereEquals', 'graphScopes', 'activityExplorer'
+               'includeProperties', 'excludeProperties', 'hashProperties', 'whereEquals', 'graphScopes', 'activityExplorer', 'searchOnlySession'
 $templateText = Get-Content -Path $template -Raw -Encoding utf8
 $index = [System.Collections.Generic.List[object]]::new()
 

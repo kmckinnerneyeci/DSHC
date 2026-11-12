@@ -423,7 +423,9 @@ if ('SharePoint' -in $workloads) {
 }
 
 if ('Purview' -in $workloads) {
-    $ippsChecks = @($Checks | Where-Object workload -eq 'Purview')
+    $ippsAll = @($Checks | Where-Object workload -eq 'Purview')
+    $ippsChecks = @($ippsAll | Where-Object { -not $_.searchOnlySession })
+    $ippsSearch = @($ippsAll | Where-Object { $_.searchOnlySession })
     try {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
         Write-RequestLog 'Microsoft Purview (Security & Compliance PowerShell): signing in'
@@ -432,6 +434,16 @@ if ('Purview' -in $workloads) {
     }
     catch { foreach ($c in $ippsChecks | Where-Object { $_.id -notin $results.Id }) { Save-CheckResult $c 'Failed' @() "Purview sign-in failed: $($_.Exception.Message)" } }
     finally { try { Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null } catch { } }
+    if ($ippsSearch.Count -gt 0) {
+        # Compliance security filters are only readable in a search-only session (second sign-in).
+        try {
+            Write-RequestLog 'Microsoft Purview: second sign-in (search-only session) for compliance security filters'
+            Connect-IPPSSession @connect -EnableSearchOnlySession
+            foreach ($c in $ippsSearch) { Invoke-Check $c }
+        }
+        catch { foreach ($c in $ippsSearch | Where-Object { $_.id -notin $results.Id }) { Save-CheckResult $c 'Failed' @() "Purview search-only sign-in failed: $($_.Exception.Message)" } }
+        finally { try { Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null } catch { } }
+    }
 }
 
 # ------------------------------------------------------------------ package
