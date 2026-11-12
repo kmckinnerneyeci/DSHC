@@ -233,7 +233,7 @@
       list.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Area', 'Collected', 'By', 'Toolkit', 'Data sets', 'Failed', 'Imported'].map((x) => h('th', null, x)))), h('tbody', null, list.map((p) => h('tr', null, h('td', null, p.area), h('td', null, when(p.collectedAt)), h('td', null, p.collector), h('td', null, p.toolkitVersion), h('td', null, p.datasets), h('td', null, p.failed), h('td', null, when(p.importedAt))))))) : h('p', { class: 'muted' }, 'Nothing imported yet.'));
   }
 
-  const ST = { pass: ['ok', 'Meets baseline'], warn: ['partial', 'Needs attention'], fail: ['gap', 'Gap'], unknown: ['', 'Not assessed'], beyond: ['', 'Higher tier'] };
+  const ST = { pass: ['ok', 'Meets recommendation'], warn: ['partial', 'Needs attention'], fail: ['gap', 'Gap'], unknown: ['', 'Not assessed'], beyond: ['', 'Higher tier'] };
   const RT = { Aligned: 'ok', Partly: 'partial', Gap: 'gap' };
   const RC = { Covered: 'ok', Partly: 'partial', Gap: 'gap' };
 
@@ -255,14 +255,20 @@
       try { await api('POST', `/api/customers/${id}/baseline`); assessment(id); } catch (e) { blOut.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } }, c.baseline ? 'Reset baseline to current snapshot' : 'Set current snapshot as baseline');
     const sel = h('select', { onchange: (e) => { filter = e.target.value; draw(); } },
-      [['action', 'Needs attention and gaps'], ['all', 'All checks'], ['pass', 'Meets baseline'], ['unknown', 'Not assessed'], ['beyond', 'Higher tier']].map(([v, t]) => h('option', { value: v }, t)));
+      [['action', 'Needs attention and gaps'], ['all', 'All checks'], ['pass', 'Meets recommendation'], ['unknown', 'Not assessed'], ['beyond', 'Higher tier']].map(([v, t]) => h('option', { value: v }, t)));
     draw();
     setView(h('h2', null, 'Baseline assessment'),
       h('p', { class: 'muted' }, `Target: ${a.tierLabel}. Maturity stage ${a.stage.n} of ${a.stages.length}: ${a.stage.label}. ${a.stage.meaning}.`),
       h('div', { class: 'row' }, a.stages.map((s) => pill(s.n <= a.stage.n ? 'ok' : '', `${s.n}. ${s.label}`))),
       h('div', { class: 'row' }, bl, h('span', { class: 'muted small' }, c.baseline ? `Baseline set ${when(c.baseline.setAt)}` : 'No baseline set yet. The baseline is the agreed starting point that later runs are compared with.')), blOut,
       h('h3', null, 'By area'),
-      h('div', { class: 'grid' }, a.topics.map((t) => h('div', { class: 'card' }, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the baseline${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')))),
+      h('div', { class: 'grid' }, a.topics.map((t) => {
+        const ks = a.checks.filter((k) => k.topic === t.topic && k.status !== 'beyond');
+        return h('details', { class: 'card area' }, h('summary', null, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the recommendation${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')),
+          ...ks.map((k) => h('div', { class: 'achk' }, pill(ST[k.status][0], ST[k.status][1]), ' ', h('b', null, k.title),
+            h('div', { class: 'small' }, k.detail),
+            k.status === 'warn' || k.status === 'fail' ? h('div', { class: 'small muted' }, k.recommendation) : null)));
+      })),
       ...(a.coverage || []).flatMap((pr) => [h('h3', null, `Requirement coverage: ${pr.name}`),
         h('p', { class: 'small muted' }, 'Rated from the checks at every tier, so a requirement above the target tier is still judged.'),
         ...pr.requirements.map((r) => h('div', { class: 'card' }, pill(RC[r.rating] || '', r.rating), ' ', h('b', null, r.text), r.optional ? h('span', { class: 'muted small' }, '  Optional') : null,
@@ -318,7 +324,7 @@
         h('p', { class: 'small' }, 'The full review for the technical team, as an interactive report with a tab for each area: findings and priorities, change since the last assessment, the Baseline catalog, label and DLP detail, rollout and licensing. It expands on the Executive report.'),
         h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))),
       h('div', { class: 'card' }, h('h3', null, 'Label help page (sample)'),
-        h('p', { class: 'small' }, 'A sample employee guide, "Which sensitivity label do I use?", built from this customer\'s label set in Settings (recommended labels less any removed, plus customer-specific labels). Review the wording with the customer before publishing it on their intranet.'),
+        h('p', { class: 'small' }, 'A sample employee guide, "Find the right sensitivity label", with a question-by-question wizard and a list of all labels, built from this customer\'s label set in Settings (recommended labels less any removed, plus customer-specific labels). Review the wording with the customer before publishing it on their intranet.'),
         h('div', { class: 'row' }, link('label-help.html', 'Download HTML'))));
   }
 

@@ -12,4 +12,9 @@ test('label help page follows the customer label set from Settings', () => {
   assert.doesNotMatch(html, /<h4>Public/);
   assert.doesNotMatch(html, /Use <em>Public<\/em>/);
   assert.doesNotMatch(html, /<company>/i);
+  const data = JSON.parse(html.match(/<script id="d" type="application\/json">(.*?)<\/script>/s)[1]);
+  assert.ok(data.tree.q1 && data.tree.q5);
+  assert.match(data.leaves.pub.label, /General/);
+  assert.match(data.leaves.pub.note, /Acme Corp/);
+  assert.ok(data.tree.q5.a.some((a) => /Payroll/.test(a[0]) && data.leaves[a[1].slice(2)].label.includes('Payroll')));
 });

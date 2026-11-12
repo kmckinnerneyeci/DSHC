@@ -59,3 +59,4 @@ nav.tabs a.sub{margin-left:14px;padding:5px 12px;font-size:.85rem;font-weight:40
 .crow{display:grid;gap:3px;margin:10px 0;text-decoration:none;color:var(--fg)}.crow:hover b{text-decoration:underline}
 .bar{display:flex;align-items:center;gap:8px;height:16px}.bar i{display:block;height:12px;border-radius:3px;min-width:2px}.bar span{font-size:.75rem;color:var(--muted)}
 .danger-zone{border-color:var(--bad);margin-top:28px}.danger-zone h3{color:var(--bad)}button.danger{background:var(--bad);color:#fff}button.danger:disabled{opacity:.45;cursor:not-allowed}
+.card.area{margin-bottom:0}.card.area summary{cursor:pointer;list-style:none}.card.area summary::-webkit-details-marker{display:none}.card.area[open]{grid-column:1/-1}.achk{border-top:1px solid var(--line);padding:10px 0 2px;margin-top:10px}
