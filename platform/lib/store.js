@@ -151,7 +151,16 @@ function cleanLabelPlan(v) {
     return { name, use: str(a.use, 300), marking: str(a.marking, 200), encryption: str(a.encryption, 200), sharing: str(a.sharing, 300), dlp: str(a.dlp, 300), devices: str(a.devices, 300) };
   });
   if (new Set(added.map((a) => a.name.toLowerCase())).size !== added.length) throw httpError(400, 'Added label names must be unique.');
-  return { removed, added };
+  // What to do with each label the tenant already has: keep, rename, merge into a recommended label, retire, or review.
+  const ACTIONS = ['keep', 'rename', 'merge', 'retire', 'review'];
+  const existing = {};
+  const src = v && v.existing && typeof v.existing === 'object' && !Array.isArray(v.existing) ? v.existing : {};
+  for (const [k, e] of Object.entries(src).slice(0, 150)) {
+    const name = str(k, 200); if (!name || !e) continue;
+    const action = ACTIONS.includes(e.action) ? e.action : 'review';
+    existing[name] = { action, target: str(e.target, 100), note: str(e.note, 300) };
+  }
+  return { removed, added, existing };
 }
 function str(v, max) { return v === undefined || v === null ? '' : String(v).trim().slice(0, max); }
 function cleanUrl(v) {

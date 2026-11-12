@@ -69,3 +69,31 @@ test('label plan is validated and bounded', async () => {
   assert.deepStrictEqual(u.labelPlan.removed, ['Public']);
   assert.strictEqual(u.labelPlan.added[0].evil, undefined);
 });
+
+test('tenant labels list every label with the recommended match and the saved decision', () => {
+  const m = build({ labelPlan: { removed: [], added: [], existing: { 'Confidential - Internal Only': { action: 'merge', target: 'Confidential - <Company> Internal', note: 'Same protection' } } } });
+  const t = (n) => m.labels.tenant.find((x) => x.name === n);
+  assert.strictEqual(t('Public').recommended, 'Public');
+  assert.strictEqual(t('Public').action, 'keep');
+  assert.strictEqual(t('Confidential - Internal Only').action, 'merge');
+  assert.strictEqual(t('Confidential - Internal Only').decided, true);
+  assert.strictEqual(t('Confidential - Acme Secret').recommended, null);
+  assert.strictEqual(t('Confidential - Acme Secret').action, 'review');
+  assert.strictEqual(t('Confidential - Acme Secret').encrypted, true);
+});
+
+test('DLP policy map suggests a next step from mode', () => {
+  const rows = build({}).dlpMap.rows;
+  assert.strictEqual(rows.find((x) => x.name === 'AI sites').state, 'Simulation');
+  assert.match(rows.find((x) => x.name === 'AI sites').next, /audit-only/);
+  assert.strictEqual(rows.find((x) => x.name === 'Credentials block').state, 'On');
+});
+
+test('label plan keeps valid decisions for existing labels and defaults unknown actions to review', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lp-'));
+  const s = new Store(d);
+  const c = await s.createCustomer({ name: 'Acme', tenantId: '11111111-2222-3333-4444-555555555555' });
+  const out = await s.updateCustomer(c.id, { labelPlan: { existing: { Foo: { action: 'retire', note: 'n' }, Bar: { action: 'bogus' } } } });
+  assert.strictEqual(out.labelPlan.existing.Foo.action, 'retire');
+  assert.strictEqual(out.labelPlan.existing.Bar.action, 'review');
+});

@@ -308,7 +308,13 @@
       s.appendChild(l);
     });
     if (M.labels.removed.length) add(s, el('h3', null, 'Baseline labels left out for this customer'), p('Removed when tailoring the recommendation: ' + M.labels.removed.join('; ') + '.'));
-    if (M.labels.extra.length) {
+    if (M.labels.tenant && M.labels.tenant.length) {
+      var AL = { keep: 'Keep', rename: 'Rename', merge: 'Merge into a recommended label', retire: 'Retire', review: 'To review' };
+      add(s, el('h3', null, 'Current labels mapped to recommended labels'), p('Every label found in this tenant, the recommended label it corresponds to, and the agreed action. Actions are set on the customer Settings page; labels not yet decided show To review.', 'sub'));
+      s.appendChild(table(['Current label', 'Matches recommended label', 'Encrypted', 'Action', 'Target and note'], M.labels.tenant.map(function (x) {
+        return [x.name + (x.standard ? ' (Microsoft default)' : ''), x.recommended || 'Not in the recommended set', x.parent ? 'n/a (parent)' : (x.encrypted ? 'Yes' : 'No'), AL[x.action] + (x.decided ? '' : ' (suggested)'), [x.target, x.note].filter(Boolean).join(' - ')];
+      })));
+    } else if (M.labels.extra.length) {
       add(s, el('h3', null, 'Labels in the tenant that are not part of the catalog'), p('These can stay where they serve a real need. Review them for overlap with the recommended set.', 'sub'));
       var u = el('ul'); M.labels.extra.forEach(function (n) { u.appendChild(el('li', null, n)); }); s.appendChild(u);
     }
@@ -333,6 +339,10 @@
         rows: [['Detects', x.detects], ['Recommended response', x.response], ['Matching policies', x.found.length ? x.found.join('; ') : 'None found']] }));
     });
     s.appendChild(l);
+    if (M.dlpMap && M.dlpMap.assessed) {
+      add(s, el('h3', null, 'Current DLP policies mapped to the baseline'), p('Every DLP policy in the tenant, the baseline protection it appears to cover and a suggested next step. Confirm each in the portal before acting.', 'sub'));
+      s.appendChild(table(['Policy', 'State', 'Baseline protection covered', 'Suggested next step'], M.dlpMap.rows.map(function (x) { return [x.name, x.state, x.covers.length ? x.covers.join('; ') : 'None matched', x.next]; })));
+    }
   }
 
   // ---------- Requirement coverage ----------

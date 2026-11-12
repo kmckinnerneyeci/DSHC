@@ -113,7 +113,12 @@ def render(m, path):
     if m['labels'].get('removed'):
         d.heading('Baseline labels left out for this customer', 2)
         d.para('These baseline labels were removed when tailoring the recommendation: ' + '; '.join(m['labels']['removed']) + '.')
-    if m['labels']['extra']:
+    if m['labels'].get('tenant'):
+        AL = {'keep': 'Keep', 'rename': 'Rename', 'merge': 'Merge into a recommended label', 'retire': 'Retire', 'review': 'To review'}
+        d.heading('Current labels mapped to recommended labels', 2)
+        d.para('Every label found in this tenant, the recommended label it corresponds to and the agreed action. Labels not yet decided show To review.')
+        d.table([['Current label', 'Matches recommended label', 'Encrypted', 'Action', 'Target and note']] + [[[(x['name'], {'b': True})], x.get('recommended') or 'Not in the recommended set', 'n/a (parent)' if x.get('parent') else ('Yes' if x.get('encrypted') else 'No'), AL.get(x['action'], x['action']) + ('' if x.get('decided') else ' (suggested)'), ' - '.join(v for v in (x.get('target'), x.get('note')) if v)] for x in m['labels']['tenant']], widths=[1.8, 1.6, 0.8, 1.0, 1.3], font_size=8)
+    elif m['labels']['extra']:
         d.heading('Labels in the tenant that are not part of the catalog', 2)
         for x in m['labels']['extra']:
             d.bullet(x)
@@ -130,6 +135,10 @@ def render(m, path):
         rows.append([[(p['name'], {'b': True})], p['detects'], p['response'], chip(p['status']) if p['inTier'] else chip('Higher level'), '\n'.join(p['found']) or 'None'])
     d.table(rows, widths=[1.1, 1.6, 1.4, 0.8, 1.6], font_size=8)
     d.para([('Policies are matched by name and by the sensitive information types in their rules. A policy that protects the same content under a different name may appear as Not found; confirm against the policy list before acting.', {'i': True, 'color': '5B6470', 'size': 8})])
+    dm = m.get('dlpMap') or {}
+    if dm.get('assessed') and dm.get('rows'):
+        d.heading('Current DLP policies mapped to the baseline', 2)
+        d.table([['Policy', 'State', 'Baseline protection covered', 'Suggested next step']] + [[[(x['name'], {'b': True})], x['state'], '; '.join(x['covers']) or 'None matched', x['next']] for x in dm['rows']], widths=[1.8, 0.8, 1.7, 2.2], font_size=8)
 
     if m.get('coverage'):
         d.heading('Requirement coverage', page_break=True)

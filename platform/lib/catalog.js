@@ -24,7 +24,7 @@ function labelDefs(plan) {
 function labelModel(get, rank, plan) {
   const { defs, removed } = labelDefs(plan);
   const raw = get('InfoProtection', 'SensitivityLabels');
-  if (raw === undefined) return { assessed: false, removed, rows: defs.map((l) => ({ ...l, inTier: minRank(l.tiers) <= rank, status: 'Not assessed' })), extra: [] };
+  if (raw === undefined) return { assessed: false, removed, rows: defs.map((l) => ({ ...l, inTier: minRank(l.tiers) <= rank, status: 'Not assessed' })), extra: [], tenant: [] };
   const labels = arr(raw).filter((l) => !l.Disabled).map((l) => {
     const name = l.DisplayName || l.Name;
     const full = l.ParentLabelDisplayName ? `${l.ParentLabelDisplayName} - ${name}` : name;
@@ -42,7 +42,38 @@ function labelModel(get, rank, plan) {
   const std = new Set(['personal', 'file mfa', 'transcripts']);
   const extra = labels.filter((x) => !used.has(x) && !x.parent).map((x) => x.full)
     .concat(labels.filter((x) => x.parent && !used.has(x) && !defs.some((l) => norm(l.name).split(' - ')[0] === x.norm)).map((x) => x.full));
-  return { assessed: true, removed, rows, extra: [...new Set(extra)].filter((n) => !std.has(norm(n))) };
+  // Every label the tenant holds, with the recommended label it matches and the consultant's decision for it.
+  const matched = new Map(); rows.forEach((r) => { if (r.found) matched.set(norm(r.found), r.name); });
+  const decided = (plan && plan.existing) || {};
+  const tenant = labels.map((x) => {
+    const m = matched.get(x.norm);
+    const isParentOfRec = x.parent && defs.some((l) => norm(l.name).split(' - ')[0] === x.norm);
+    const d = decided[x.full] || null;
+    const stdLabel = std.has(norm(x.full));
+    const suggested = m || isParentOfRec ? 'keep' : 'review';
+    return { name: x.full, parent: x.parent, encrypted: x.encrypted, recommended: m || (isParentOfRec ? 'Parent of a recommended label' : null), standard: stdLabel, action: d ? d.action : suggested, target: d ? d.target : '', note: d ? d.note : '', decided: !!d };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  return { assessed: true, removed, rows, extra: [...new Set(extra)].filter((n) => !std.has(norm(n))), tenant };
+}
+
+// Every DLP policy the tenant holds, with the baseline protection it covers and a suggested next step.
+function dlpPolicyMap(get, protections) {
+  const pol = get('DLP', 'Policies');
+  if (pol === undefined) return { assessed: false, rows: [] };
+  const rows = arr(pol).map((x) => {
+    const name = x.DisplayName || x.Name || '';
+    const md = mode(x);
+    const state = /^enable/i.test(md) ? 'On' : /^test/i.test(md) ? 'Simulation' : 'Off';
+    const covers = protections.filter((p) => p.found.some((f) => f.startsWith(name + ' ('))).map((p) => p.name);
+    let next;
+    if (/\b(test|poc|proof|pilot|demo)\b/i.test(name)) next = 'Remove if it is only a test, after confirming nothing relies on it';
+    else if (state === 'Simulation') next = 'Turn on with audit-only actions so alerts reach the alert console, then agree a warn or block posture';
+    else if (state === 'Off') next = 'Confirm whether it is still needed; remove or turn on';
+    else if (!covers.length) next = 'Review against the baseline; it does not match a baseline protection';
+    else next = 'Keep; check scope and alert routing';
+    return { name, state, covers, next };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  return { assessed: true, rows };
 }
 
 function protectionModel(get, rank) {
@@ -140,6 +171,7 @@ function build(customer, get, licensing, now = Date.now()) {
     topics: assessment.topics,
     checks: assessment.checks,
     coverage: reqLib.coverage(get, customer, licensing, now),
+    dlpMap: dlpPolicyMap(get, protections),
     dlpRules: dlpRuleModel(get),
     volume: volumeModel(get),
     copilotAudit: copilotAuditModel(get),

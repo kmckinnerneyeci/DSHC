@@ -215,7 +215,7 @@
   }
 
   async function settings(id) {
-    const [{ customer: c }, t] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/tiers')]);
+    const [{ customer: c }, t, tl] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/tiers'), api('GET', `/api/customers/${id}/labels`)]);
     custNav(id, 'settings', c.name);
     const msg = h('div');
     const inp = c.inputs || {};
@@ -230,6 +230,19 @@
     (plan.added || []).forEach(addRow);
     const labelBox = h('div', { class: 'card' }, t.labels.map((l) => h('label', { class: 'chk' },
       h('input', { type: 'checkbox', 'data-base': l.name, checked: (plan.removed || []).includes(l.name) ? false : '' }), ` ${l.name} `, h('span', { class: 'muted small' }, `(${l.tiers})`))));
+    // Labels found in the tenant (from imported data) and what to do with each.
+    const ACT = [['keep', 'Keep'], ['rename', 'Rename'], ['merge', 'Merge into a recommended label'], ['retire', 'Retire'], ['review', 'To review']];
+    const tenantBox = h('div', { class: 'card' });
+    if (!tl.assessed) tenantBox.append(h('p', { class: 'muted' }, 'No sensitivity label data has been imported yet. Import an Information protection collection to list the labels this tenant holds.'));
+    else {
+      tenantBox.append(h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Label in the tenant', 'Matches', 'Action', 'Target label', 'Note'].map((x) => h('th', null, x)))),
+        h('tbody', null, tl.tenant.map((x) => h('tr', { 'data-label': x.name },
+          h('td', null, x.name, x.standard ? h('span', { class: 'muted small' }, ' (Microsoft default)') : null), h('td', null, x.recommended || h('span', { class: 'muted' }, 'Not in the recommended set')),
+          h('td', null, h('select', { 'data-e': 'action', 'aria-label': 'Action for ' + x.name }, ACT.map(([v, l]) => h('option', { value: v, selected: v === x.action ? '' : false }, l)))),
+          h('td', null, h('input', { type: 'text', 'data-e': 'target', maxlength: '100', value: x.target, list: 'rec-labels', 'aria-label': 'Target for ' + x.name })),
+          h('td', null, h('input', { type: 'text', 'data-e': 'note', maxlength: '300', value: x.note, 'aria-label': 'Note for ' + x.name }))))))),
+        h('datalist', { id: 'rec-labels' }, tl.recommended.map((n) => h('option', { value: n }))));
+    }
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
       const f = Object.fromEntries(new FormData(ev.target));
@@ -237,6 +250,7 @@
       const labelPlan = {
         removed: [...labelBox.querySelectorAll('input[data-base]')].filter((x) => !x.checked).map((x) => x.dataset.base),
         added: [...addedBox.children].map((r) => Object.fromEntries([...r.querySelectorAll('input[data-k]')].map((x) => [x.dataset.k, x.value]))),
+        existing: Object.fromEntries([...tenantBox.querySelectorAll('tr[data-label]')].map((r) => [r.dataset.label, Object.fromEntries([...r.querySelectorAll('[data-e]')].map((x) => [x.dataset.e, x.value]))])),
       };
       try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, inputs, labelPlan }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } },
@@ -247,6 +261,9 @@
       h('p', { class: 'small muted' }, 'The baseline label set is the starting point. Untick a label to leave it out of this customer\'s recommendation, and add customer-specific labels below. The Baseline Catalog report reflects these choices.'),
       labelBox, addedBox,
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'alt', onclick: () => addRow() }, 'Add a label')),
+      h('h3', null, 'Labels found in this tenant'),
+      h('p', { class: 'small muted' }, 'Listed from the imported collection. Choose what happens to each existing label so the Environment Review shows what exists against what is recommended. Unset labels appear as To review.'),
+      tenantBox,
       h('h3', null, 'Customer inputs'),
       t.inputs.map((d) => [h('label', { for: 'i-' + d.key }, d.label), d.type === 'list'
         ? h('textarea', { id: 'i-' + d.key, name: 'i-' + d.key, rows: '3' }, (inp[d.key] || []).join('\n'))
