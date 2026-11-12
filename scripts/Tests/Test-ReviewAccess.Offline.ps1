@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.3
+# ToolkitVersion: 2.4
 <#
     Offline tests for the access preflight and read-only review requests. No tenant connection.
     Run:  pwsh -NoProfile -File .\scripts\Tests\Test-ReviewAccess.Offline.ps1

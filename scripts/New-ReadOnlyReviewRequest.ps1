@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.3
+# ToolkitVersion: 2.4
 <#
 .SYNOPSIS
     Generates read-only review request packages: a self-contained script plus a plain-language README
@@ -35,6 +35,8 @@ param(
     [string]$ReturnInstructions = 'Send the zip file back to the requester through your organisation''s usual secure file-sharing method.',
     # Include optional, larger inventories (for example the SharePoint site inventory)
     [switch]$IncludeOptional,
+    # One package for everything selected, for an administrator who holds several roles (for example Global Administrator)
+    [switch]$Combined,
     [string]$OutputRoot = (Join-Path (Get-Location) 'ReviewRequests'),
     [string]$CatalogPath = (Join-Path $PSScriptRoot 'access-catalog.json')
 )
@@ -100,6 +102,22 @@ foreach ($b in $catalog.roleBundles) {
     if ($ids.Count -gt 0) { $groups[$b.id] = @($catalog.checks | Where-Object { $ids.Contains($_.id) }) }
 }
 
+# One combined package: all selected checks in a single script, for one administrator holding several roles.
+$bundleOf = @{}
+foreach ($rb in $catalog.roleBundles) { $bundleOf[$rb.id] = $rb }
+if ($Combined -and $groups.Count -gt 1) {
+    $parts = @($groups.Keys | ForEach-Object { $bundleOf[$_] })
+    $merged = [System.Collections.Generic.List[object]]::new()
+    foreach ($g in $groups.Values) { foreach ($c in $g) { if ($c -notin $merged) { $merged.Add($c) } } }
+    $bundleOf['combined'] = [pscustomobject]@{
+        id = 'combined'; title = 'Combined review'
+        explanation = 'This request combines checks that normally need different roles: ' + (($parts | ForEach-Object { $_.title }) -join '; ') + '. It is intended for an administrator who holds all of these roles (a Global Administrator usually does). If you hold only some of them, the checks you cannot read are recorded as failed and the rest still complete.'
+        entraRoles = @($parts.entraRoles | Where-Object { $_ } | Select-Object -Unique)
+        alsoAccepted = @($parts.alsoAccepted | Where-Object { $_ } | Select-Object -Unique)
+    }
+    $groups = [ordered]@{ combined = $merged.ToArray() }
+}
+
 # ---------------------------------------------------------------- write packages
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 $embedFields = 'id', 'title', 'workload', 'command', 'graphUri', 'parameters', 'distributionDetail', 'forEach',
@@ -108,7 +126,7 @@ $templateText = Get-Content -Path $template -Raw -Encoding utf8
 $index = [System.Collections.Generic.List[object]]::new()
 
 foreach ($bundleId in $groups.Keys) {
-    $b        = $catalog.roleBundles | Where-Object id -eq $bundleId
+    $b        = $bundleOf[$bundleId]
     $checks   = $groups[$bundleId]
     $reqId    = 'RR-{0}-{1}-{2}' -f $safeLabel, $bundleId, $today.ToString('yyyyMMdd')
     $folder   = Join-Path $OutputRoot $reqId

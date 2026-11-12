@@ -17,6 +17,7 @@ test('run arguments are validated and built from allowed values only', () => {
   assert.deepStrictEqual(r.args.Bundle, ['global-reader']);
   assert.strictEqual(r.args.IncludeOptional, true);
   assert.strictEqual(build('requests', cust, { source: 'all' }, 'x').args.All, true);
+  assert.strictEqual(build('requests', cust, { source: 'all', combined: true }, 'x').args.Combined, true);
   assert.throws(() => build('requests', cust, { source: 'bundles', bundles: ['nope; calc'] }, 'x'), /Unknown role/);
   assert.throws(() => build('requests', cust, { source: 'checks', checks: [] }, 'x'), /at least one/);
   assert.throws(() => build('requests', cust, { source: 'x' }, 'x'), /Choose what/);

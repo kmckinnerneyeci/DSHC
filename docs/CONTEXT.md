@@ -95,3 +95,6 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 - Fixed Settings page: nested form rows were printed as `[object HTMLLabelElement]` (UI helper now flattens nested arrays). Image 0.8.
 
+
+- **Toolkit 2.4: combined request package.** `New-ReadOnlyReviewRequest.ps1 -Combined` (and a checkbox on Review requests, on by default) merges every selected role's checks into one script/zip, for one administrator holding several roles; checks they cannot read are recorded as failed and the rest complete. Works with By role, access-check gaps, Everything and Specific checks. Re-import the returned zip as usual.
+

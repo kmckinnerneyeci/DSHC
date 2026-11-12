@@ -358,6 +358,7 @@
       h('label', { for: 'q-src' }, 'What to request'), src, bundles, checks,
       h('label', { for: 'q-by' }, 'Requested by'), h('input', { id: 'q-by', name: 'requestedBy', type: 'text', placeholder: 'Kevin McKinnerney, Microsoft Purview Principal Consultant, ECI' }),
       h('label', { for: 'q-ret' }, 'Return instructions'), h('input', { id: 'q-ret', name: 'returnInstructions', type: 'text', placeholder: 'How the customer should send the zip back' }),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'combined', checked: '' }), ' One combined package (a single script covering every selected role, for an administrator who holds several roles)'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'includeOptional' }), ' Include optional checks'),
       h('button', { type: 'button', onclick: () => go() }, 'Create request package'));
     const sync = () => { bundles.hidden = src.value !== 'bundles'; checks.hidden = src.value !== 'checks'; };
@@ -368,7 +369,7 @@
     render(list);
     const go = async () => {
       const f = Object.fromEntries(new FormData(form));
-      const body = { kind: 'requests', source: src.value, requestedBy: f.requestedBy || undefined, returnInstructions: f.returnInstructions || undefined, includeOptional: !!f.includeOptional,
+      const body = { kind: 'requests', source: src.value, requestedBy: f.requestedBy || undefined, returnInstructions: f.returnInstructions || undefined, includeOptional: !!f.includeOptional, combined: !!f.combined,
         bundles: cat.roleBundles.filter((b) => f['b-' + b.id]).map((b) => b.id), checks: cat.checks.filter((k) => f['k-' + k.id]).map((k) => k.id) };
       try {
         const j = await api('POST', `/api/customers/${id}/run`, body);

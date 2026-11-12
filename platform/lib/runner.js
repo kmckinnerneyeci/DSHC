@@ -71,6 +71,7 @@ function buildRequest(customer, p, outRoot) {
   const by = text(p.requestedBy, 'Requested by', 200); if (by) a.RequestedBy = by;
   const ret = text(p.returnInstructions, 'Return instructions', 500); if (ret) a.ReturnInstructions = ret;
   if (p.includeOptional === true) a.IncludeOptional = true;
+  if (p.combined === true) a.Combined = true;
   const pick = (list, known, what) => {
     if (!Array.isArray(list) || !list.length) throw httpError(400, `Choose at least one ${what}.`);
     if (list.some((x) => typeof x !== 'string' || !known.has(x))) throw httpError(400, `Unknown ${what}.`);
