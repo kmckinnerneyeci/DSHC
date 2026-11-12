@@ -70,7 +70,7 @@ function copilotCheck(c, key, what) {
   return ['fail', 'No Copilot rule was found for this control.'];
 }
 
-const T = { labels: 'Sensitivity labels', auto: 'Automatic labeling', dlp: 'Data loss prevention', ai: 'Copilot and AI', ret: 'Retention and records', audit: 'Audit and alerts', irm: 'Insider Risk', cc: 'Communication Compliance', share: 'SharePoint sharing', admin: 'Administrative access' };
+const T = { labels: 'Sensitivity labels', auto: 'Automatic labeling', dlp: 'Data loss prevention', ai: 'Copilot and AI', ret: 'Retention and records', audit: 'Audit and alerts', irm: 'Insider Risk', cc: 'Communication Compliance', share: 'SharePoint sharing', admin: 'Administrative access', edisc: 'eDiscovery' };
 
 const CHECKS = [
   { id: 'LBL-PUBLISHED', topic: T.labels, minTier: 1, title: 'Labels are published to users', needs: [['InfoProtection', 'SensitivityLabels'], ['InfoProtection', 'LabelPolicies']],
@@ -275,6 +275,19 @@ const CHECKS = [
       if (ga.size >= 5) return ['fail', `${ga.size} accounts hold permanent Global Administrator access. Microsoft recommends fewer than five.`];
       if (ga.size < 2) return ['warn', `${ga.size} account holds Global Administrator access. Microsoft recommends at least two so the tenant is not locked out.`];
       return ['pass', `${ga.size} accounts hold permanent Global Administrator access.`];
+    } },
+  { id: 'EDI-ADMINS', topic: T.edisc, minTier: 1, title: 'eDiscovery administrator access is limited', needs: [['eDiscovery', 'CaseAdmins']],
+    fix: 'Keep the eDiscovery Administrator role to a short, named list of people who need to search and hold content, and review it regularly. Use groups only where membership is controlled.',
+    run: (c) => { const a = c.d('eDiscovery', 'CaseAdmins'); return a.length > 5 ? ['warn', `${a.length} eDiscovery administrators can search and place holds on any content.`] : ['pass', `${a.length} eDiscovery administrators.`]; } },
+  { id: 'EDI-HOLDS', topic: T.edisc, minTier: 1, title: 'Legal holds are on and still needed', needs: [['eDiscovery', 'CaseHoldPolicies']],
+    fix: 'Turn on any hold that should be active, and release holds on closed cases so content is not kept longer than the matter requires.',
+    run: (c) => {
+      const holds = c.d('eDiscovery', 'CaseHoldPolicies'); if (!holds.length) return ['pass', 'No case holds are defined.'];
+      const closed = new Set([...c.d('eDiscovery', 'StandardCases'), ...c.d('eDiscovery', 'PremiumCases')].filter((x) => /closed/i.test(str(x.Status))).flatMap((x) => [x.Identity, x.Name, x.Guid, x.DisplayName].filter(Boolean).map(lc)));
+      const off = holds.filter((h) => h.Enabled === false || /disable/i.test(str(h.Mode)));
+      const stale = holds.filter((h) => h.Enabled !== false && closed.has(lc(h.Case || h.CaseId)));
+      if (off.length) return ['warn', `${off.length} of ${holds.length} holds are off: ${names(off)}.`];
+      return stale.length ? ['warn', `${stale.length} holds are still on for closed cases: ${names(stale)}.`] : ['pass', `${holds.length} holds, all on.`];
     } },
   { id: 'AUD-ON', topic: T.audit, minTier: 1, title: 'The unified audit log is on', needs: [['Exchange', 'AdminAuditLogConfig']],
     fix: 'Turn on the unified audit log. Most investigations and several Purview features depend on it.',

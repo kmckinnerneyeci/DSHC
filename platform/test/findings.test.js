@@ -67,6 +67,16 @@ test('standing Global Admin check reads the raw Graph role-member shape', () => 
   assert.strictEqual(find([ga(1), ga(2), ga(3)]).status, 'pass');
 });
 
+test('eDiscovery checks cover administrators and holds', () => {
+  const f = (extra) => findingsLib.build(model(dataset(extra))).findings;
+  const a = f({ 'eDiscovery/CaseAdmins': [{ Name: 'a' }, { Name: 'b' }], 'eDiscovery/CaseHoldPolicies': [] });
+  assert.strictEqual(a.find((x) => x.id === 'EDI-ADMINS').status, 'pass');
+  assert.strictEqual(a.find((x) => x.id === 'EDI-HOLDS').status, 'pass');
+  const b = f({ 'eDiscovery/CaseAdmins': [1, 2, 3, 4, 5, 6].map((n) => ({ Name: `u${n}` })), 'eDiscovery/CaseHoldPolicies': [{ Name: 'H1', Enabled: false }] });
+  assert.strictEqual(b.find((x) => x.id === 'EDI-ADMINS').status, 'warn');
+  assert.strictEqual(b.find((x) => x.id === 'EDI-HOLDS').status, 'warn');
+});
+
 test('findings compare with the previous record and the baseline', () => {
   const m = model(dataset());
   const first = findingsLib.build(m);
