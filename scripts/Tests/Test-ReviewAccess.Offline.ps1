@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.4
+# ToolkitVersion: 2.5
 <#
     Offline tests for the access preflight and read-only review requests. No tenant connection.
     Run:  pwsh -NoProfile -File .\scripts\Tests\Test-ReviewAccess.Offline.ps1
@@ -22,8 +22,8 @@ try {
     Write-Host 'Catalog'
     $catalog = Get-ReviewAccessCatalog
     Assert ($catalog.checks.Count -ge 40) "catalog loads ($($catalog.checks.Count) checks)"
-    Assert (-not ($catalog.checks | Where-Object { $_.dataClass -eq 'Activity' -and $_.requestable })) 'no Activity check is requestable'
-    Assert (-not ($catalog.checks | Where-Object { $_.requestable -and $_.workload -ne 'Graph' -and $_.command -notmatch '^Get-' })) 'every requestable cmdlet check is Get-*'
+    Assert (-not ($catalog.checks | Where-Object { $_.dataClass -eq 'Activity' -and $_.requestable -and -not $_.activityExplorer })) 'only counts-only Activity explorer checks are requestable'
+    Assert (-not ($catalog.checks | Where-Object { $_.requestable -and $_.workload -ne 'Graph' -and $_.command -notmatch '^(Get-|Export-ActivityExplorerData$)' })) 'every requestable cmdlet check is read-only'
 
     Write-Host 'Script parsing'
     $parseErrors = foreach ($f in Get-ChildItem $root -Recurse -Include *.ps1, *.psm1) {
@@ -108,8 +108,8 @@ try {
     $pfPath = Join-Path $tmp 'access-preflight.json'
     $pf | ConvertTo-Json -Depth 4 | Set-Content $pfPath
     $idx2 = @(& $gen -PreflightPath $pfPath -TenantLabel Contoso -OutputRoot (Join-Path $tmp 'pf') 6>$null)
-    $json = Get-Content (Join-Path $idx2[0].Folder 'Invoke-ReadOnlyReviewRequest.ps1') -Raw
-    Assert ($idx2.Count -eq 1 -and $json -match 'eDiscovery-StandardCases' -and $json -notmatch '"DLP-Policies"' -and $json -notmatch 'Audit-ActivityExplorerSummary') 'preflight input requests only requestable gaps'
+    $json = ($idx2 | ForEach-Object { Get-Content (Join-Path $_.Folder 'Invoke-ReadOnlyReviewRequest.ps1') -Raw }) -join "`n"
+    Assert ($json -match 'eDiscovery-StandardCases' -and $json -match 'Audit-ActivityExplorerSummary' -and $json -notmatch '"DLP-Policies"') 'preflight input requests only the gaps'
 
     Write-Host 'Pseudonymisation'
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $idx[0].Folder 'Invoke-ReadOnlyReviewRequest.ps1'), [ref]$null, [ref]$null)
@@ -153,9 +153,9 @@ try {
 
     Write-Host 'Version stamps'
     $stale = Get-ChildItem $root -Recurse -Include *.ps1, *.psm1 | Where-Object {
-        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 2\.1$' -Quiet)
+        -not (Select-String -Path $_.FullName -Pattern '^# ToolkitVersion: 2\.5$' -Quiet)
     }
-    Assert (-not $stale) "every script carries ToolkitVersion 2.1 $(($stale.Name) -join ', ')"
+    Assert (-not $stale) "every script carries ToolkitVersion 2.5 $(($stale.Name) -join ', ')"
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

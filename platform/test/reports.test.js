@@ -81,7 +81,9 @@ test('api: executive report, analysis tools, access and requests', { skip: !hasP
     assert.strictEqual((await fetch(u(`/api/customers/${c.id}/exec-report.html`))).status, 401);
     const html = await fetch(u(`/api/customers/${c.id}/exec-report.html`, `?token=${app.token}`));
     assert.strictEqual(html.status, 200);
-    assert.match(await html.text(), /Executive Review|Acme/);
+    const htmlText = await html.text();
+    assert.match(htmlText, /Executive Review|Acme/);
+    assert.match(htmlText, /baseline requirements for the .* level/);
     const docx = await fetch(u(`/api/customers/${c.id}/exec-report.docx`, `?token=${app.token}`));
     assert.strictEqual(docx.status, 200);
     assert.strictEqual(Buffer.from(await docx.arrayBuffer()).subarray(0, 2).toString(), 'PK');

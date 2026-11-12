@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.4
+# ToolkitVersion: 2.5
 <#
 .SYNOPSIS
     Read-only Microsoft 365 configuration review request: __BUNDLE_TITLE__
@@ -11,9 +11,10 @@
 
     This script READS configuration settings and returns them as JSON files in a zip you can inspect
     before sending. It cannot change anything:
-      * every tenant command is checked against a read-only allow list (Get-* only) before it runs;
+      * every tenant command is checked against a read-only allow list (Get-* only, plus the read-only
+        Export-ActivityExplorerData when Activity explorer checks are requested) before it runs;
       * Microsoft Graph calls are hard-coded to HTTP GET;
-      * no email, files, chats, audit records or activity data are read.
+      * no email, files, chats or audit records are read; Activity explorer checks keep counts only.
     Email addresses, user names, eDiscovery case names and SharePoint site addresses are pseudonymised
     before they are written. The lookup table stays in a separate KEEP-LOCAL folder that is not
     included in the zip.
@@ -57,7 +58,7 @@ __CHECKS_JSON__
 
 # ------------------------------------------------------------------ read-only guard
 function Assert-ReadOnlyCommand([string]$Command) {
-    if ($Command -notmatch '^Get-[A-Za-z0-9]+$') { throw "Blocked: '$Command' is not a read-only Get-* command." }
+    if ($Command -notmatch '^(Get-[A-Za-z0-9]+|Export-ActivityExplorerData)$') { throw "Blocked: '$Command' is not a read-only command." }
 }
 
 function Invoke-RequestRead {
@@ -239,10 +240,84 @@ function Save-CheckResult($Check, [string]$Status, [object[]]$Rows, [string]$Not
     $results.Add([pscustomobject]@{ Id = $Check.id; Title = $Check.title; Service = $Check.workload; Status = $Status; Items = $count; Command = (Get-CheckCommandText $Check); Note = (Protect-Text $Note) })
 }
 
+function Get-RecordValue($Object, [string[]]$Name) {
+    foreach ($n in $Name) {
+        $cur = $Object
+        foreach ($part in $n -split '\.') {
+            if ($null -eq $cur) { break }
+            if ($cur -is [System.Collections.IDictionary]) { $cur = $cur[$part] }
+            else { $p = $cur.PSObject.Properties[$part]; $cur = if ($p) { $p.Value } else { $null } }
+        }
+        if ($null -ne $cur -and "$cur" -ne '') { return $cur }
+    }
+    $null
+}
+
+function Get-RecordNames($Value) {
+    if ($null -eq $Value) { return }
+    if ($Value -is [string]) {
+        $t = $Value.Trim()
+        if ($t -match '^[\[{]') { try { Get-RecordNames ($t | ConvertFrom-Json -Depth 20); return } catch { } }
+        if ($t) { $t }
+        return
+    }
+    if ($Value -is [System.Collections.IEnumerable] -and $Value -isnot [System.Collections.IDictionary]) { foreach ($v in $Value) { Get-RecordNames $v }; return }
+    $n = Get-RecordValue $Value @('SensitiveInfoTypeName', 'SensitiveInformationTypeName', 'LabelName', 'DisplayName', 'Name')
+    if ($n) { "$n" }
+}
+
+function Get-ActivityExplorerSummary($Check) {
+    # Counts only: user and file names in the records are never kept.
+    $days = [int]$Check.activityExplorer.days
+    if (-not $raw.ContainsKey('__activityExplorer')) {
+        $records = [System.Collections.Generic.List[object]]::new()
+        $params = @{ StartTime = (Get-Date).AddDays(-$days).ToString('MM/dd/yyyy HH:mm:ss'); EndTime = (Get-Date).ToString('MM/dd/yyyy HH:mm:ss'); OutputFormat = 'Json'; PageSize = 5000 }
+        $page = 0
+        do {
+            $resp = Invoke-RequestRead -Command 'Export-ActivityExplorerData' -Parameters $params | Select-Object -First 1
+            if ($resp.ResultData) { foreach ($r in @($resp.ResultData | ConvertFrom-Json)) { $records.Add($r) } }
+            $params['PageCookie'] = $resp.WaterMark
+            $page++
+        } while (-not $resp.LastPage -and $resp.WaterMark -and $page -lt 20)
+        $raw['__activityExplorer'] = $records.ToArray()
+    }
+    $records = @($raw['__activityExplorer'])
+    if ($Check.activityExplorer.summary -eq 'detection') {
+        $map = [ordered]@{
+            Policy = @('PolicyName', 'DlpPolicyName', 'PolicyMatchInfo.PolicyName')
+            Rule = @('RuleName', 'DlpRuleName', 'PolicyMatchInfo.RuleName')
+            SensitiveInfoType = @('SensitiveInfoTypeData', 'SensitiveInfoTypes', 'SensitiveInformationTypes', 'SensitiveInfoTypeName')
+            Label = @('SensitivityLabel', 'SensitivityLabelName', 'TargetSensitivityLabel', 'LabelName')
+        }
+        $counts = @{}
+        foreach ($r in $records) {
+            if ($null -eq $r) { continue }
+            $workload = "$(Get-RecordValue $r @('Workload'))"; $activity = "$(Get-RecordValue $r @('Activity'))"
+            $policy = @(Get-RecordNames (Get-RecordValue $r $map.Policy)) | Select-Object -First 1
+            foreach ($kind in $map.Keys) {
+                foreach ($name in @(Get-RecordNames (Get-RecordValue $r $map[$kind]) | Select-Object -Unique)) {
+                    $key = '{0}|{1}|{2}|{3}|{4}' -f $kind, $name, $(if ($kind -eq 'Rule') { $policy } else { '' }), $workload, $activity
+                    $counts[$key] = 1 + [int]$counts[$key]
+                }
+            }
+        }
+        foreach ($k in $counts.Keys) {
+            $p = $k -split '\|', 5
+            [pscustomobject]@{ Kind = $p[0]; Name = $p[1]; Policy = $p[2]; Workload = $p[3]; Activity = $p[4]; Events = $counts[$k] }
+        }
+    }
+    else {
+        $records | Group-Object -Property Activity, Workload | ForEach-Object {
+            [pscustomobject]@{ Activity = $_.Group[0].Activity; Workload = $_.Group[0].Workload; Events = $_.Count }
+        } | Sort-Object Events -Descending
+    }
+}
+
 function Invoke-Check($Check) {
     try {
         $rows = @()
-        if ($Check.workload -eq 'Graph') {
+        if ($Check.activityExplorer) { $rows = @(Get-ActivityExplorerSummary $Check) }
+        elseif ($Check.workload -eq 'Graph') {
             if ($Check.forEach) {
                 $rows = foreach ($item in @($raw[$Check.forEach.source])) {
                     $uri = $Check.graphUri.Replace($Check.forEach.token, "$($item.($Check.forEach.property))")

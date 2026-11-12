@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.4
+# ToolkitVersion: 2.5
 <#
 .SYNOPSIS
     Access catalog helpers for the access preflight (Test-ReviewAccess.ps1) and read-only review
@@ -42,8 +42,8 @@ function Get-ReviewAccessCatalog {
         if ($c.workload -ne 'Graph' -and -not $c.command) { throw "Check $($c.id): command missing" }
         if ($c.bundle -notin @($catalog.roleBundles.id)) { throw "Check $($c.id): unknown bundle '$($c.bundle)'" }
         if ($c.dataClass -notin 'Configuration', 'ConfigurationWithIdentities', 'Activity') { throw "Check $($c.id): unknown dataClass '$($c.dataClass)'" }
-        if ($c.requestable -and $c.dataClass -eq 'Activity') { throw "Check $($c.id): Activity data can never be requestable" }
-        if ($c.requestable -and $c.workload -ne 'Graph' -and $c.command -notmatch '^Get-[A-Za-z0-9]+$') {
+        if ($c.requestable -and $c.dataClass -eq 'Activity' -and -not $c.activityExplorer) { throw "Check $($c.id): Activity data can never be requestable" }
+        if ($c.requestable -and $c.workload -ne 'Graph' -and $c.command -notmatch '^(Get-[A-Za-z0-9]+|Export-ActivityExplorerData)$') {
             throw "Check $($c.id): requestable checks must use a Get-* command"
         }
     }

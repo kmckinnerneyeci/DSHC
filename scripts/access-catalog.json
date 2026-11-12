@@ -425,15 +425,15 @@
     },
     {
       "id": "Audit-ActivityExplorerSummary", "area": "Audit", "title": "Activity explorer summary", "workload": "Purview",
-      "command": "Export-ActivityExplorerData", "optional": true, "bundle": "global-reader", "dataClass": "Activity", "requestable": false,
+      "command": "Export-ActivityExplorerData", "activityExplorer": { "days": 7, "summary": "activity" }, "bundle": "global-reader", "dataClass": "Activity", "requestable": true,
       "usedBy": { "eci": [ "label and DLP activity" ], "phcSection": "", "phcFindings": [ "SHR-10" ] },
-      "why": "Reads user activity records, so it is never part of a review request."
+      "why": "Counts of label and DLP activity by activity type and workload over the last 7 days. Reads Activity explorer records on the machine and keeps only counts; no user names, file names or content leave it."
     },
     {
       "id": "Audit-DlpDetectionSummary", "area": "Audit", "title": "DLP detection volume by policy, rule, classifier and label", "workload": "Purview",
-      "command": "Export-ActivityExplorerData", "optional": true, "bundle": "global-reader", "dataClass": "Activity", "requestable": false,
+      "command": "Export-ActivityExplorerData", "activityExplorer": { "days": 7, "summary": "detection" }, "bundle": "global-reader", "dataClass": "Activity", "requestable": true,
       "usedBy": { "eci": [ "DLP detection volume" ], "phcSection": "", "phcFindings": [] },
-      "why": "Built from the same Activity explorer records; keeps counts and policy, rule, classifier and label names only. Never part of a review request."
+      "why": "Built from the same Activity explorer records; keeps counts and policy, rule, classifier and label names only. Counts only; no user names, file names or content."
     },
     {
       "id": "Audit-CopilotInteractionSample", "area": "Audit", "title": "Copilot interaction audit sample", "workload": "Exchange",

@@ -1,5 +1,5 @@
-#Requires -Version 7.2
-# ToolkitVersion: 2.4
+﻿#Requires -Version 7.2
+# ToolkitVersion: 2.5
 <#
 .SYNOPSIS
     Generates read-only review request packages: a self-contained script plus a plain-language README
@@ -14,7 +14,7 @@
         SHA256.txt                         script hash quoted in the README
     Each generated script is parsed with the PowerShell AST and rejected if it can call anything other
     than Get-* reads, sign-in/sign-out, Graph GET and local file handling.
-    Activity data (audit log, Activity explorer) and full user/mailbox lists are never included.
+    The audit log and full user/mailbox lists are never included. Activity explorer is available as counts only (no user or file names).
 
 .EXAMPLE
     .\New-ReadOnlyReviewRequest.ps1 -PreflightPath .\AccessPreflight\AccessPreflight-Contoso-20261104-101500\access-preflight.json -TenantLabel Contoso
@@ -121,7 +121,7 @@ if ($Combined -and $groups.Count -gt 1) {
 # ---------------------------------------------------------------- write packages
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 $embedFields = 'id', 'title', 'workload', 'command', 'graphUri', 'parameters', 'distributionDetail', 'forEach',
-               'includeProperties', 'excludeProperties', 'hashProperties', 'whereEquals', 'graphScopes'
+               'includeProperties', 'excludeProperties', 'hashProperties', 'whereEquals', 'graphScopes', 'activityExplorer'
 $templateText = Get-Content -Path $template -Raw -Encoding utf8
 $index = [System.Collections.Generic.List[object]]::new()
 
@@ -223,7 +223,7 @@ $($rows -join "`n")
 
 - It does not change, create or remove anything. There are no ``Set-``, ``New-``, ``Remove-``, ``Enable-``, ``Disable-`` or ``Start-`` commands against your tenant, and no Microsoft Graph POST, PATCH or DELETE calls.
 - It does not read email, files, Teams chats, Copilot prompts or responses, or any document content.
-- It does not read audit logs, Activity explorer, alerts, sign-in logs or any user activity.
+- It does not read audit logs, alerts, sign-in logs or individual user activity. If Activity explorer checks are included, only counts by activity, workload, policy, rule and label are kept; user and file names are never saved.
 - It does not read eDiscovery search queries or results, DLP keyword lists or sensitive information type patterns.
 - It does not install software, register applications or create accounts.
 - It does not send anything anywhere. You decide whether to return the results.

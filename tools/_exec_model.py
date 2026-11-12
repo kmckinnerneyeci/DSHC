@@ -614,6 +614,30 @@ def _scenario(s):
             'SecurityPolicyViolation': 'security policy violations', 'RiskyBrowserUsage': 'risky browser usage'}.get(s, re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', s).lower())
 
 
+def align(m, asm):
+    """Make the executive model agree with the baseline assessment (the Environment Review) so both reports give one answer."""
+    f = asm.get('findings') or {}
+    s = f.get('summary') or {}
+    if not s.get('assessed'):
+        return m
+    tier = asm.get('tier') or 'the target'
+    score = s.get('score') or 0
+    rating = 'Aligned' if score >= 85 else 'Partially aligned' if score >= 60 else 'Significant gaps'
+    gaps = [x for x in f.get('findings', []) if x['status'] == 'fail']
+    top = [x for x in gaps if x['severity'] == 'High'] or gaps
+    m['baseline'] = {
+        'tier': tier, 'score': score, 'counts': {k: s.get(k, 0) for k in ('pass', 'warn', 'fail', 'unknown')},
+        'assessed': s['assessed'], 'gaps': [{'topic': x['topic'], 'title': x['title'], 'detail': x['detail']} for x in top[:8]], 'gapTotal': len(gaps),
+    }
+    m['rating'] = rating
+    m['summary'] = (f'{m["customer"]} meets {s.get("pass", 0)} of {s["assessed"]} baseline requirements for the {tier} level ({score}% alignment, counting partial matches at half). '
+                    f'{len(gaps)} requirement{"s are" if len(gaps) != 1 else " is"} not met and {s.get("warn", 0)} need{"" if s.get("warn", 0) != 1 else "s"} improvement. '
+                    'Many Microsoft Purview features are already configured; the gaps are where the configuration does not yet match the agreed design for this level. '
+                    'The Environment Review lists every requirement with its evidence.')
+    m['kpis'] = [{'value': f'{score}%', 'label': f'Alignment to {tier} baseline', 'sub': f'{s.get("pass", 0)} met, {s.get("warn", 0)} to improve, {len(gaps)} not met'}] + m['kpis'][2:]
+    return m
+
+
 def assess(folder, customer=None):
     a = Assessment(folder, customer)
     areas = a.run()

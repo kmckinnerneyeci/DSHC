@@ -175,7 +175,13 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const fmt = r[2];
       const b = await withExport(r[1], async (dir, v) => {
         const out = path.join(dir, 'out');
-        await pyrun.run('build_exec_report.py', [dir, '--out', out, '--format', fmt, '--customer', v.customer.name]);
+        const args = [dir, '--out', out, '--format', fmt, '--customer', v.customer.name];
+        try {
+          const { model } = await envModel(r[1]);
+          fs.writeFileSync(path.join(dir, 'assessment.json'), JSON.stringify({ tier: model.tier, findings: model.findings }));
+          args.push('--assessment', path.join(dir, 'assessment.json'));
+        } catch (e) { /* fall back to the area view */ }
+        await pyrun.run('build_exec_report.py', args);
         return fs.readFileSync(path.join(out, `ExecutiveReport.${fmt}`));
       });
       const type = fmt === 'html' ? 'text/html; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
