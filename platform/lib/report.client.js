@@ -146,12 +146,34 @@
       kpi(F.summary.unknown, 'Not assessed', 'Needs data that was not collected', F.summary.unknown ? 'warn' : ''));
     s.appendChild(k);
     add(s, el('h3', null, 'Alignment over time'), trendSvg(F.trend));
-    add(s, el('h3', null, 'Posture by area'), p('Select an area to see its findings.', 'sub'), areaBars());
+    add(s, box('Posture by area', 'Select an area to see its findings.', areaBars()));
     var top = F.findings.filter(function (f) { return f.severity === 'High' && (f.status === 'fail' || f.status === 'warn'); }).slice(0, 8);
     if (top.length) {
-      add(s, el('h3', null, 'Where to start'), p('The highest priority items. Select a card for the reason, the recommendation and the Microsoft Learn reference.', 'sub'));
-      var l = el('div', { 'class': 'flist' }); top.forEach(function (f) { l.appendChild(findingCard(f)); }); s.appendChild(l);
+      var l = el('div', { 'class': 'flist' }); top.forEach(function (f) { l.appendChild(findingCard(f)); });
+      add(s, box('Where to start', 'The highest priority items. Select a card for the reason, the recommendation and the Microsoft Learn reference.', l));
     }
+    add(s, box('Alignment by area', 'Expand an area to see which checks are aligned and which are not.', areaDetail()));
+  }
+  function box(title, sub, content) {
+    var c = el('div', { 'class': 'card sect' });
+    add(c, el('h3', null, title), p(sub, 'sub'), content);
+    return c;
+  }
+  function areaDetail() {
+    var w = el('div', { 'class': 'adetail' });
+    M.topics.forEach(function (t) {
+      var rows = F.findings.filter(function (f) { return f.topic === t.topic; });
+      var d = el('details', { 'class': 'arow' }), sm = el('summary');
+      add(sm, el('b', null, t.topic), el('span', { 'class': 'sub' }, t.total ? t.pass + ' of ' + t.total + ' aligned' : 'No checks at this level'), chip(t.rating, { pass: 'Aligned', warn: 'Improve', fail: 'Gap', unknown: 'Not assessed' }[t.rating] || t.rating));
+      d.appendChild(sm);
+      var ul = el('ul', { 'class': 'alist' });
+      var o = { fail: 0, warn: 1, unknown: 2, pass: 3 };
+      rows.sort(function (x, y) { return (o[x.status] == null ? 4 : o[x.status]) - (o[y.status] == null ? 4 : o[y.status]); });
+      rows.forEach(function (f) { var li = el('li'); add(li, chip(f.status), el('span', null, f.title)); ul.appendChild(li); });
+      if (!rows.length) ul.appendChild(el('li', null, 'No checks at this level.'));
+      d.appendChild(ul); w.appendChild(d);
+    });
+    return w;
   }
 
   // ---------- Findings ----------
