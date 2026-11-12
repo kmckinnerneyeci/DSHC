@@ -253,7 +253,7 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     title: 'ECI Purview Review: technical design',
     subtitle: 'Architecture, data flow, hosting and technology stack.',
     meta: 'ECI Confidential. Kevin McKinnerney, Microsoft Purview Principal Consultant.',
-    bar, body,
+    bar, body, side: true,
   });
 }
 

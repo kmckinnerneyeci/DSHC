@@ -69,15 +69,21 @@ text.blue{fill:#fff}text.blue.dt-sub{fill:var(--eci-blue-25)}
 .dg-life{stroke:var(--eci-blue-50);stroke-dasharray:3 4}.dg-seq{font-size:12px;fill:var(--fg)}
 .cols{display:grid;gap:18px;grid-template-columns:1fr 1fr}@media(max-width:900px){.cols{grid-template-columns:1fr}}
 footer{padding:20px 6vw;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem}
+.layout{display:flex;align-items:flex-start;max-width:1500px;margin:0 auto}
+.layout .bar{flex:0 0 230px;flex-direction:column;flex-wrap:nowrap;overflow-x:visible;overflow-y:auto;white-space:normal;position:sticky;top:0;max-height:100vh;padding:18px 12px;border-bottom:0;border-right:1px solid var(--line);background:transparent;gap:2px}
+.layout .bar a{border-radius:var(--radius);padding:8px 12px}
+.layout .bar a:hover,.layout .bar a.on{background:var(--card);border-color:var(--line)}
+.layout main{flex:1;min-width:0;margin:0}
+@media(max-width:800px){.layout{display:block}.layout .bar{position:static;max-height:none;flex-direction:row;overflow-x:auto;white-space:nowrap;border-right:0;border-bottom:1px solid var(--line)}}
 @media print{.bar{display:none}.panel[hidden]{display:block}.hdr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;
 
-function page({ title, subtitle, meta, bar, body, script = '' }) {
+function page({ title, subtitle, meta, bar, body, script = '', side = false }) {
+  const content = side ? `<div class="layout">${bar}<main>${body}</main></div>` : `${bar}\n<main>${body}</main>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>${fontFaceCss({ inline: true })}${CSS}</style></head><body>
 <header class="hdr"><img src="${logoDataUri({ onDark: true })}" alt="${BRAND.company}"><h1>${title}</h1><p>${subtitle}</p><div class="meta">${meta}</div></header>
-${bar}
-<main>${body}</main>
+${content}
 <footer>${BRAND.confidentiality}. ${BRAND.author}, ${BRAND.authorTitle}. Describes the ECI Purview Review application as built; Microsoft capabilities are described from Microsoft documentation.</footer>
 <script>${script}</script></body></html>`;
 }
