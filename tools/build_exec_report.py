@@ -51,7 +51,7 @@ nav.tabs button[aria-selected="true"]{background:rgba(255,255,255,.18);color:#ff
 .tools{display:flex;flex-direction:column;gap:8px;margin-top:auto}
 .tools button,.tools a{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:7px 12px;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none;text-align:center}
 .tools button:hover,.tools a:hover{background:rgba(255,255,255,.25)}
-main{padding:24px 32px 60px;max-width:1180px;width:100%}
+main{padding:24px 32px 60px;max-width:none;width:100%}
 @media (max-width:900px){.shell{grid-template-columns:1fr}aside.side{position:static;height:auto}nav.tabs{flex-direction:row;flex-wrap:wrap}nav.tabs button{width:auto;border-left:0;border-bottom:3px solid transparent;border-radius:6px}nav.tabs button[aria-selected="true"]{border-bottom-color:#fff}.tools{flex-direction:row;margin-top:0}}
 button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--brand2);outline-offset:2px}
 section.panel[hidden]{display:none}

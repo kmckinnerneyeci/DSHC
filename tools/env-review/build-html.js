@@ -92,7 +92,7 @@ a{color:var(--brand)}
 nav{display:flex;flex-direction:column;gap:2px;margin:6px 0;font-size:14px}
 nav a{color:rgba(255,255,255,.8);text-decoration:none;font-weight:600;padding:9px 14px;border-left:4px solid transparent;border-radius:0 8px 8px 0}
 nav a:hover{background:rgba(255,255,255,.1);color:#fff}nav a.active{background:rgba(255,255,255,.18);color:#fff;border-left-color:#fff}
-main{padding:24px 32px 60px;max-width:1300px;width:100%}
+main{padding:24px 32px 60px;max-width:none;width:100%}
 html{scroll-behavior:smooth}h2{scroll-margin-top:16px}
 @media(max-width:900px){.shell{display:block}.top{position:static;height:auto}nav{flex-direction:row;flex-wrap:wrap}nav a{border-left:0;border-radius:6px}}
 h2{margin:36px 0 12px;font-size:22px;border-bottom:2px solid var(--brand);padding-bottom:4px}
