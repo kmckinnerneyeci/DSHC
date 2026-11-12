@@ -271,8 +271,17 @@
       })),
       ...(a.coverage || []).flatMap((pr) => [h('h3', null, `Requirement coverage: ${pr.name}`),
         h('p', { class: 'small muted' }, 'Rated from the checks at every tier, so a requirement above the target tier is still judged.'),
-        ...pr.requirements.map((r) => h('div', { class: 'card' }, pill(RC[r.rating] || '', r.rating), ' ', h('b', null, r.text), r.optional ? h('span', { class: 'muted small' }, '  Optional') : null,
-          h('div', { class: 'small muted' }, r.evidence.map((e) => `${e.id}: ${e.detail}`).join(' | ') || 'No automated evidence.')))]),
+        ...pr.requirements.map((r) => {
+          return h('details', { class: 'card req' },
+            h('summary', null, pill(RC[r.rating] || '', r.rating), ' ', h('b', null, r.text), r.optional ? h('span', { class: 'muted small' }, '  Optional') : null),
+            ...(r.evidence.length ? r.evidence.map((e) => h('div', { class: 'achk' },
+              pill(ST[e.status] ? ST[e.status][0] : '', ST[e.status] ? ST[e.status][1] : e.status), ' ', h('b', null, e.title),
+              h('div', { class: 'small' }, e.detail),
+              e.status === 'warn' || e.status === 'fail' ? h('div', { class: 'small' }, h('b', null, 'What is missing: '), e.problem || e.title) : null,
+              e.status === 'warn' || e.status === 'fail' ? h('div', { class: 'small' }, h('b', null, 'Why it matters: '), e.why || 'This control is part of the requirement.') : null,
+              (e.status === 'warn' || e.status === 'fail') && e.recommendation ? h('div', { class: 'small muted' }, h('b', null, 'Recommendation: '), e.recommendation) : null))
+              : [h('div', { class: 'achk small muted' }, 'No automated evidence. Confirm in the portal.')]));
+        })]),
       h('h3', null, 'Checks'), h('p', { class: 'small muted' }, 'A check that needs data that has not been collected is shown as not assessed; it is never counted as passed. Change the target tier or customer inputs in Settings.'),
       h('div', { class: 'row' }, sel), list);
   }

@@ -4,6 +4,8 @@
 // above their target tier.
 const PROFILES = require('../config/requirement-profiles.json');
 const checks = require('./checks');
+const GAP = require('../config/gap-titles.json');
+const FCFG = require('../config/findings.json');
 
 const TOP = checks.TIERS.tiers[checks.TIERS.tiers.length - 1].id;
 
@@ -30,7 +32,10 @@ function coverage(get, customer, lic, now = Date.now()) {
   return PROFILES.profiles.map((p) => {
     const requirements = p.requirements.map((r) => {
       const evidence = [
-        ...(r.checks || []).filter((id) => byId[id]).map((id) => ({ id, title: byId[id].title, status: byId[id].status, detail: byId[id].detail })),
+        ...(r.checks || []).filter((id) => byId[id]).map((id) => {
+          const c = byId[id], g = GAP.checks[id];
+          return { id, title: c.title, status: c.status, detail: c.detail, recommendation: c.recommendation, why: FCFG.topicWhy[c.topic] || '', problem: g && g[c.status] || '' };
+        }),
         ...(r.features || []).map((id) => { const f = feats[id]; return { id, title: f ? f.label : id, ...featureStatus(f) }; }),
       ];
       return { id: r.id, text: r.text, optional: Boolean(r.optional), rating: rate(evidence.map((e) => e.status)), evidence };
