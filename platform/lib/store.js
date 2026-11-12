@@ -34,6 +34,14 @@ class Store {
   async _names(prefix) { try { return fs.readdirSync(path.join(this.root, ...prefix.split('/'))).sort(); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } }
   async _del(key) { fs.rmSync(path.join(this.root, ...key.split('/')), { force: true }); }
 
+  // Removes everything held for the customer: record, packages, assessments and local run output.
+  async _delTree(prefix) { fs.rmSync(path.join(this.root, ...prefix.split('/')), { recursive: true, force: true }); }
+  async deleteCustomer(id) {
+    if (!(await this.getCustomer(id))) throw httpError(404, 'Customer not found.');
+    await this._delTree(this.key(id));
+    fs.rmSync(this.dir(id), { recursive: true, force: true });
+  }
+
   async listCustomers() {
     const out = [];
     for (const n of await this._names('customers')) if (ID.test(n)) { const c = await this.getCustomer(n); if (c) out.push(c); }

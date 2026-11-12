@@ -375,7 +375,16 @@
         ? h('textarea', { id: 'i-' + d.key, name: 'i-' + d.key, rows: '3' }, (inp[d.key] || []).join('\n'))
         : h('input', { id: 'i-' + d.key, name: 'i-' + d.key, type: d.type === 'number' ? 'number' : 'text', value: inp[d.key] != null ? inp[d.key] : '' })]),
       h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Save settings')));
-    setView(h('h2', null, 'Settings'), form, msg);
+    const rmMsg = h('div');
+    const rmIn = h('input', { type: 'text', id: 'rm-confirm', autocomplete: 'off', placeholder: 'REMOVE' });
+    const rmBtn = h('button', { type: 'button', class: 'danger', disabled: '', onclick: async () => {
+      try { await api('DELETE', `/api/customers/${id}`, { confirm: rmIn.value }); location.hash = '#/'; } catch (e) { rmMsg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    } }, 'Remove customer and all data');
+    rmIn.addEventListener('input', () => { rmBtn.disabled = rmIn.value !== 'REMOVE'; });
+    const danger = h('div', { class: 'card danger-zone' }, h('h3', null, 'Remove customer'),
+      h('p', null, `This permanently deletes ${c.name} from the application: the customer record, every imported package, the baseline and the assessment history. It cannot be undone. Reports you already downloaded are not affected.`),
+      h('label', { for: 'rm-confirm' }, 'Type REMOVE to confirm'), rmIn, h('div', { class: 'row' }, rmBtn), rmMsg);
+    setView(h('h2', null, 'Settings'), form, msg, danger);
   }
 
   let poll = null;

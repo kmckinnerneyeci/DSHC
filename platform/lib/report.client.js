@@ -133,7 +133,7 @@
       var c = el('button', { type: 'button', 'class': 'area b-' + tone, 'aria-label': 'Show ' + t.topic + ' findings' });
       add(c, el('div', { 'class': 'an' }, t.topic), el('span', { 'class': 'st s-' + tone }, label), el('div', { 'class': 'ad' }, fact),
         el('div', { 'class': 'ad' }, open.length ? open.length + ' to address, ' + passed + ' of ' + rows.length + ' aligned' : 'No actions identified'));
-      c.addEventListener('click', function () { fs.area = t.topic; fs.st = 'open'; fs.sev = 'All'; fs.q = ''; fs.chg = 'All'; renderFindings(); var tb = document.querySelector('[data-tab=findings]'); if (tb) tb.click(); });
+      c.addEventListener('click', function () { fs.area = t.topic; fs.st = 'All'; fs.sev = 'All'; fs.q = ''; fs.chg = 'All'; renderFindings(); var tb = document.querySelector('[data-tab=findings]'); if (tb) tb.click(); });
       g.appendChild(c);
     });
     return g;
@@ -142,7 +142,7 @@
     var g = el('div', { 'class': 'grid' });
     M.topics.forEach(function (t) {
       var c = el('button', { type: 'button', 'class': 'card areatile', 'aria-label': 'Show ' + t.topic + ' findings' });
-      if (F) c.addEventListener('click', function () { fs.area = t.topic; fs.st = 'open'; fs.sev = 'All'; fs.q = ''; fs.chg = 'All'; renderFindings(); var tb = document.querySelector('[data-tab=findings]'); if (tb) tb.click(); });
+      if (F) c.addEventListener('click', function () { fs.area = t.topic; fs.st = 'All'; fs.sev = 'All'; fs.q = ''; fs.chg = 'All'; renderFindings(); var tb = document.querySelector('[data-tab=findings]'); if (tb) tb.click(); });
       var pct = t.total ? Math.round(100 * t.pass / t.total) : 0;
       add(c, el('b', null, t.topic), p(t.total ? t.pass + ' of ' + t.total + ' checks aligned' + (t.unknown ? ', ' + t.unknown + ' not assessed' : '') : 'No checks at this level', 'sub'));
       var b = el('div', { 'class': 'bar' }); var i = el('i'); i.style.width = pct + '%'; b.appendChild(i); c.appendChild(b);
@@ -202,7 +202,7 @@
   }
 
   // ---------- Findings ----------
-  var fs = { q: '', sev: 'All', st: 'open', area: 'All', chg: 'All' };
+  var fs = { q: '', sev: 'All', st: 'All', area: 'All', chg: 'All' };
   function sel(label, key, opts, after) {
     var l = el('label', null, label + ' '), s = el('select');
     opts.forEach(function (o) { var op = el('option', { value: o[0] }, o[1]); if (o[0] === fs[key]) op.selected = true; s.appendChild(op); });
@@ -241,10 +241,11 @@
       });
       count.textContent = rows.length + ' of ' + F.findings.length + ' findings shown';
       if (!rows.length) { out.appendChild(p('No findings match these filters.', 'empty')); return; }
-      ['High', 'Medium', 'Low'].forEach(function (sev) {
-        var g = rows.filter(function (f) { return f.severity === sev; });
+      [['High', 'High priority'], ['Medium', 'Medium priority'], ['Low', 'Low priority'], ['None', 'In place or not assessed']].forEach(function (grp) {
+        var sev = grp[0];
+        var g = rows.filter(function (f) { return sev === 'None' ? ['High', 'Medium', 'Low'].indexOf(f.severity) < 0 : f.severity === sev; });
         if (!g.length) return;
-        out.appendChild(el('div', { 'class': 'parent-group' }, sev + ' priority (' + g.length + ')'));
+        out.appendChild(el('div', { 'class': 'parent-group' }, grp[1] + ' (' + g.length + ')'));
         var l = el('div', { 'class': 'flist' }); g.forEach(function (f) { l.appendChild(findingCard(f)); }); out.appendChild(l);
       });
     }

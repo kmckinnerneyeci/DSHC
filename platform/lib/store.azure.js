@@ -55,6 +55,10 @@ class AzureStore extends Store {
     for await (const item of c.listBlobsByHierarchy('/', { prefix: p })) out.push(item.name.slice(p.length).replace(/\/$/, ''));
     return out.sort();
   }
+  async _delTree(prefix) {
+    const c = await this.container();
+    for await (const item of c.listBlobsFlat({ prefix: `${prefix}/` })) await c.getBlockBlobClient(item.name).deleteIfExists();
+  }
   async _del(key) {
     const c = await this.container();
     await c.getBlockBlobClient(key).deleteIfExists();

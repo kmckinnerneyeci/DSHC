@@ -25,6 +25,7 @@ function fakeContainer() {
       uploadData: async (buf) => { blobs.set(key, Buffer.from(buf)); },
       deleteIfExists: async () => { blobs.delete(key); },
     }),
+    async *listBlobsFlat({ prefix }) { for (const k of [...blobs.keys()].sort()) if (k.startsWith(prefix)) yield { name: k }; },
     async *listBlobsByHierarchy(delim, { prefix }) {
       const seen = new Set();
       for (const k of [...blobs.keys()].sort()) {
@@ -79,6 +80,12 @@ for (const [name, make] of backends) {
     const withBase = await s.setBaseline(c.id, { DLP: { area: 'DLP', file: 'x.json' } });
     assert.ok(withBase.baseline.setAt);
     assert.deepStrictEqual((await s.getCustomer(c.id)).baseline.refs, { DLP: { area: 'DLP', file: 'x.json' } });
+    await s.addPackage(c.id, { tenantId: T, area: 'DLP', collectedAt: '2026-11-01T00:00:00Z', datasets: {} });
+    await s.deleteCustomer(c.id);
+    assert.strictEqual(await s.getCustomer(c.id), null);
+    assert.deepStrictEqual(await s.listAssessments(c.id), []);
+    assert.deepStrictEqual(await s.listCustomers(), []);
+    await assert.rejects(() => s.deleteCustomer(c.id), /not found/);
   });
 }
 

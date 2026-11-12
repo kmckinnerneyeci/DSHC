@@ -129,6 +129,11 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)$/))) {
       if (req.method === 'GET') { const v = await view(r[1]); return send(res, 200, { customer: v.customer, snapshot: slim(v.snap) }); }
       if (req.method === 'PATCH') return send(res, 200, await store.updateCustomer(r[1], await body(req)));
+      if (req.method === 'DELETE') {
+        if ((await body(req)).confirm !== 'REMOVE') throw httpError(400, 'Type REMOVE to confirm.');
+        await store.deleteCustomer(r[1]);
+        return send(res, 200, { removed: true });
+      }
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/import$/)) && req.method === 'POST') {
       let list;
