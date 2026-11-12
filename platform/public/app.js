@@ -316,7 +316,10 @@
         h('div', { class: 'row' }, link('exec-report.html', 'Download HTML (interactive)'), ' ', link('exec-report.docx', 'Download Word'))),
       h('div', { class: 'card' }, h('h3', null, 'Environment Review'),
         h('p', { class: 'small' }, 'The full review for the technical team, as an interactive report with a tab for each area: findings and priorities, change since the last assessment, the Baseline catalog, label and DLP detail, rollout and licensing. It expands on the Executive report.'),
-        h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))));
+        h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))),
+      h('div', { class: 'card' }, h('h3', null, 'Label help page (sample)'),
+        h('p', { class: 'small' }, 'A sample employee guide, "Which sensitivity label do I use?", built from this customer\'s label set in Settings (recommended labels less any removed, plus customer-specific labels). Review the wording with the customer before publishing it on their intranet.'),
+        h('div', { class: 'row' }, link('label-help.html', 'Download HTML'))));
   }
 
   async function settings(id) {

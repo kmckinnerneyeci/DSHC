@@ -24,6 +24,7 @@ const checks = require('./lib/checks');
 const requirements = require('./lib/requirements');
 const catalogLib = require('./lib/catalog');
 const envReport = require('./lib/envreport');
+const labelHelp = require('./lib/labelhelp');
 const findingsLib = require('./lib/findings');
 const history = require('./lib/history');
 const { execFile } = require('child_process');
@@ -179,6 +180,14 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings\/record$/)) && req.method === 'POST') {
       const out = await recordPoint(r[1]);
       return send(res, 200, { saved: out.saved });
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/label-help\.html$/)) && req.method === 'GET') {
+      const vv = await view(r[1]); const get = getter(vv);
+      const model = catalogLib.build(vv.customer, get, licensing.review(get));
+      const b = Buffer.from(labelHelp.html(model));
+      const safe = String(vv.customer.name).replace(/[^\w.-]+/g, '-');
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-LabelHelp.html"`, 'content-security-policy': "sandbox allow-scripts allow-modals allow-popups; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:" });
+      return res.end(b);
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/(catalog|env-review)\.(html|docx)$/)) && req.method === 'GET') {
       const env = r[2] === 'env-review';
