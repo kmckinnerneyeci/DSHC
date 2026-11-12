@@ -45,6 +45,7 @@ Read this section first when picking the work up in a new Copilot session or on 
 **Apps**
 - `platform/` is the **current app** (the scaled-out successor to `ui/`): customers, access check and collection, review requests, imports, snapshot, assessment, Baseline Catalog, Environment Review and Executive report. Run: `node platform/server.js` (Node 18+), then open the printed `http://127.0.0.1:8780/#token=...` link. Data lives in `%USERPROFILE%\PurviewPlatformData` (never commit it). Live collection needs PowerShell 7.2+ and the toolkit modules. Details: `platform/README.md`.
 - `ui/` is the earlier single-tenant app; kept working but superseded.
+- Application overview documents: `node tools/app-docs/build.js` writes `docs/deliverables/ECI-Purview-Review-Executive-Overview.html` (what the app does and covers) and `ECI-Purview-Review-Technical-Design.html` (architecture, flow and stack diagrams, Azure, security, API). Self-contained, branded; update the content in `tools/app-docs/executive.js` and `technical.js` when the app changes, then rebuild.
 - Executive report (HTML + Word): `python tools/build_exec_report.py <export folder> --out <folder>`; also produced by both apps.
 - Tests: `cd platform; node --test test/` and `cd ui; node --test test/`.
 

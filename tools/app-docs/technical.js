@@ -1,0 +1,241 @@
+'use strict';
+const { page } = require('./shared');
+const { diagram, sequence } = require('./diagram');
+
+const SECTIONS = [
+  ['purpose', 'Purpose and scope'], ['context', 'System context'], ['pipeline', 'Data pipeline'], ['layers', 'Software layers'],
+  ['collection', 'Collection and request packs'], ['snapshot', 'Snapshot and storage'], ['findings', 'Assessment and findings'],
+  ['reports', 'Reports'], ['azure', 'Azure hosting'], ['security', 'Security model'], ['stack', 'Technology stack'],
+  ['api', 'REST API'], ['config', 'Configuration files'], ['quality', 'Testing and delivery'], ['limits', 'Known limits and roadmap'],
+];
+
+const table = (head, rows) => `<div style="overflow:auto"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+function build() {
+  const bar = `<nav class="bar">${SECTIONS.map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav>`;
+
+  const context = diagram({
+    w: 1000, h: 520, label: 'System context',
+    groups: [
+      { x: 10, y: 10, w: 205, h: 500, t: 'People' },
+      { x: 235, y: 10, w: 490, h: 500, t: 'ECI Azure subscription (resource group per environment)' },
+      { x: 745, y: 10, w: 245, h: 500, t: 'Customer Microsoft 365 tenant' },
+    ],
+    nodes: [
+      { id: 'cons', x: 30, y: 215, w: 165, h: 70, t: ['ECI consultant', 'Browser'] },
+      { id: 'entra', x: 30, y: 60, w: 165, h: 70, t: ['Microsoft Entra ID', 'Sign-in, group check'], k: 'mauve' },
+      { id: 'eng', x: 30, y: 390, w: 165, h: 80, t: ['Customer engineer', 'Holds the admin role', 'Runs a request pack'] },
+      { id: 'app', x: 300, y: 215, w: 230, h: 100, t: ['Container App', 'Node.js server + web app', 'Python report tools'], k: 'blue' },
+      { id: 'acr', x: 270, y: 50, w: 200, h: 60, t: ['Container Registry', 'App image'] },
+      { id: 'stor', x: 510, y: 50, w: 195, h: 60, t: ['Blob Storage', 'Customer data'], k: 'lime' },
+      { id: 'kv', x: 560, y: 150, w: 145, h: 55, t: ['Key Vault', 'Secrets'], k: 'lime' },
+      { id: 'logs', x: 560, y: 335, w: 145, h: 60, t: ['Log Analytics', 'App Insights'], k: 'lime' },
+      { id: 'ps', x: 290, y: 400, w: 250, h: 70, t: ['PowerShell 7 + modules', 'Read-only collection'], k: 'teal' },
+      { id: 'graph', x: 770, y: 80, w: 195, h: 70, t: ['Microsoft Graph', 'GET only'], k: 'teal' },
+      { id: 'exo', x: 770, y: 215, w: 195, h: 70, t: ['Exchange Online', 'Get-* only'], k: 'teal' },
+      { id: 'scc', x: 770, y: 350, w: 195, h: 70, t: ['Security and Compliance', 'Get-*, audit search'], k: 'teal' },
+    ],
+    edges: [
+      { a: 'cons', b: 'app', l: 'HTTPS', both: true }, { a: 'entra', b: 'app', l: 'sign-in' }, { a: 'acr', b: 'app', l: 'image pull' },
+      { a: 'app', b: 'stor', l: 'blobs' }, { a: 'app', b: 'kv' }, { a: 'app', b: 'logs', d: true },
+      { a: 'app', b: 'ps', l: 'spawns' }, { a: 'ps', b: 'graph' }, { a: 'ps', b: 'exo' }, { a: 'ps', b: 'scc' },
+      { a: 'eng', b: 'cons', l: 'zip', d: true, both: true },
+    ],
+  });
+
+  const pipeline = diagram({
+    w: 1010, h: 320, label: 'Data pipeline',
+    nodes: [
+      { id: 'c', x: 10, y: 60, w: 150, h: 140, t: ['1 Collect', 'Live run', 'Access-scoped run', 'Request pack', 'Zip import'], k: 'white' },
+      { id: 'p', x: 185, y: 60, w: 150, h: 140, t: ['2 Package', 'purview-collection-', 'package/1', 'validate tenant', 'reject secrets'], k: 'mauve' },
+      { id: 's', x: 360, y: 60, w: 150, h: 140, t: ['3 Snapshot', 'newest good data', 'per data set', 'status per area'], k: 'lime' },
+      { id: 'a', x: 535, y: 60, w: 150, h: 140, t: ['4 Assessment', '~50 checks by tier', 'Aligned / Partly /', 'Gap, maturity'], k: 'teal' },
+      { id: 'f', x: 710, y: 60, w: 150, h: 140, t: ['5 Findings', 'stable ids', 'High / Medium / Low', 'plain-language title'], k: 'blue' },
+      { id: 'r', x: 885, y: 60, w: 120, h: 140, t: ['6 Reports', 'Executive', 'Environment', 'Catalogue', 'HTML + Word'], k: 'white' },
+      { id: 'h', x: 535, y: 235, w: 325, h: 60, t: ['Assessment history and trend', 'new / fixed / unchanged vs last point and baseline'], k: 'lime' },
+    ],
+    edges: [{ a: 'c', b: 'p' }, { a: 'p', b: 's' }, { a: 's', b: 'a' }, { a: 'a', b: 'f' }, { a: 'f', b: 'r' }, { a: 'f', b: 'h', l: 'saved', d: true }],
+  });
+
+  const layers = diagram({
+    w: 1010, h: 500, label: 'Software layers',
+    groups: [{ x: 5, y: 195, w: 1000, h: 110, t: 'platform/lib modules' }],
+    nodes: [
+      { id: 'spa', x: 300, y: 10, w: 410, h: 60, t: ['Single-page app', 'public/app.js, style.css (no framework)'], k: 'white' },
+      { id: 'api', x: 300, y: 100, w: 410, h: 70, t: ['server.js REST API', 'routing, auth gate, host allow-list, token'], k: 'blue' },
+      { id: 'ing', x: 15, y: 225, w: 235, h: 70, t: ['Ingest', 'package, areas, snapshot, unzip'], k: 'mauve' },
+      { id: 'ass', x: 265, y: 225, w: 235, h: 70, t: ['Assess', 'checks, findings, requirements, history'], k: 'teal' },
+      { id: 'rep', x: 515, y: 225, w: 235, h: 70, t: ['Report', 'catalog, licensing, dlprules, brand'], k: 'lime' },
+      { id: 'run', x: 765, y: 225, w: 235, h: 70, t: ['Run', 'runner, requestpack, pyrun, materialise'], k: 'white' },
+      { id: 'sto', x: 15, y: 345, w: 235, h: 70, t: ['store.js', 'business rules over 4 primitives'], k: 'mauve' },
+      { id: 'loc', x: 15, y: 440, w: 110, h: 50, t: ['Local files'], k: 'white' },
+      { id: 'blob', x: 140, y: 440, w: 125, h: 50, t: ['Azure Blob'], k: 'lime' },
+      { id: 'ps', x: 515, y: 345, w: 235, h: 70, t: ['PowerShell toolkit', 'scripts/, read-only'], k: 'teal' },
+      { id: 'py', x: 765, y: 345, w: 235, h: 70, t: ['Python tools', 'tools/*.py, Word + exec report'], k: 'white' },
+    ],
+    edges: [
+      { a: 'spa', b: 'api', l: 'JSON / HTTPS' }, { a: 'api', b: 'ing' }, { a: 'api', b: 'ass' }, { a: 'api', b: 'rep' }, { a: 'api', b: 'run' },
+      { a: 'ing', b: 'sto' }, { a: 'sto', b: 'loc' }, { a: 'sto', b: 'blob' }, { a: 'run', b: 'ps' }, { a: 'run', b: 'py' }, { a: 'rep', b: 'py' },
+    ],
+  });
+
+  const seq = sequence({
+    label: 'Request pack sequence',
+    actors: [{ t: 'ECI consultant' }, { t: 'Platform', k: 'teal' }, { t: 'Customer engineer', k: 'mauve' }, { t: 'Customer tenant', k: 'lime' }],
+    msgs: [
+      [0, 1, 'Choose role, checks or gaps; optional UPN and SharePoint admin URL'],
+      [1, 0, 'Request zip with copy-paste README', true],
+      [0, 2, 'Send zip', true],
+      [2, 3, 'Run read-only script (Get-* only)'],
+      [3, 2, 'Configuration data', true],
+      [2, 0, 'Return results zip (pseudonymised; lookup stays local)', true],
+      [0, 1, 'Import on the collection page'],
+      [1, 1, 'Validate, merge, assess, save assessment point'],
+    ],
+  });
+
+  const snapshot = diagram({
+    w: 1000, h: 260, label: 'Snapshot status',
+    nodes: [
+      { id: 'i', x: 10, y: 95, w: 170, h: 70, t: ['Import', 'one package per area'], k: 'mauve' },
+      { id: 'm', x: 225, y: 95, w: 210, h: 70, t: ['Merge per data set', 'newest Success wins'], k: 'blue' },
+      { id: 'cu', x: 520, y: 5, w: 200, h: 44, t: ['Current'], k: 'lime' },
+      { id: 'pa', x: 520, y: 58, w: 200, h: 44, t: ['Partial', 'some data sets missing'], k: 'teal' },
+      { id: 'st', x: 520, y: 111, w: 200, h: 44, t: ['Stale', 'older than 30 days'], k: 'white' },
+      { id: 'fa', x: 520, y: 164, w: 200, h: 44, t: ['Failed', 'older good data kept'], k: 'white' },
+      { id: 'mi', x: 520, y: 217, w: 200, h: 40, t: ['Missing = not assessed'], k: 'white' },
+      { id: 'al', x: 790, y: 95, w: 200, h: 70, t: ['Assessment', 'never treats missing as pass'], k: 'teal' },
+    ],
+    edges: [{ a: 'i', b: 'm' }, ...['cu', 'pa', 'st', 'fa', 'mi'].map((x) => ({ a: 'm', b: x })), ...['cu', 'pa', 'st', 'fa', 'mi'].map((x) => ({ a: x, b: 'al' }))],
+  });
+
+  const engine = diagram({
+    w: 1000, h: 330, label: 'Findings engine',
+    nodes: [
+      { id: 'ck', x: 10, y: 20, w: 210, h: 70, t: ['Baseline checks', 'lib/checks.js'], k: 'white' },
+      { id: 'cl', x: 10, y: 130, w: 210, h: 70, t: ['Label capabilities', 'CAP-LBL-*'], k: 'white' },
+      { id: 'cp', x: 10, y: 240, w: 210, h: 70, t: ['Protections', 'CAP-PRT-*'], k: 'white' },
+      { id: 'fe', x: 330, y: 115, w: 250, h: 100, t: ['lib/findings.js', 'stable id, severity,', 'problem-statement title'], k: 'blue' },
+      { id: 'fj', x: 330, y: 10, w: 250, h: 55, t: ['findings.json', 'highImpact, why, where'], k: 'lime' },
+      { id: 'gt', x: 330, y: 265, w: 250, h: 55, t: ['gap-titles.json', 'fail and warn wording'], k: 'lime' },
+      { id: 'rj', x: 640, y: 10, w: 160, h: 55, t: ['references.json', 'Microsoft Learn'], k: 'lime' },
+      { id: 'er', x: 700, y: 120, w: 290, h: 80, t: ['Environment Review', 'High / Medium / Low', 'every finding'], k: 'teal' },
+      { id: 'ex', x: 700, y: 235, w: 290, h: 80, t: ['Executive report', '_reprioritise(): same counts', 'High each, Medium/Low grouped'], k: 'teal' },
+    ],
+    edges: [
+      { a: 'ck', b: 'fe' }, { a: 'cl', b: 'fe' }, { a: 'cp', b: 'fe' }, { a: 'fj', b: 'fe' }, { a: 'gt', b: 'fe' }, { a: 'rj', b: 'fe' },
+      { a: 'fe', b: 'er' }, { a: 'fe', b: 'ex' },
+    ],
+  });
+
+  const guard = diagram({
+    w: 1000, h: 200, label: 'Read-only guard',
+    nodes: [
+      { id: 'cl', x: 10, y: 60, w: 190, h: 80, t: ['Collector call', 'every tenant call'], k: 'white' },
+      { id: 'g1', x: 270, y: 10, w: 330, h: 80, t: ['Invoke-ReadOnlyCommand', 'allow list: Get-*, Search-UnifiedAuditLog,', 'Export-ActivityExplorerData'], k: 'blue' },
+      { id: 'g2', x: 270, y: 110, w: 330, h: 80, t: ['Get-ReviewGraphData', 'HTTP GET only'], k: 'blue' },
+      { id: 'tn', x: 690, y: 60, w: 160, h: 80, t: ['Customer tenant', 'reads only'], k: 'teal' },
+      { id: 'bl', x: 890, y: 60, w: 100, h: 80, t: ['Set-*, New-*,', 'Remove-*, POST', 'blocked'], k: 'mauve' },
+    ],
+    edges: [{ a: 'cl', b: 'g1' }, { a: 'cl', b: 'g2' }, { a: 'g1', b: 'tn', l: 'allowed' }, { a: 'g2', b: 'tn', l: 'allowed' }, { a: 'tn', b: 'bl', d: true, l: 'never' }],
+  });
+
+  const deploy = diagram({
+    w: 1000, h: 150, label: 'Build and deploy',
+    nodes: [
+      { id: 'g', x: 10, y: 35, w: 160, h: 80, t: ['Git main', 'source of truth'], k: 'white' },
+      { id: 'b', x: 215, y: 35, w: 170, h: 80, t: ['az acr build', 'Dockerfile, tag n.nn'], k: 'mauve' },
+      { id: 'r', x: 430, y: 35, w: 170, h: 80, t: ['Container Registry', 'image'], k: 'lime' },
+      { id: 'd', x: 645, y: 35, w: 170, h: 80, t: ['Bicep deployment', 'main.bicepparam appImage'], k: 'teal' },
+      { id: 'a', x: 855, y: 35, w: 140, h: 80, t: ['Container App', 'new revision'], k: 'blue' },
+    ],
+    edges: [{ a: 'g', b: 'b' }, { a: 'b', b: 'r' }, { a: 'r', b: 'd' }, { a: 'd', b: 'a' }],
+  });
+
+  const S = {};
+  S.purpose = `<p class="lead">The platform is a zero-runtime-dependency Node.js web application that holds customer projects, stores tenant configuration snapshots, assesses them against the ECI tiered baseline and produces customer reports. It supersedes the earlier single-tenant <code>ui/</code> app and is built on the read-only PowerShell review toolkit in <code>scripts/</code> and the offline Python report tools in <code>tools/</code>.</p>
+<div class="grid"><div class="card rule"><h3>Design goals</h3><ul><li>Read-only against every customer tenant</li><li>One consistent set of findings across all outputs</li><li>Missing data is \u201cnot assessed\u201d, never a pass</li><li>Same business rules on local files and Azure</li></ul></div>
+<div class="card rule lime"><h3>Out of scope</h3><ul><li>Writing or deploying configuration to a tenant</li><li>Per-customer access control (all consultants see all customers)</li><li>Tenant-specific classifiers</li></ul></div></div>`;
+  S.context = `<p>The consultant uses a browser. The Container App runs the web app, the PowerShell collection and the Python report tools. Customer data sits in Blob Storage; secrets in Key Vault. The only things that reach a customer tenant are the read-only calls shown on the right.</p>${context}
+<div class="note">Conditional Access in some customer tenants blocks hosted sign-in from the POC container. The working path today is a request pack run by an administrator on a managed machine.</div>`;
+  S.pipeline = `<p>Every output is derived from the stored snapshot, so a re-import re-runs the whole chain.</p>${pipeline}`;
+  S.layers = `<p>The browser app talks to a single REST server. Business logic lives in <code>platform/lib</code>; storage is behind four primitives (<code>_get</code>, <code>_put</code>, <code>_names</code>, <code>_del</code>) so the same rules run on local files or Azure Blob, selected by <code>PLATFORM_BACKEND=local|azure</code>.</p>${layers}`;
+  S.collection = `<p>Four ways to get data in, all producing the same package format (<code>purview-collection-package/1</code>: schema, area, tenant ID, collected time, collector, data sets with Success, Failed or Skipped status).</p>
+${table(['Method', 'When', 'Notes'], [
+  ['Live collection', 'Consultant can sign in to the tenant', 'Runs <code>Start-PurviewReview.ps1</code> from the server; hosted mode forces device-code sign-in; output streams to the page; result is converted and imported automatically.'],
+  ['Access-scoped collection', 'Consultant has only some roles', 'Preflight (<code>Test-ReviewAccess.ps1</code>) predicts what can be read; collects only that.'],
+  ['Request pack', 'Another administrator holds the role', 'Built by role, checks, gaps or everything; optional UPN and SharePoint admin URL are written into a copy-paste README; combined packs return one zip.'],
+  ['Zip import', 'Results returned by an engineer', 'Validated for tenant match; pseudonym lookup stays local.'],
+])}${seq}`;
+  S.snapshot = `<p>Imports are kept as history. The snapshot merges per data set: the newest successful data set wins, and a newer failed one never erases older good data.</p>${snapshot}
+<pre>customers/&lt;id&gt;/customer.json
+customers/&lt;id&gt;/packages/&lt;area&gt;/&lt;stamp&gt;-&lt;rand&gt;.json   (every import kept)
+customers/&lt;id&gt;/assessments/&lt;stamp&gt;-&lt;rand&gt;.json    (latest 200 kept)</pre>`;
+  S.findings = `<p>Each check declares the data it needs and the minimum tier it applies to. Severity is High for failures on checks listed as <code>highImpact</code>, otherwise Medium; warnings are Medium for high-impact checks, otherwise Low. Unmet findings are titled as the problem (for example \u201cNo labels are published to users\u201d) while the original goal wording is kept as the requirement.</p>${engine}${guard}`;
+  S.reports = `${table(['Output', 'Built by', 'Format'], [
+    ['Baseline Catalog', 'Node (<code>catalog.js</code>, <code>report.client.js</code>)', 'Interactive HTML (self-contained) and Word via Python'],
+    ['Environment Review', 'Node + Python (<code>build_catalog_docx.py</code>)', 'Tabbed HTML and Word'],
+    ['Executive report', 'Python (<code>_exec_model.py</code>), aligned to findings', 'HTML and Word'],
+    ['Analysis and baseline check', 'Python offline tools on a temporary export', 'On screen'],
+  ])}<p>HTML exports embed the logo and fonts as data URIs. Python tools read a temporary export folder written by <code>materialise.js</code>, which is deleted after use.</p>`;
+  S.azure = `<p>Bicep creates its own resource group and touches nothing else in the subscription.</p>${deploy}${table(['Resource', 'Purpose'], [
+    ['Container Apps environment + app', 'Runs <code>server.js</code>, 1 vCPU, 2 GiB, a single replica. Entra authentication via Container Apps auth.'],
+    ['Storage account + container', 'Customer data. Shared-key access off; versioning and soft delete on.'],
+    ['Key Vault (RBAC, purge protection)', 'Secrets, including the auth client secret.'],
+    ['Container Registry (Basic)', 'App image, pulled with managed identity.'],
+    ['Log Analytics + Application Insights', 'Logs and telemetry.'],
+    ['User-assigned managed identity', 'Blob Data Contributor, Key Vault Secrets User, AcrPull.'],
+  ])}<p>The image bundles Node 22, Python 3, PowerShell 7 and the ExchangeOnlineManagement and Microsoft.Graph.Authentication modules.</p>`;
+  S.security = `<div class="grid"><div class="card rule"><h3>Tenant access</h3><p>Read-only allow list and GET-only Graph, enforced in the toolkit. Dataset packages containing secret-like keys are rejected.</p></div>
+<div class="card rule lime"><h3>User access</h3><p>Entra sign-in restricted to a named group. Hosted mode enforces a host allow-list. Local mode binds to 127.0.0.1 with a per-launch token.</p></div>
+<div class="card rule mauve"><h3>Data handling</h3><p>Tenant exports never enter source control. Request packs pseudonymise users; the lookup folder is never offered for download.</p></div>
+<div class="card rule blue"><h3>Identity of the app</h3><p>Managed identity with least-privilege roles; no admin user on the registry; secrets in Key Vault.</p></div></div>`;
+  S.stack = table(['Layer', 'Technology'], [
+    ['Web app', 'Vanilla JavaScript single-page app, hand-written CSS, ECI brand fonts and logo'],
+    ['Server', 'Node.js 18+ (22 in the image), built-in <code>http</code>, no framework; optional <code>@azure/identity</code> and <code>@azure/storage-blob</code>'],
+    ['Collection', 'PowerShell 7.2+, ExchangeOnlineManagement 3.4+, Microsoft Graph (GET)'],
+    ['Reports', 'Python 3 standard library only; Word documents written directly'],
+    ['Hosting', 'Azure Container Apps, Blob Storage, Key Vault, Container Registry, Log Analytics, Entra ID'],
+    ['Infrastructure', 'Bicep at subscription scope'],
+    ['Tests', 'Node built-in test runner (<code>node --test</code>), Azurite for storage contract tests, PowerShell offline suite'],
+  ]);
+  S.api = table(['Route', 'Purpose'], [
+    ['<code>GET/POST /api/customers</code>, <code>GET/PATCH /api/customers/:id</code>', 'Customer projects and settings'],
+    ['<code>POST …/import</code>, <code>GET …/imports</code>', 'Import packages and zips; import history'],
+    ['<code>GET …/licensing</code>, <code>…/assessment</code>, <code>…/labels</code>', 'Licensing review, baseline assessment, tenant labels'],
+    ['<code>GET …/findings</code>, <code>POST …/findings/record</code>', 'Findings and trend; save an assessment point'],
+    ['<code>GET …/(catalog|env-review).(html|docx)</code>, <code>…/exec-report.(html|docx)</code>', 'Report downloads'],
+    ['<code>GET …/tool/(analysis|baseline)</code>', 'Offline Python tools'],
+    ['<code>GET …/access</code>, <code>…/requests</code>, <code>…/requests/RR-*.zip</code>', 'Access check results and request packs'],
+    ['<code>POST …/run</code>, <code>GET /api/jobs/:id</code>, <code>POST /api/jobs/:id/cancel</code>', 'Collection runs'],
+    ['<code>POST …/baseline</code>, <code>GET /api/tiers</code>, <code>/api/areas</code>', 'Baseline and reference data'],
+  ]);
+  S.config = table(['File (platform/config)', 'Content'], [
+    ['<code>tiers.json</code>', 'Tiers, maturity stages and customer input definitions'],
+    ['<code>catalog.json</code>', 'Baseline Catalog label set and DLP controls'],
+    ['<code>findings.json</code>', 'High-impact check ids, why and where text per topic'],
+    ['<code>gap-titles.json</code>', 'Problem-statement titles per check'],
+    ['<code>references.json</code>', 'Microsoft Learn links per check'],
+    ['<code>license-map.json</code>', 'Licence plans mapped to capabilities'],
+    ['<code>requirement-profiles.json</code>, <code>dlp-detection.json</code>', 'Requirement coverage and DLP detection rules'],
+  ]);
+  S.quality = `<ul><li>62 platform tests cover the store contract (local and Azure), package import, checks, findings, report alignment, request packs, branding and hosted mode.</li><li>The PowerShell toolkit has an offline suite and a version stamp checked by both runners.</li><li>Delivery is manual today: build the image, update the image tag in Bicep, deploy, commit to main.</li></ul>`;
+  S.limits = table(['Item', 'State'], [
+    ['Collection runner and job state', 'In-process on a single replica; move to Container Apps Jobs with durable state'],
+    ['Hosted sign-in to customer tenants', 'Blocked by Conditional Access in some tenants; request packs are the working path'],
+    ['Audit trail and CI', 'Not yet built'],
+    ['Client secret', 'One-year lifetime; rotation needed'],
+    ['Live-tenant validation', 'Activity explorer, DLP and Copilot, combined and search-only packages'],
+    ['Exchange organisation configuration', 'Some cmdlets return a Microsoft server-side error; collectors should fail fast'],
+  ]);
+
+  const body = SECTIONS.map(([id, t], i) => `<section id="${id}"><h2>${i + 1}. ${t}</h2>${S[id]}</section>`).join('');
+  return page({
+    title: 'ECI Purview Review: technical design',
+    subtitle: 'Architecture, data flow, hosting and technology stack.',
+    meta: 'ECI Confidential. Kevin McKinnerney, Microsoft Purview Principal Consultant.',
+    bar, body,
+  });
+}
+
+module.exports = { build };
