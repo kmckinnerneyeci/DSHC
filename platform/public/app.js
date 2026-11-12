@@ -23,19 +23,21 @@
     return j;
   }
 
-  function nav(items, active, cust) {
+  function nav(items, active, cust, custHref) {
     const n = $('#nav'); n.replaceChildren();
-    $('#cust').textContent = cust || 'Customers';
+    const c = $('#cust'); c.replaceChildren();
+    if (custHref) c.append(h('a', { href: custHref, title: 'Customer overview' }, cust)); else c.textContent = cust || 'Customers';
     for (const [href, label, key] of items) {
       if (!href) { n.append(h('div', { class: 'sep' }, label)); continue; }
       n.append(h('a', { href, class: key === active ? 'active' : '' }, label));
     }
+    if (custHref) n.append(h('a', { href: '#/', class: 'back' }, 'All customers'));
   }
   const setView = (...kids) => { const v = $('#view'); v.replaceChildren(...kids); v.focus(); window.scrollTo(0, 0); };
   const fail = (e) => setView(h('h2', null, 'Something went wrong'), h('div', { class: 'msg bad' }, e.message), h('p', { class: 'muted' }, 'If you opened this page without the start-up link, restart the server and use the link it prints.'));
 
   async function customers() {
-    nav([['#/', 'Customers', 'home']], 'home');
+    nav([], 'home');
     const list = await api('GET', '/api/customers');
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
@@ -55,7 +57,7 @@
       form, msg);
   }
 
-  const custNav = (id, active, name) => nav([['#/', 'All customers', 'home'], [null, 'Customer'], [`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name);
+  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name, `#/c/${id}`);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
