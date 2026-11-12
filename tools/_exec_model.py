@@ -634,8 +634,59 @@ def align(m, asm):
                     f'{len(gaps)} requirement{"s are" if len(gaps) != 1 else " is"} not met and {s.get("warn", 0)} need{"" if s.get("warn", 0) != 1 else "s"} improvement. '
                     'Many Microsoft Purview features are already configured; the gaps are where the configuration does not yet match the agreed design for this level. '
                     'The Environment Review lists every requirement with its evidence.')
-    m['kpis'] = [{'value': f'{score}%', 'label': f'Alignment to {tier} baseline', 'sub': f'{s.get("pass", 0)} met, {s.get("warn", 0)} to improve, {len(gaps)} not met'}] + m['kpis'][2:]
+    _reprioritise(m, f)
+    sev = f.get('bySeverity') or {}
+    at_risk = sum(1 for a in m['areas'] if a['status'] == 'At risk')
+    assessed_areas = sum(1 for a in m['areas'] if a['status'] != 'Not assessed')
+    m['summary'] += f' Open findings by priority: {sev.get("High", 0)} high, {sev.get("Medium", 0)} medium, {sev.get("Low", 0)} low, the same counts as the Environment Review.'
+    m['kpis'] = [{'value': f'{score}%', 'label': f'Alignment to {tier} baseline', 'sub': f'{s.get("pass", 0)} met, {s.get("warn", 0)} to improve, {len(gaps)} not met'},
+                 {'value': f'{at_risk} / {assessed_areas}', 'label': 'Areas at risk', 'sub': 'of the areas assessed'},
+                 {'value': str(sev.get('High', 0)), 'label': 'High-priority findings', 'sub': f'{sev.get("Medium", 0)} medium, {sev.get("Low", 0)} low'}] + m['kpis'][2:]
     return m
+
+
+TOPIC_AREA = {'Sensitivity labels': 'ip', 'Automatic labeling': 'ip', 'Data loss prevention': 'dlp', 'Copilot and AI': 'ai', 'Retention and records': 'ret',
+              'Audit and alerts': 'audit', 'Insider Risk': 'risk', 'Communication Compliance': 'risk', 'SharePoint sharing': 'sharing'}
+
+
+def _reprioritise(m, f):
+    """Rebuild the recommendations from the baseline findings so priorities match the Environment Review.
+    Every High finding stands alone; Medium and Low findings are grouped by topic so the executive report stays short."""
+    open_ = [x for x in f.get('findings', []) if x['status'] in ('fail', 'warn') and x['severity'] in PRIORITY_ORDER]
+    recs = []
+
+    def add(area, pri, title, current, x):
+        recs.append({'area': area, 'also': [], 'priority': pri, 'title': title, 'current': current, 'why': x.get('why') or '',
+                     'action': x.get('recommendation') or 'See the Environment Review for the specific step.', 'refs': [],
+                     'licensing': 'Licensing for each item is listed in the Environment Review. Microsoft charges apply where a capability needs a higher per-user license; no prices are included.',
+                     'effort': 'Medium' if pri == 'High' else 'Low', 'horizon': HORIZON[pri], 'evidence': [x['detail']] if x.get('detail') else []})
+    for x in open_:
+        if x['severity'] == 'High':
+            add(TOPIC_AREA.get(x['topic'], 'dlp'), 'High', x['title'], x.get('detail') or '', x)
+    groups = collections.OrderedDict()
+    for x in open_:
+        if x['severity'] != 'High': groups.setdefault((x['severity'], x['topic']), []).append(x)
+    for (pri, topic), xs in groups.items():
+        if len(xs) == 1:
+            add(TOPIC_AREA.get(topic, 'dlp'), pri, xs[0]['title'], xs[0].get('detail') or '', xs[0])
+        else:
+            add(TOPIC_AREA.get(topic, 'dlp'), pri, f'{topic}: {len(xs)} requirements to address', 'Includes: ' + _list([y['title'] for y in xs], 6) + '.', xs[0])
+            recs[-1]['evidence'] = [y['title'] + (': ' + y['detail'] if y.get('detail') else '') for y in xs]
+            recs[-1]['action'] = 'Work through the listed requirements; the Environment Review gives the finding, evidence and step for each.'
+    order = [a[0] for a in AREAS]
+    recs.sort(key=lambda r: (PRIORITY_ORDER[r['priority']], order.index(r['area'])))
+    for i, r in enumerate(recs, 1): r['id'] = f'R{i}'
+    m['recs'] = recs
+    covered = {TOPIC_AREA[x['topic']] for x in f.get('findings', []) if x['topic'] in TOPIC_AREA and x['status'] != 'unknown'}
+    for a in m['areas']:
+        rs = [r for r in recs if r['area'] == a['id']]
+        if a['id'] not in covered:
+            a['status'] = 'Not assessed'
+            a['facts'] = list(a.get('facts') or []) + ['Not part of the baseline checks. See the Environment Review for detail where data was collected.']
+        elif any(r['priority'] == 'High' for r in rs): a['status'] = 'At risk'
+        elif any(r['priority'] == 'Medium' for r in rs) or len(rs) >= 3: a['status'] = 'Partially in place'
+        else: a['status'] = 'In place'
+        a['recs'] = [r['id'] for r in rs]
 
 
 def assess(folder, customer=None):

@@ -84,6 +84,7 @@ test('api: executive report, analysis tools, access and requests', { skip: !hasP
     const htmlText = await html.text();
     assert.match(htmlText, /Executive Review|Acme/);
     assert.match(htmlText, /baseline requirements for the .* level/);
+    assert.match(htmlText, /same counts as the Environment Review/);
     const docx = await fetch(u(`/api/customers/${c.id}/exec-report.docx`, `?token=${app.token}`));
     assert.strictEqual(docx.status, 200);
     assert.strictEqual(Buffer.from(await docx.arrayBuffer()).subarray(0, 2).toString(), 'PK');
