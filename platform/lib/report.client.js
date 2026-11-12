@@ -122,7 +122,8 @@
   function areaBars() {
     var g = el('div', { 'class': 'grid' });
     M.topics.forEach(function (t) {
-      var c = el('div', { 'class': 'card' });
+      var c = el('button', { type: 'button', 'class': 'card areatile', 'aria-label': 'Show ' + t.topic + ' findings' });
+      if (F) c.addEventListener('click', function () { fs.area = t.topic; fs.st = 'open'; fs.sev = 'All'; fs.q = ''; fs.chg = 'All'; renderFindings(); var tb = document.querySelector('[data-tab=findings]'); if (tb) tb.click(); });
       var pct = t.total ? Math.round(100 * t.pass / t.total) : 0;
       add(c, el('b', null, t.topic), p(t.total ? t.pass + ' of ' + t.total + ' checks aligned' + (t.unknown ? ', ' + t.unknown + ' not assessed' : '') : 'No checks at this level', 'sub'));
       var b = el('div', { 'class': 'bar' }); var i = el('i'); i.style.width = pct + '%'; b.appendChild(i); c.appendChild(b);
@@ -145,12 +146,12 @@
       kpi(F.summary.unknown, 'Not assessed', 'Needs data that was not collected', F.summary.unknown ? 'warn' : ''));
     s.appendChild(k);
     add(s, el('h3', null, 'Alignment over time'), trendSvg(F.trend));
+    add(s, el('h3', null, 'Posture by area'), p('Select an area to see its findings.', 'sub'), areaBars());
     var top = F.findings.filter(function (f) { return f.severity === 'High' && (f.status === 'fail' || f.status === 'warn'); }).slice(0, 8);
     if (top.length) {
       add(s, el('h3', null, 'Where to start'), p('The highest priority items. Select a card for the reason, the recommendation and the Microsoft Learn reference.', 'sub'));
       var l = el('div', { 'class': 'flist' }); top.forEach(function (f) { l.appendChild(findingCard(f)); }); s.appendChild(l);
     }
-    add(s, el('h3', null, 'Alignment by area'), areaBars());
   }
 
   // ---------- Findings ----------
