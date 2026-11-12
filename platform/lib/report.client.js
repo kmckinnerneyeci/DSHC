@@ -376,6 +376,10 @@
   function renderDlp() {
     var s = clear(byId('p-dlp'));
     add(s, el('h2', null, 'DLP controls'), p('DLP reads the label and the content, then allows and records, educates and captures a justification, or blocks and alerts. Controls escalate with the label. All alerts should go to a monitored shared mailbox, the SOC or the compliance team, never an individual.', 'lead'));
+        if (M.dlpMap && M.dlpMap.assessed) {
+          add(s, el('h3', null, 'Current DLP policies mapped to the baseline'), p('Every DLP policy in the tenant, the baseline protection it appears to cover and a suggested next step. Confirm each in the portal before acting.', 'sub'));
+          s.appendChild(table(['Policy', 'State', 'Baseline protection covered', 'Suggested next step'], M.dlpMap.rows.map(function (x) { return [x.name, x.state, x.covers.length ? x.covers.join('; ') : 'None matched', x.next]; })));
+        }
     add(s, el('h3', null, 'Controls by label'));
     var rows = M.labels.rows.filter(function (r) { return minRank(r.tiers) <= RANK[vt]; }).map(function (r) { return [r.name, r.dlp || 'Not set', r.devices || 'Not set']; });
     s.appendChild(table(['Label', 'Response when shared externally', 'Devices and browsers'], rows));
@@ -387,10 +391,6 @@
         rows: [['Detects', x.detects], ['Recommended response', x.response], ['Matching policies', x.found.length ? x.found.join('; ') : 'None found']] }));
     });
     s.appendChild(l);
-    if (M.dlpMap && M.dlpMap.assessed) {
-      add(s, el('h3', null, 'Current DLP policies mapped to the baseline'), p('Every DLP policy in the tenant, the baseline protection it appears to cover and a suggested next step. Confirm each in the portal before acting.', 'sub'));
-      s.appendChild(table(['Policy', 'State', 'Baseline protection covered', 'Suggested next step'], M.dlpMap.rows.map(function (x) { return [x.name, x.state, x.covers.length ? x.covers.join('; ') : 'None matched', x.next]; })));
-    }
   }
 
   // ---------- Requirement coverage ----------
