@@ -119,6 +119,25 @@
     });
     return s;
   }
+  function postureTiles() {
+    var g = el('div', { 'class': 'areas' }), sevRank = { High: 0, Medium: 1, Low: 2 };
+    M.topics.forEach(function (t) {
+      var rows = F.findings.filter(function (f) { return f.topic === t.topic; });
+      var open = rows.filter(function (f) { return f.status === 'fail' || f.status === 'warn'; });
+      var passed = rows.filter(function (f) { return f.status === 'pass'; }).length;
+      var high = open.some(function (f) { return f.severity === 'High'; });
+      var tone = !rows.length || (!open.length && !passed) ? 'na' : high ? 'risk' : open.length ? 'part' : 'ok';
+      var label = { na: 'Not assessed', risk: 'At risk', part: 'Partially in place', ok: 'In place' }[tone];
+      open.sort(function (x, y) { return sevRank[x.severity] - sevRank[y.severity]; });
+      var fact = open.length ? (open[0].detail || open[0].title) : passed ? passed + ' of ' + rows.length + ' checks aligned.' : 'Needs data that was not collected.';
+      var c = el('button', { type: 'button', 'class': 'area b-' + tone, 'aria-label': 'Show ' + t.topic + ' findings' });
+      add(c, el('div', { 'class': 'an' }, t.topic), el('span', { 'class': 'st s-' + tone }, label), el('div', { 'class': 'ad' }, fact),
+        el('div', { 'class': 'ad' }, open.length ? open.length + ' to address, ' + passed + ' of ' + rows.length + ' aligned' : 'No actions identified'));
+      c.addEventListener('click', function () { fs.area = t.topic; fs.st = 'open'; fs.sev = 'All'; fs.q = ''; fs.chg = 'All'; renderFindings(); var tb = document.querySelector('[data-tab=findings]'); if (tb) tb.click(); });
+      g.appendChild(c);
+    });
+    return g;
+  }
   function areaBars() {
     var g = el('div', { 'class': 'grid' });
     M.topics.forEach(function (t) {
@@ -146,7 +165,7 @@
       kpi(F.summary.unknown, 'Not assessed', 'Needs data that was not collected', F.summary.unknown ? 'warn' : ''));
     s.appendChild(k);
     add(s, el('h3', null, 'Alignment over time'), trendSvg(F.trend));
-    add(s, box('Posture by area', 'Select an area to see its findings.', areaBars()));
+    add(s, box('Posture by area', 'Select an area to see its findings.', postureTiles()));
     var top = F.findings.filter(function (f) { return f.severity === 'High' && (f.status === 'fail' || f.status === 'warn'); }).slice(0, 8);
     if (top.length) {
       var l = el('div', { 'class': 'flist' }); top.forEach(function (f) { l.appendChild(findingCard(f)); });
@@ -162,7 +181,8 @@
   function areaDetail() {
     var w = el('div', { 'class': 'adetail' });
     M.topics.forEach(function (t) {
-      var rows = F.findings.filter(function (f) { return f.topic === t.topic; });
+      var rows = F.findings.filter(function (f) { return f.topic === t.topic && f.kind === 'check'; });
+      var caps = F.findings.filter(function (f) { return f.topic === t.topic && f.kind !== 'check'; });
       var d = el('details', { 'class': 'arow' }), sm = el('summary');
       add(sm, el('b', null, t.topic), el('span', { 'class': 'sub' }, t.total ? t.pass + ' of ' + t.total + ' aligned' : 'No checks at this level'), chip(t.rating, { pass: 'Aligned', warn: 'Improve', fail: 'Gap', unknown: 'Not assessed' }[t.rating] || t.rating));
       d.appendChild(sm);
@@ -171,6 +191,11 @@
       rows.sort(function (x, y) { return (o[x.status] == null ? 4 : o[x.status]) - (o[y.status] == null ? 4 : o[y.status]); });
       rows.forEach(function (f) { var li = el('li'); add(li, chip(f.status), el('span', null, f.title)); ul.appendChild(li); });
       if (!rows.length) ul.appendChild(el('li', null, 'No checks at this level.'));
+      if (caps.length) {
+        var capPass = caps.filter(function (f) { return f.status === 'pass'; }).length;
+        var cl = el('li'); add(cl, chip(capPass === caps.length ? 'pass' : 'warn', capPass + ' of ' + caps.length), el('span', null, 'Recommended labels and protections in place (see the Findings page for each)'));
+        ul.appendChild(cl);
+      }
       d.appendChild(ul); w.appendChild(d);
     });
     return w;
@@ -520,7 +545,7 @@
   function show(id) {
     tabs.forEach(function (x) { x.setAttribute('aria-selected', String(x.getAttribute('data-tab') === id)); });
     Array.prototype.forEach.call(document.querySelectorAll('main section'), function (x) { x.hidden = x.id !== 'p-' + id; });
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); var sc = document.getElementById('scroll'); if (sc) sc.scrollTop = 0;
   }
   tabs.forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-tab'); show(id); try { history.replaceState(null, '', '#' + id); } catch (e) { /* sandboxed */ } }); });
   byId('print').addEventListener('click', function () { window.print(); });
