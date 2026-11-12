@@ -234,6 +234,7 @@
     const ACT = [['keep', 'Keep'], ['rename', 'Rename'], ['merge', 'Merge into a recommended label'], ['retire', 'Retire'], ['review', 'To review']];
     const tenantBox = h('div', { class: 'card' });
     if (!tl.assessed) tenantBox.append(h('p', { class: 'muted' }, 'No sensitivity label data has been imported yet. Import an Information protection collection to list the labels this tenant holds.'));
+    else if (!tl.tenant.length) tenantBox.append(h('p', { class: 'muted' }, 'The imported Information protection collection contains no sensitivity labels. Either the tenant has none published to this account, or the label command returned nothing (often an Information protection permission or sign-in gap). Check the access result on Access check and collection, then collect again.'));
     else {
       tenantBox.append(h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Label in the tenant', 'Matches', 'Action', 'Target label', 'Note'].map((x) => h('th', null, x)))),
         h('tbody', null, tl.tenant.map((x) => h('tr', { 'data-label': x.name },
