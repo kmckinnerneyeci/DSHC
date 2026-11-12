@@ -11,6 +11,7 @@
   Usage: node server.js [--port 8780] [--data <folder>]
 */
 const http = require('http');
+const onboard = require('./lib/onboard');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -181,6 +182,11 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const out = await recordPoint(r[1]);
       return send(res, 200, { saved: out.saved });
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/onboarding$/)) && req.method === 'GET') {
+      const c = await store.getCustomer(r[1]); if (!c) throw httpError(404, 'Customer not found.');
+      const cfg = onboard.config();
+      return send(res, 200, { configured: !!(cfg.appId && cfg.publicUrl), consentUrl: onboard.consentUrl(c, cfg), roleScript: onboard.roleScript(cfg), roles: onboard.ROLES.map((x) => x.name), consent: c.collector || null });
+    }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/label-help\.html$/)) && req.method === 'GET') {
       const vv = await view(r[1]); const get = getter(vv);
       const model = catalogLib.build(vv.customer, get, licensing.review(get));
@@ -295,6 +301,13 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         return await route(req, res, url);
       }
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
+      if (url.pathname === '/onboard/consented') {
+        const cust = await store.getCustomer(String(url.searchParams.get('state') || '').toLowerCase());
+        const chk = onboard.checkCallback(Object.fromEntries(url.searchParams), cust);
+        if (chk.ok) await store.recordConsent(cust.id, chk.consent);
+        res.writeHead(302, { location: `/#/c/${cust ? cust.id : ''}/collect${chk.ok ? '' : '?error=' + encodeURIComponent(chk.error)}` });
+        return res.end();
+      }
       const brandAsset = url.pathname.startsWith('/brand/') ? brand.asset(url.pathname.slice(7)) : null;
       if (brandAsset) {
         res.writeHead(200, { 'content-type': brandAsset.type, 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' });

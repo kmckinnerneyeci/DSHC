@@ -72,6 +72,12 @@ class Store {
     await this._put(this.key(id, 'customer.json'), c);
     return c;
   }
+  async recordConsent(id, consent) {
+    const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+    c.collector = consent;
+    await this._put(this.key(id, 'customer.json'), c);
+    return c;
+  }
 
   // A package is accepted only for the customer whose tenant ID it carries.
   async addPackage(id, pkg, via = 'imported') {

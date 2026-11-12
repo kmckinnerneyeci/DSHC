@@ -406,6 +406,20 @@
   }
 
   let poll = null;
+  async function connectCard(id) {
+    const o = await api('GET', `/api/customers/${id}/onboarding`);
+    const err = new URLSearchParams((location.hash.split('?')[1] || '')).get('error');
+    const body = [];
+    if (err) body.push(h('div', { class: 'msg bad' }, err));
+    if (!o.configured) body.push(h('p', { class: 'muted' }, 'Tenant connection is not set up on this server yet (collector app ID and public URL are not configured).'));
+    else {
+      body.push(h('p', null, 'Connect the customer tenant once so collection runs without repeated sign-ins. The customer Global Administrator approves read-only access, then runs a short script that gives the ECI collector app read-only roles. Nothing in the customer tenant is changed except that role assignment, and the customer can revoke it at any time.'));
+      body.push(h('ol', null,
+        h('li', null, 'Send or open this consent link as the customer Global Administrator: ', h('a', { href: o.consentUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Approve read-only access'), o.consent ? h('b', null, ` Approved ${when(o.consent.consentedAt)}.`) : null),
+        h('li', null, `Run this once as the customer Global Administrator (grants: ${o.roles.join(', ')}):`, h('pre', { class: 'log', tabindex: '0' }, o.roleScript))));
+    }
+    return h('details', { class: 'card', open: err ? '' : null }, h('summary', null, h('b', null, 'Connect tenant (no repeated sign-ins)'), o.consent ? ' - consent recorded' : ''), ...body);
+  }
   async function collect(id, openRequests) {
     clearInterval(poll);
     const [{ customer: c }, past] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/jobs`)]);
@@ -475,6 +489,7 @@
     };
     setView(h('h2', null, 'Access check and collection'),
       h('p', { class: 'muted' }, 'Run the access check first to see which areas this account can collect, then run the collection. Each run is imported into this customer so later runs can be compared. To collect from a different engineer, use Collection and imports.'),
+      await connectCard(id),
       form, status, sign, log, out,
       h('h3', null, 'Access check results'), accessBox,
       h('details', { id: 'request-packages', class: 'card', open: openRequests ? '' : null }, h('summary', null, h('b', null, 'Request packages for an engineer with the right access')), await requestsPanel(id)),
@@ -548,7 +563,7 @@
   async function route() {
     clearInterval(poll);
     try { CUSTS = await api('GET', '/api/customers?brief=1'); } catch { /* keep the last list */ }
-    const p = location.hash.replace(/^#\/?/, '').split('/');
+    const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     try {
       if (p[0] === 'c' && p[1]) {
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');

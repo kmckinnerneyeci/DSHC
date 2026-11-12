@@ -6,6 +6,7 @@ param appImage string
 param publicIngress bool
 @description('Entra group object ID allowed to use the app (empty = any signed-in user of the tenant).')
 param allowedGroupId string = ''
+param collectorAppId string = ''
 
 @description('Entra app registration (client) ID used for Container Apps sign-in. Empty leaves authentication off. The client secret is read from the Key Vault secret auth-client-secret, which must exist before deploying.')
 param authClientId string = ''
@@ -185,6 +186,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PLATFORM_HOSTED', value: '1' }
             { name: 'PLATFORM_ALLOWED_HOSTS', value: '${appName}.${env.properties.defaultDomain},${appName}.internal.${env.properties.defaultDomain}' }
             { name: 'PLATFORM_ALLOWED_GROUP', value: allowedGroupId }
+            { name: 'PLATFORM_COLLECTOR_APP_ID', value: collectorAppId }
+            { name: 'PLATFORM_PUBLIC_URL', value: 'https://${appName}.${env.properties.defaultDomain}' }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
             { name: 'AZURE_STORAGE_CONTAINER', value: dataContainer.name }
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }

@@ -17,6 +17,7 @@ param publicIngress bool = false
 
 @description('Entra group object ID allowed to use the app (empty = any signed-in user of the tenant).')
 param allowedGroupId string = ''
+param collectorAppId string = ''
 
 @description('Entra app registration (client) ID for sign-in. Empty leaves authentication off.')
 param authClientId string = ''
@@ -44,6 +45,7 @@ module platform 'resources.bicep' = {
     appImage: appImage
     publicIngress: publicIngress
     allowedGroupId: allowedGroupId
+    collectorAppId: collectorAppId
     authClientId: authClientId
     tags: tags
   }
