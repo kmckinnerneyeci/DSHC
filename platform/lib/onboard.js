@@ -23,13 +23,15 @@ const ROLES = [
 function roleScript(cfg = config()) {
   const lines = [
     '# Run once as the customer Global Administrator. Gives the ECI collector app read-only roles.',
-    'Connect-MgGraph -Scopes "RoleManagement.ReadWrite.Directory","Application.Read.All"',
-    `$sp = Get-MgServicePrincipal -Filter "appId eq '${cfg.appId}'"`,
-    ...ROLES.flatMap((r) => [
-      `$role = Get-MgDirectoryRole -Filter "roleTemplateId eq '${r.templateId}'"`,
-      `if (-not $role) { $role = New-MgDirectoryRole -RoleTemplateId '${r.templateId}' }  # ${r.name}`,
-      'New-MgDirectoryRoleMemberByRef -DirectoryRoleId $role.Id -BodyParameter @{ "@odata.id" = "https://graph.microsoft.com/v1.0/directoryObjects/$($sp.Id)" }',
-    ]),
+    '# Needs only the Microsoft.Graph.Authentication module. Approve the consent link first.',
+    'Connect-MgGraph -Scopes "RoleManagement.ReadWrite.Directory","Application.Read.All" -NoWelcome',
+    `$sp = (Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/v1.0/servicePrincipals?\`$filter=appId eq '${cfg.appId}'").value | Select-Object -First 1`,
+    'if (-not $sp) { throw "The collector app is not in this tenant yet. Approve the consent link first." }',
+    `foreach ($role in @(${ROLES.map((r) => `@{ Name = '${r.name}'; Id = '${r.templateId}' }`).join(', ')})) {`,
+    '  $body = @{ principalId = $sp.id; roleDefinitionId = $role.Id; directoryScopeId = "/" } | ConvertTo-Json',
+    '  try { Invoke-MgGraphRequest -Method POST -Uri "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments" -Body $body -ContentType "application/json" | Out-Null; "Assigned $($role.Name)" }',
+    '  catch { if ($_.Exception.Message -match "already exists") { "Already assigned: $($role.Name)" } else { Write-Warning "$($role.Name): $($_.Exception.Message)" } }',
+    '}',
   ];
   return lines.join('\n');
 }
