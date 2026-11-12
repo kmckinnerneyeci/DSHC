@@ -409,4 +409,8 @@
   }
   addEventListener('hashchange', route);
   route();
+  api('GET', '/api/config').then(({ hosted }) => {
+    const m = document.getElementById('meta');
+    if (m && hosted) m.textContent = 'Read-only. Shared with signed-in ECI consultants.';
+  }).catch(() => {});
 })();
