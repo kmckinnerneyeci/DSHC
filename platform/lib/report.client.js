@@ -381,10 +381,10 @@
           add(s, el('h3', null, 'Current DLP policies mapped to the baseline'), p('Every DLP policy in the tenant, the baseline protection it appears to cover and a suggested next step. Confirm each in the portal before acting.', 'sub'));
           s.appendChild(table(['Policy', 'State', 'Baseline protection covered', 'Suggested next step'], M.dlpMap.rows.map(function (x) { return [x.name, x.state, x.covers.length ? x.covers.join('; ') : 'None matched', x.next]; })));
         }
-    add(s, el('h3', null, 'Controls by label'));
+    add(s, el('h3', null, 'Recommended controls by label'), p('The recommended response for each label in the baseline. These are not the tenant\'s current settings.', 'sub'));
     var rows = M.labels.rows.filter(function (r) { return minRank(r.tiers) <= RANK[vt]; }).map(function (r) { return [r.name, r.dlp || 'Not set', r.devices || 'Not set']; });
     s.appendChild(table(['Label', 'Response when shared externally', 'Devices and browsers'], rows));
-    add(s, el('h3', null, 'Protections that do not depend on a label'), p('Most content in a new deployment is unlabeled, so the baseline also protects sensitive information wherever it appears. Policies are matched by name and by the sensitive information types in their rules; a policy that protects the same content under a different name may show as Not found, so confirm against the policy list before acting.', 'sub'), expandBar(s));
+    add(s, el('h3', null, 'Recommended protections that do not depend on a label'), p('Most content in a new deployment is unlabeled, so the baseline also protects sensitive information wherever it appears. Policies are matched by name and by the sensitive information types in their rules; a policy that protects the same content under a different name may show as Not found, so confirm against the policy list before acting.', 'sub'), expandBar(s));
     var l = el('div', { 'class': 'flist' });
     M.protections.forEach(function (x) {
       var inView = minRank(x.tiers) <= RANK[vt];
