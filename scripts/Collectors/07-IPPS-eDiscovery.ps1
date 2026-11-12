@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.5
+# ToolkitVersion: 2.6
 <#
   Phase: Purview  -  eDiscovery: cases (standard + premium), case holds and hold rules, content searches,
   eDiscovery administrators.

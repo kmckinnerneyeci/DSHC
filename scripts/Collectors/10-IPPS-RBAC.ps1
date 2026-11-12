@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.5
+# ToolkitVersion: 2.6
 <#
   Phase: Purview  -  Purview role groups and their members, compliance security filters.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-IPPSSession.
@@ -34,8 +34,5 @@ if ($roleGroups.Count -gt 0) {
     Export-ReviewData -Area $area -Name 'PurviewRoleGroupMembers' -Data @($memberRows) -Source 'Get-RoleGroupMember (per role group)'
 }
 
-if (-not (Get-Variable -Name SkipComplianceSecurityFilters -ValueOnly -ErrorAction SilentlyContinue)) {
-    # Requires Organization Management + eDiscovery Admin; newer tenants also require Connect-IPPSSession -EnableSearchOnlySession
-    Invoke-ReviewCollection -Area $area -Name 'ComplianceSecurityFilters' -Command 'Get-ComplianceSecurityFilter'
-}
 Invoke-ReviewCollection -Area $area -Name 'PurviewManagementRoles'    -Command 'Get-ManagementRole'
+# Compliance security filters need a search-only session; Start-PurviewReview.ps1 collects them last (-IncludeSecurityFilters).

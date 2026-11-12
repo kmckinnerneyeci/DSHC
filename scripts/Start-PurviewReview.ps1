@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.5
+# ToolkitVersion: 2.6
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -69,6 +69,9 @@ param(
     [switch]$UseDeviceCode,
 
     [switch]$SkipSummary,
+    # Collects compliance security filters. Needs Organization Management + eDiscovery Administrator and a second
+    # (search-only) Purview sign-in, so it is off by default.
+    [switch]$IncludeSecurityFilters,
 
     # Only check access (Test-ReviewAccess.ps1): which checks this account can run, and what to request
     [switch]$PreflightOnly
@@ -77,7 +80,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.5'
+$expectedVersion = '2.6'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -245,6 +248,15 @@ if ('Purview' -in $runPhases) {
         Invoke-Collector '08-IPPS-AuditAndAlerts.ps1'
         Invoke-Collector '09-IPPS-RiskAndCommCompliance.ps1'
         Invoke-Collector '10-IPPS-RBAC.ps1'
+        if ($IncludeSecurityFilters) {
+            try {
+                Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+                $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $exoParams
+                Connect-IPPSSession @sp -EnableSearchOnlySession
+                Invoke-ReviewCollection -Area 'RBAC' -Name 'ComplianceSecurityFilters' -Command 'Get-ComplianceSecurityFilter'
+            }
+            catch { Add-ReviewManifestEntry -Area 'RBAC' -Name 'ComplianceSecurityFilters' -Status 'Failed' -Note $_.Exception.Message }
+        }
     }
     catch {
         Write-ReviewLog "Purview phase failed: $($_.Exception.Message)" -Level Error

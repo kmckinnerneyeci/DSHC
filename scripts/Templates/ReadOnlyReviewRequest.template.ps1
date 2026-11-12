@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.5
+# ToolkitVersion: 2.6
 <#
 .SYNOPSIS
     Read-only Microsoft 365 configuration review request: __BUNDLE_TITLE__
