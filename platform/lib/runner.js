@@ -72,6 +72,9 @@ function buildRequest(customer, p, outRoot) {
   const ret = text(p.returnInstructions, 'Return instructions', 500); if (ret) a.ReturnInstructions = ret;
   if (p.includeOptional === true) a.IncludeOptional = true;
   if (p.combined === true) a.Combined = true;
+  if (p.adminUpn) { if (typeof p.adminUpn !== 'string' || !UPN.test(p.adminUpn)) throw httpError(400, 'Administrator sign-in name is not valid.'); a.AdminUpn = p.adminUpn; }
+  const spo = p.spoUrl || customer.spoAdminUrl;
+  if (spo) { if (typeof spo !== 'string' || !SPO.test(spo)) throw httpError(400, 'SharePoint admin URL is not in the expected format.'); a.SharePointAdminUrl = spo; }
   const pick = (list, known, what) => {
     if (!Array.isArray(list) || !list.length) throw httpError(400, `Choose at least one ${what}.`);
     if (list.some((x) => typeof x !== 'string' || !known.has(x))) throw httpError(400, `Unknown ${what}.`);

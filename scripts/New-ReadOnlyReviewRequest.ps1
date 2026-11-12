@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7.2
-# ToolkitVersion: 2.6
+# ToolkitVersion: 2.8
 <#
 .SYNOPSIS
     Generates read-only review request packages: a self-contained script plus a plain-language README
@@ -37,6 +37,9 @@ param(
     [switch]$IncludeOptional,
     # One package for everything selected, for an administrator who holds several roles (for example Global Administrator)
     [switch]$Combined,
+    # Optional: put the administrator's sign-in name and the customer's SharePoint admin URL into the README run command
+    [string]$AdminUpn,
+    [string]$SharePointAdminUrl,
     [string]$OutputRoot = (Join-Path (Get-Location) 'ReviewRequests'),
     [string]$CatalogPath = (Join-Path $PSScriptRoot 'access-catalog.json')
 )
@@ -177,7 +180,13 @@ foreach ($bundleId in $groups.Keys) {
         '| {0} | {1} | `{2}` | {3} | {4} |' -f $svcName[$c.workload], $c.title, $cmd, $c.why, $dc
     }
     $cmdList = ($verify.Commands | ForEach-Object { '`{0}`' -f $_.Command }) -join ', '
-    $spoArg  = if ('SharePoint' -in $workloads) { ' -SharePointAdminUrl https://<tenant>-admin.sharepoint.com' } else { '' }
+    $spoArg  = if ('SharePoint' -in $workloads) { ' -SharePointAdminUrl ' + $(if ($SharePointAdminUrl) { $SharePointAdminUrl } else { 'https://<tenant>-admin.sharepoint.com' }) } else { '' }
+    $runIntro = if ($AdminUpn -and (($workloads -notcontains 'SharePoint') -or $SharePointAdminUrl)) {
+        "Open PowerShell 7 (``pwsh``) in the folder that holds this script and sign in as **$AdminUpn**. Nothing below needs editing: copy and paste it as is."
+    } else {
+        'Open PowerShell 7 (``pwsh``) in the folder that holds this script. Replace the placeholder values (for example you@yourdomain.com) with your own, then run:'
+    }
+    $upnArg  = if ($AdminUpn) { $AdminUpn } else { 'you@yourdomain.com' }
     $scopeSection = if ($scopes) {
         "`n## Sign-in permissions`n`nMicrosoft Graph is used with delegated, read-only permissions for this session only: **$($scopes -join ', ')**. " +
         'If Microsoft Graph PowerShell has not been used in your tenant before, Microsoft asks for consent to these read permissions. ' +
@@ -262,9 +271,11 @@ $scopeSection
 
 ## How to run it
 
+$runIntro
+
 ``````powershell
 Unblock-File .\Invoke-ReadOnlyReviewRequest.ps1
-pwsh -File .\Invoke-ReadOnlyReviewRequest.ps1 -UserPrincipalName you@yourdomain.com$spoArg
+pwsh -File .\Invoke-ReadOnlyReviewRequest.ps1 -UserPrincipalName $upnArg$spoArg
 ``````
 
 Add ``-UseDeviceCode`` if the Microsoft sign-in window does not appear. Results are written under ``.\ReadOnlyReviewRequest-Output`` (change with ``-OutputFolder``).

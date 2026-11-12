@@ -22,6 +22,10 @@ test('run arguments are validated and built from allowed values only', () => {
   assert.throws(() => build('requests', cust, { source: 'checks', checks: [] }, 'x'), /at least one/);
   assert.throws(() => build('requests', cust, { source: 'x' }, 'x'), /Choose what/);
   assert.throws(() => build('requests', cust, { source: 'all', requestedBy: 'a\nb' }, 'x'), /not valid/);
+  const u = build('requests', cust, { source: 'all', adminUpn: 'admin@acme.com' }, 'x').args;
+  assert.strictEqual(u.AdminUpn, 'admin@acme.com');
+  assert.strictEqual(u.SharePointAdminUrl, cust.spoAdminUrl);
+  assert.throws(() => build('requests', cust, { source: 'all', adminUpn: 'bad name' }, 'x'), /not valid/);
   assert.strictEqual(label(cust.name), 'Acme-Corp-Sons');
   const a = build('access', cust, { signIn: 'devicecode', workloads: ['Graph'], probe: true }, 'C:\\out');
   assert.strictEqual(a.script, 'Test-ReviewAccess.ps1');
