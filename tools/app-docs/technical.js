@@ -172,12 +172,32 @@ ${table(['Method', 'When', 'Notes'], [
 customers/&lt;id&gt;/packages/&lt;area&gt;/&lt;stamp&gt;-&lt;rand&gt;.json   (every import kept)
 customers/&lt;id&gt;/assessments/&lt;stamp&gt;-&lt;rand&gt;.json    (latest 200 kept)</pre>`;
   S.findings = `<p>Each check declares the data it needs and the minimum tier it applies to. Severity is High for failures on checks listed as <code>highImpact</code>, otherwise Medium; warnings are Medium for high-impact checks, otherwise Low. Unmet findings are titled as the problem (for example \u201cNo labels are published to users\u201d) while the original goal wording is kept as the requirement.</p>${engine}${guard}`;
-  S.reports = `${table(['Output', 'Built by', 'Format'], [
-    ['Baseline Catalog', 'Node (<code>catalog.js</code>, <code>report.client.js</code>)', 'Interactive HTML (self-contained) and Word via Python'],
-    ['Environment Review', 'Node + Python (<code>build_catalog_docx.py</code>)', 'Tabbed HTML and Word'],
-    ['Executive report', 'Python (<code>_exec_model.py</code>), aligned to findings', 'HTML and Word'],
-    ['Analysis and baseline check', 'Python offline tools on a temporary export', 'On screen'],
-  ])}<p>HTML exports embed the logo and fonts as data URIs. Python tools read a temporary export folder written by <code>materialise.js</code>, which is deleted after use.</p>`;
+  S.reports = `<p>Three reports share one stored snapshot and one findings engine. The Node server assembles a <b>report model</b> (<code>envModel</code>): the Baseline Catalog model for the customer, plus findings compared with the previous saved assessment and the agreed baseline. The Environment Review and Baseline Catalog are rendered from that model; the Executive report is built by Python from a temporary export folder and is then aligned to the same findings.</p>
+${diagram({
+    w: 1010, h: 380, label: 'Report generation',
+    nodes: [
+      { id: 'sn', x: 10, y: 150, w: 150, h: 80, t: ['Stored snapshot', 'packages + assessments'], k: 'lime' },
+      { id: 'em', x: 215, y: 150, w: 190, h: 80, t: ['envModel()', 'catalog model + findings', 'trend + baseline deltas'], k: 'blue' },
+      { id: 'bc', x: 470, y: 15, w: 250, h: 70, t: ['Baseline Catalog HTML', 'catalog.js + report.client.js'], k: 'teal' },
+      { id: 'eh', x: 470, y: 110, w: 250, h: 80, t: ['Environment Review HTML', 'envreport.js: same page, plus', 'Summary, Findings, Changes, Plan'], k: 'teal' },
+      { id: 'ed', x: 470, y: 215, w: 250, h: 70, t: ['Catalog and Review Word', 'build_catalog_docx.py (model.json)'], k: 'white' },
+      { id: 'wx', x: 215, y: 300, w: 190, h: 70, t: ['withExport()', 'temporary export folder', 'deleted after use'], k: 'mauve' },
+      { id: 'ex', x: 470, y: 300, w: 250, h: 70, t: ['build_exec_report.py', 'aligned to envModel findings', '(assessment.json): same counts'], k: 'white' },
+      { id: 'xo', x: 790, y: 300, w: 210, h: 70, t: ['Executive report', 'HTML and Word'], k: 'teal' },
+      { id: 'ou', x: 790, y: 110, w: 210, h: 80, t: ['Self-contained HTML', 'tabs, level selector,', 'print to PDF'], k: 'lime' },
+    ],
+    edges: [
+      { a: 'sn', b: 'em' }, { a: 'em', b: 'bc' }, { a: 'em', b: 'eh' }, { a: 'em', b: 'ed' }, { a: 'sn', b: 'wx' }, { a: 'wx', b: 'ex' },
+      { a: 'ex', b: 'xo' }, { a: 'eh', b: 'ou' },
+    ],
+  })}
+${table(['Output', 'Built by', 'Contents and format'], [
+    ['Environment Review', '<code>envModel</code>, <code>envreport.js</code>; Word by <code>build_catalog_docx.py</code>', 'Tabs: Summary, Findings (each with why, recommendation and Microsoft Learn reference), Changes and trend, Remediation plan, then the Baseline catalog, Requirement coverage, Label posture, DLP controls, Copilot and detection, Lifecycle and oversight, Rollout and decisions, Licensing and Microsoft charges, Evidence. Interactive HTML with a baseline-level selector, or Word.'],
+    ['Baseline Catalog', '<code>catalog.js</code>, <code>report.client.js</code>, <code>report.css</code>', 'The catalog tabs only, with the customer\u2019s labels shown against the recommended set. HTML or Word.'],
+    ['Executive report', '<code>build_exec_report.py</code>, <code>_exec_model.py</code>', 'Areas at risk, High-priority findings and recommendations. <code>align()</code> reprioritises so High, Medium and Low counts equal the Environment Review: each High is its own recommendation, Medium and Low are grouped by topic. HTML or Word.'],
+    ['Analysis and baseline check', '<code>analyze_export.py</code>, <code>check_baseline.py</code>', 'Offline text output from the same temporary export.'],
+  ])}
+<ul><li>HTML downloads are served with a sandboxing Content Security Policy; the embedded data is escaped and rendered with <code>textContent</code> only.</li><li>Logo and fonts are embedded as data URIs so each file stands alone; Word uses Arial.</li><li>Word output needs Python 3 on the server; if it is missing the HTML is still available.</li><li>An assessment point is saved automatically after each import or run, so Changes and trend always has a comparison.</li></ul>`;
   S.azure = `<p>Bicep creates its own resource group and touches nothing else in the subscription.</p>${deploy}${table(['Resource', 'Purpose'], [
     ['Container Apps environment + app', 'Runs <code>server.js</code>, 1 vCPU, 2 GiB, a single replica. Entra authentication via Container Apps auth.'],
     ['Storage account + container', 'Customer data. Shared-key access off; versioning and soft delete on.'],
