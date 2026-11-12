@@ -93,11 +93,8 @@ ol li,ul li{margin:5px 0}
 footer{color:var(--sub);font-size:.8rem;text-align:center;padding:20px}
 .layout{display:flex;align-items:flex-start}
 .side{flex:0 0 290px;width:290px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--eci-blue);color:#fff;border-right:4px solid var(--eci-teal)}
-.side header{background:none;border:0;padding:22px 20px 10px}
-.side header h1{font-size:1.8rem}
-.side header p{font-size:.8rem}
-.side .optbar{flex-direction:column;align-items:flex-start}
-.side .seg{flex-wrap:wrap}
+.side .brand{padding:22px 20px 6px}.side .hlogo{margin:0}
+.content header{position:static}
 .side nav{position:static;flex-direction:column;flex-wrap:nowrap;gap:2px;padding:8px 12px 24px;background:none;border:0}
 .side nav button{color:#fff;text-align:left;border:0;border-left:3px solid transparent;border-radius:8px;padding:8px 12px;font-size:.88rem}
 .side nav button:hover{background:rgba(255,255,255,.12)}

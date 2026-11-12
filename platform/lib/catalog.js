@@ -201,11 +201,11 @@ function html(m, opts = {}) {
   ];
   const data = { m: { ...m, findings: undefined }, f };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.customer)} - ${esc(title)}</title><style>${fontFaceCss()}${cssVars()}
-${ASSET('report.css')}</style></head><body><div class="layout"><aside class="side">
-<header><img class="hlogo" src="${logoDataUri({ onDark: true })}" alt="${esc(BRAND.company)}"><h1>${esc(title)}: ${esc(m.customer)}</h1><p>${esc(opts.subtitle || CAT.subtitle)} &middot; Prepared by ${esc(m.author)} &middot; ${esc(m.generated)} &middot; ${esc(BRAND.confidentiality)}</p>
-<div class="optbar"><span>Baseline level:</span><div class="seg" role="group" aria-label="Baseline level">${m.tiers.map((t) => `<button type="button" data-opt="${esc(t.id)}" aria-pressed="${t.id === m.tierId}">${esc(t.label)}</button>`).join('')}</div><span>This customer's target: ${esc(m.tier)}</span><button type="button" id="print" class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.55)">Print / Save as PDF</button></div></header>
+${ASSET('report.css')}</style></head><body><div class="layout"><aside class="side"><div class="brand"><img class="hlogo" src="${logoDataUri({ onDark: true })}" alt="${esc(BRAND.company)}"></div>
 <nav role="tablist" aria-label="Report sections">${tabs.map((t, i) => `<button role="tab" data-tab="${t[0]}" aria-selected="${i === 0}">${esc(t[1])}</button>`).join('')}</nav></aside>
-<div class="content"><main>${tabs.map((t, i) => `<section id="p-${t[0]}" role="tabpanel"${i ? ' hidden' : ''}></section>`).join('')}<noscript><p>This report needs JavaScript to display. Use the Word version if scripts are blocked.</p></noscript></main>
+<div class="content"><header><h1>${esc(title)}: ${esc(m.customer)}</h1><p>${esc(opts.subtitle || CAT.subtitle)} &middot; Prepared by ${esc(m.author)} &middot; ${esc(m.generated)} &middot; ${esc(BRAND.confidentiality)}</p>
+<div class="optbar"><span>Baseline level:</span><div class="seg" role="group" aria-label="Baseline level">${m.tiers.map((t) => `<button type="button" data-opt="${esc(t.id)}" aria-pressed="${t.id === m.tierId}">${esc(t.label)}</button>`).join('')}</div><span>This customer's target: ${esc(m.tier)}</span><button type="button" id="print" class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.55)">Print / Save as PDF</button></div></header>
+<main>${tabs.map((t, i) => `<section id="p-${t[0]}" role="tabpanel"${i ? ' hidden' : ''}></section>`).join('')}<noscript><p>This report needs JavaScript to display. Use the Word version if scripts are blocked.</p></noscript></main>
 <footer>${esc(BRAND.confidentiality)} &middot; Based on Microsoft Purview documentation; recommended starting points only. Microsoft licensing or usage charges apply to the capabilities described.</footer></div></div>
 <script id="report-data" type="application/json">${safeJson(data)}</script><script>${ASSET('report.client.js')}</script></body></html>`;
 }
