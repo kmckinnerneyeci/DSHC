@@ -47,7 +47,7 @@ test('findings include checks and capabilities with severity and stable ids', ()
   const ids = new Set(f.findings.map((x) => x.id));
   assert.strictEqual(ids.size, f.findings.length);
   assert.ok(f.findings.some((x) => x.id === 'LBL-PUBLISHED'));
-  const missing = f.findings.find((x) => x.kind === 'capability' && x.title.startsWith('Label:') && x.status === 'fail');
+  const missing = f.findings.find((x) => x.kind === 'capability' && x.id.startsWith('CAP-LBL-') && x.status === 'fail');
   assert.ok(missing && /^CAP-LBL-/.test(missing.id) && missing.severity === 'Medium');
   const sim = f.findings.find((x) => x.id.startsWith('CAP-PRT-') && x.status === 'warn');
   if (sim) assert.match(sim.detail, /simulation alerts|Simulation alerts/i);
@@ -55,6 +55,18 @@ test('findings include checks and capabilities with severity and stable ids', ()
   assert.strictEqual(f.previous, null);
   assert.ok(f.findings.every((x) => x.change === null));
   assert.strictEqual(f.summary.pass + f.summary.warn + f.summary.fail + f.summary.unknown, f.findings.length);
+});
+
+test('unmet findings state the problem, met ones keep the goal wording', () => {
+  const f = findingsLib.build(model(dataset())).findings;
+  const bad = f.find((x) => x.kind === 'check' && (x.status === 'fail' || x.status === 'warn'));
+  assert.ok(bad && bad.title !== bad.requirement);
+  const pub = findingsLib.build(model(dataset({ 'InfoProtection/LabelPolicies': [] }))).findings.find((x) => x.id === 'LBL-PUBLISHED');
+  assert.strictEqual(pub.requirement, 'Labels are published to users');
+  assert.match(pub.title, /^No sensitivity labels are published/);
+  assert.match(f.find((x) => x.id.startsWith('CAP-LBL-') && x.status === 'fail').title, /^Recommended label is missing: /);
+  const ok = f.find((x) => x.status === 'pass' && x.kind === 'check');
+  if (ok) assert.strictEqual(ok.title, ok.requirement);
 });
 
 test('standing Global Admin check reads the raw Graph role-member shape', () => {

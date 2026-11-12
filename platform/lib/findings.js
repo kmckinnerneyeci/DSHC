@@ -4,6 +4,7 @@
 const CFG = require('../config/findings.json');
 const history = require('./history');
 
+const GAP = require('../config/gap-titles.json');
 const HIGH = new Set(CFG.highImpact);
 const slug = (s) => String(s).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 const SEV_RANK = { High: 1, Medium: 2, Low: 3, None: 4 };
@@ -14,12 +15,20 @@ function severity(id, status, always) {
   return 'None';
 }
 
+// A requirement reads as a goal ("Labels are published to users"). When it is not met the finding must state the problem instead.
+function findingTitle(id, status, requirement, fill) {
+  if (status !== 'fail' && status !== 'warn') return requirement;
+  if (fill) return GAP[`${fill.kind}${status === 'fail' ? 'Fail' : 'Warn'}`].replace('{name}', fill.name);
+  const g = GAP.checks[id];
+  return g ? g[status] : requirement;
+}
+
 function fromModel(m) {
   const out = [];
   for (const c of m.checks) {
     if (c.status === 'beyond') continue;
     out.push({
-      id: c.id, kind: 'check', topic: c.topic, title: c.title, status: c.status, severity: severity(c.id, c.status),
+      id: c.id, kind: 'check', topic: c.topic, title: findingTitle(c.id, c.status, c.title), requirement: c.title, status: c.status, severity: severity(c.id, c.status),
       detail: c.detail, recommendation: c.recommendation, why: CFG.topicWhy[c.topic] || '', where: CFG.topicWhere[c.topic] || '',
       learn: c.learn || [], tier: c.tier,
     });
@@ -31,7 +40,7 @@ function fromModel(m) {
     if (r.status === 'In place') { status = r.encNote ? 'warn' : 'pass'; detail = r.encNote || `Found as "${r.found}".`; }
     else if (r.status === 'Missing') { status = 'fail'; detail = 'This label from the recommended set was not found.'; }
     out.push({
-      id, kind: 'capability', topic: 'Sensitivity labels', title: `Label: ${r.name}`, status, severity: severity(id, status),
+      id, kind: 'capability', topic: 'Sensitivity labels', title: findingTitle(id, status, `Label: ${r.name}`, { kind: 'label', name: r.name }), requirement: `Label: ${r.name}`, status, severity: severity(id, status),
       detail, recommendation: status === 'pass' ? '' : `Create or align the "${r.name}" label. Intended use: ${r.use} Protection: encryption ${r.encryption || 'not set'}, marking ${r.marking || 'not set'}, external sharing ${r.sharing || 'not set'}.`,
       why: CFG.capabilityWhy.label, where: CFG.topicWhere['Sensitivity labels'], learn: [], tier: r.custom ? 'Customer-specific' : r.tiers,
     });
@@ -46,7 +55,7 @@ function fromModel(m) {
     else if (p.status === 'Disabled') { status = 'fail'; detail = `Matching policies exist but are switched off (${p.found.join('; ')}).`; }
     else if (p.status === 'Not found') { status = 'fail'; detail = 'No matching policy was found. A policy that protects the same content under a different name may exist; confirm before acting.'; }
     out.push({
-      id, kind: 'capability', topic: 'Data loss prevention', title: `Protection: ${p.name}`, status, severity: severity(id, status, always),
+      id, kind: 'capability', topic: 'Data loss prevention', title: findingTitle(id, status, `Protection: ${p.name}`, { kind: 'protection', name: p.name }), requirement: `Protection: ${p.name}`, status, severity: severity(id, status, always),
       detail, recommendation: status === 'pass' ? '' : `Move to enforcement with audit-only actions and alerts first, then tighten. Detects: ${p.detects}. Recommended response: ${p.response}`,
       why: CFG.capabilityWhy.protection, where: CFG.topicWhere['Data loss prevention'], learn: [], tier: p.tiers,
     });
