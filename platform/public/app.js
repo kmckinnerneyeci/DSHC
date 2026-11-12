@@ -264,7 +264,7 @@
       h('h3', null, 'By area'),
       h('div', { class: 'grid' }, a.topics.map((t) => {
         const ks = a.checks.filter((k) => k.topic === t.topic && k.status !== 'beyond');
-        return h('details', { class: 'card area' }, h('summary', null, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the recommendation${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')),
+        return h('details', { class: `card area ${{ Aligned: 'current', Partly: 'partial', Gap: 'failed' }[t.rating] || ''}` }, h('summary', null, h('h3', null, t.topic), pill(RT[t.rating] || '', t.rating), h('div', { class: 'small muted' }, t.total ? `${t.pass} of ${t.total} checks meet the recommendation${t.unknown ? `; ${t.unknown} not assessed` : ''}` : 'No checks assessed')),
           ...ks.map((k) => h('div', { class: 'achk' }, pill(ST[k.status][0], ST[k.status][1]), ' ', h('b', null, k.title),
             h('div', { class: 'small' }, k.detail),
             k.status === 'warn' || k.status === 'fail' ? h('div', { class: 'small muted' }, k.recommendation) : null)));
