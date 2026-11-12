@@ -65,7 +65,7 @@
     const out = h('div');
     const cards = areas.map((a) => h('div', { class: `card area ${a.state}` },
       h('h3', null, a.label), h('div', null, pill(a.state), ' ', a.lastCollected ? h('span', { class: 'muted small' }, `collected ${when(a.lastCollected)}`) : null),
-      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}.`) : h('div', { class: 'small muted' }, `${a.ok} of ${a.total} data sets`),
+      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}. `, h('a', { href: `#/c/${id}/requests` }, 'Create the package for this role')) : h('div', { class: 'small muted' }, `${a.ok} of ${a.total} data sets`),
       a.gaps && a.gaps.length ? h('ul', null, a.gaps.map((g) => h('li', null, `${g.name}: ${g.reason || g.status}`))) : null));
     setView(h('h2', null, c.name),
       h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'SharePoint admin URL'), c.spoAdminUrl || 'not set'), h('div', null, h('span', null, 'Baseline'), c.baseline ? when(c.baseline.setAt) : 'not set')),
@@ -205,24 +205,13 @@
     const { customer: c } = await api('GET', `/api/customers/${id}`);
     custNav(id, 'reports', c.name);
     const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}?token=${encodeURIComponent(token())}`, download: '' }, text);
-    const toolOut = h('pre', { class: 'log', hidden: '' });
-    const tool = async (name) => {
-      toolOut.hidden = false; toolOut.textContent = 'Running...';
-      try { toolOut.textContent = (await api('GET', `/api/customers/${id}/tool/${name}`)).output || 'No output.'; } catch (e) { toolOut.textContent = e.message; }
-    };
     setView(h('h2', null, 'Reports'),
       h('div', { class: 'card' }, h('h3', null, 'Executive report'),
-        h('p', { class: 'small' }, 'A business-language summary of the overall posture, strengths and prioritised recommendations, built from this customer\'s collected data. Intended for the customer\'s leadership.'),
+        h('p', { class: 'small' }, 'A short, business-language summary for leadership: overall alignment to the agreed baseline, strengths, the main gaps and priorities. Two pages or fewer.'),
         h('div', { class: 'row' }, link('exec-report.html', 'Download HTML (interactive)'), ' ', link('exec-report.docx', 'Download Word'))),
       h('div', { class: 'card' }, h('h3', null, 'Environment Review'),
-        h('p', { class: 'small' }, 'Findings with priority, what changed since the last assessment and since the agreed baseline, a remediation plan and the Baseline Catalog detail, with recommendations for each gap.'),
-        h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))),
-      h('div', { class: 'card' }, h('h3', null, 'Baseline Catalog report'),
-        h('p', { class: 'small' }, `The ECI Purview Baseline Catalog filled in from this customer's collected data, at the ${c.tier || 'standard'} level: label posture, DLP controls, lifecycle, rollout, licensing and the evidence behind each finding. Anything not collected is shown as Not assessed.`),
-        h('div', { class: 'row' }, link('catalog.html', 'Download HTML (interactive)'), ' ', link('catalog.docx', 'Download Word'))),
-      h('div', { class: 'card' }, h('h3', null, 'Engineering analysis'),
-        h('p', { class: 'small' }, 'Offline checks of the stored data: a configuration analysis and a check against the repeatable customer baseline. Output is shown below.'),
-        h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => tool('analysis') }, 'Run analysis'), h('button', { type: 'button', class: 'alt', onclick: () => tool('baseline') }, 'Run baseline check')), toolOut));
+        h('p', { class: 'small' }, 'The full review for the technical team, as an interactive report with a tab for each area: findings and priorities, change since the last assessment, the Baseline catalog, label and DLP detail, rollout and licensing. It expands on the Executive report.'),
+        h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))));
   }
 
   async function settings(id) {
@@ -348,7 +337,7 @@
 
   async function requests(id) {
     clearInterval(poll);
-    const [{ customer: c }, cat, list] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/access-catalog'), api('GET', `/api/customers/${id}/requests`)]);
+    const [{ customer: c, snapshot: snap }, cat, list] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', '/api/access-catalog'), api('GET', `/api/customers/${id}/requests`)]);
     custNav(id, 'requests', c.name);
     const msg = h('div'); const listBox = h('div');
     const src = h('select', { id: 'q-src' }, [['bundles', 'By role (recommended)'], ['preflight', 'Roles with gaps from the latest access check'], ['all', 'Everything requestable'], ['checks', 'Specific checks']].map(([v, t]) => h('option', { value: v }, t)));
@@ -361,16 +350,30 @@
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'combined', checked: '' }), ' One combined package (a single script covering every selected role, for an administrator who holds several roles)'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'includeOptional' }), ' Include optional checks'),
       h('button', { type: 'button', onclick: () => go() }, 'Create request package'));
+    // Areas with no good data, each mapped to the role package that collects it.
+    const bundleTitle = new Map(cat.roleBundles.map((b) => [b.id, b.title]));
+    const missing = Object.values(snap.areas).filter((a) => a.state === 'missing' || a.state === 'failed' || a.state === 'partial').map((a) => {
+      const ck = cat.checks.filter((k) => k.area === a.id && k.requestable);
+      return { a, ck, roles: [...new Set(ck.map((k) => bundleTitle.get(k.bundle)))] };
+    }).filter((m) => m.ck.length);
+    const STATE = { missing: 'Not collected', failed: 'Collection failed', partial: 'Partly collected' };
+    const missBox = missing.length ? h('div', { class: 'card' }, h('h3', null, 'Missing data, by area'),
+      h('p', { class: 'small muted' }, 'Each area below has no complete data yet. Create the package for the role shown, send it to an administrator who holds that role, then import the zip they return. The package collects only that area.'),
+      h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Area', 'Status', 'Role that can collect it', ''].map((x) => h('th', null, x)))),
+        h('tbody', null, missing.map((m) => h('tr', null, h('td', null, m.a.label), h('td', null, STATE[m.a.state]), h('td', null, m.roles.join(', ')),
+          h('td', null, h('button', { type: 'button', class: 'alt', onclick: () => go({ source: 'checks', checks: m.ck.map((k) => k.id), combined: false }) }, 'Create package'))))))),
+      h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => go({ source: 'checks', checks: missing.flatMap((m) => m.ck.map((k) => k.id)), combined: true }) }, 'One combined package for all missing areas')))
+      : h('div', { class: 'msg ok' }, 'Every area has data. Request packages are only needed to refresh it.');
     const sync = () => { bundles.hidden = src.value !== 'bundles'; checks.hidden = src.value !== 'checks'; };
     src.addEventListener('change', sync); sync();
     const dl = (n) => `/api/customers/${id}/requests/${encodeURIComponent(n)}.zip?token=${encodeURIComponent(token())}`;
     const render = (rows) => listBox.replaceChildren(rows.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Package', 'Role', 'Script SHA-256', 'Created', ''].map((x) => h('th', null, x)))),
       h('tbody', null, rows.map((q) => h('tr', null, h('td', null, q.name), h('td', null, q.role), h('td', null, h('code', { class: 'small' }, q.sha256.slice(0, 16))), h('td', null, when(q.createdAt)), h('td', null, h('a', { class: 'btn', href: dl(q.name), download: '' }, 'Download zip'))))))) : h('p', { class: 'muted' }, 'No request packages yet.'));
     render(list);
-    const go = async () => {
+    const go = async (override) => {
       const f = Object.fromEntries(new FormData(form));
       const body = { kind: 'requests', source: src.value, requestedBy: f.requestedBy || undefined, returnInstructions: f.returnInstructions || undefined, includeOptional: !!f.includeOptional, combined: !!f.combined,
-        bundles: cat.roleBundles.filter((b) => f['b-' + b.id]).map((b) => b.id), checks: cat.checks.filter((k) => f['k-' + k.id]).map((k) => k.id) };
+        bundles: cat.roleBundles.filter((b) => f['b-' + b.id]).map((b) => b.id), checks: cat.checks.filter((k) => f['k-' + k.id]).map((k) => k.id), ...override };
       try {
         const j = await api('POST', `/api/customers/${id}/run`, body);
         msg.replaceChildren(h('div', { class: 'msg' }, 'Creating the request package...'));
@@ -386,7 +389,7 @@
     };
     setView(h('h2', null, 'Review requests'),
       h('p', { class: 'muted' }, 'Build a read-only request package for an engineer who has the access this computer does not. The package contains a script that only reads settings and writes the results to a zip file. Send them the zip, then import what they return on Collection and imports.'),
-      form, msg, h('h3', null, 'Request packages for this customer'), listBox);
+      missBox, h('h3', null, 'Create a package'), form, msg, h('h3', null, 'Request packages for this customer'), listBox);
   }
 
   async function route() {
