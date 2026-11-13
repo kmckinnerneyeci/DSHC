@@ -38,10 +38,17 @@ class AzureStore extends Store {
 
   async _get(key) {
     const c = await this.container();
-    try {
-      const buf = await c.getBlockBlobClient(key).downloadToBuffer();
-      return JSON.parse(buf.toString('utf8'));
-    } catch (e) { if (e.statusCode === 404) return null; throw e; }
+    // The collection job rewrites its record while the app reads it; a read that races a write fails transiently.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const buf = await c.getBlockBlobClient(key).downloadToBuffer();
+        return JSON.parse(buf.toString('utf8'));
+      } catch (e) {
+        if (e.statusCode === 404) return null;
+        if (attempt >= 4) throw e;
+        await new Promise((r) => setTimeout(r, 250 * attempt));
+      }
+    }
   }
   async _put(key, obj) {
     const c = await this.container();

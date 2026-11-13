@@ -111,3 +111,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Toolkit 2.14 (image 0.65): first full K2EM hosted run succeeded (Exchange and Purview connect once the collector roles are in the right tenant). Fixes from its log: Get-EXOMailbox no longer asks for DelayReleaseHoldApplied (invalid property made mailbox and inactive mailbox inventory fail); role group member lookup also tries the group GUID/ExchangeObjectId when the name matches multiple entries (InsiderRiskManagementAdmins). Role group member lookup is slow (about 5 minutes); skipped items (PAM approval policies, Information Barriers) are licence/role dependent.
 
 - Account team: opening a customer lands on Baseline assessment; Welcome shows the baseline levels table (same rows as the baseline report, from /api/tiers tierRows). Image 0.66.
+
+- Azure store reads retry (job status poll raced the job's rewrite and returned a transient 500 'Unexpected error'). Image 0.67.
