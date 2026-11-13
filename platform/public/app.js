@@ -38,6 +38,7 @@
       n.append(h('a', { href: `#/c/${c.id}`, class: 'ctile' + (on && active === 'overview' ? ' active' : on ? ' current' : '') }, c.name));
       if (on) for (const [href, label, key] of items) if (key !== 'overview') n.append(h('a', { href, class: 'sub' + (key === active ? ' active' : '') }, label));
     }
+    if (REAL_ROLE === 'consultant' && ROLE !== 'viewer') n.append(h('a', { href: '#/recipients', class: 'addcust' + (active === 'recipients' ? ' active' : '') }, 'Request recipients'));
     if (REAL_ROLE === 'consultant') n.append(h('button', { type: 'button', class: 'alt', onclick: switchView }, ROLE === 'viewer' ? 'Switch to admin view' : 'Switch to account team view'));
   }
   const setView = (...kids) => { const v = $('#view'); v.replaceChildren(...kids); v.focus(); window.scrollTo(0, 0); };
@@ -121,6 +122,38 @@
   }
   const legend = (items) => h('div', { class: 'legend' }, items.map(([cls, t]) => h('span', null, h('i', { class: cls }), t)));
 
+  async function requestPage(id) {
+    const { customer: c } = await api('GET', `/api/customers/${id}`);
+    custNav(id, 'request', c.name);
+    const { recipients } = await api('GET', '/api/request-recipients');
+    const type = h('select', { id: 'q-type' }, ['Remediation help', 'Licensing question', 'Report or presentation', 'Other'].map((t) => h('option', { value: t }, t)));
+    const text = h('textarea', { id: 'q-text', rows: '6', placeholder: 'What does the customer need?' });
+    const msg = h('div');
+    const go = h('button', { type: 'button', onclick: () => {
+      if (!recipients.length) { msg.replaceChildren(h('div', { class: 'msg bad' }, 'No request recipients are set up yet. Ask your ECI Purview consultant.')); return; }
+      const subject = `Purview customer request: ${c.name} - ${type.value}`;
+      const body = `Customer: ${c.name}\r\nRequest type: ${type.value}\r\n\r\n${text.value.trim() || '(add details)'}\r\n`;
+      location.href = `mailto:${recipients.join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      msg.replaceChildren(h('div', { class: 'msg ok' }, 'Your email program should open with the request ready to send.'));
+    } }, 'Create email');
+    setView(h('h2', null, 'Customer request'),
+      h('p', { class: 'muted' }, `Ask the ECI Purview team for help for ${c.name}. This opens an email to the team with the details below, and you send it from your own mailbox.`),
+      h('div', { class: 'card' }, h('label', { for: 'q-type' }, 'Type of request'), type, h('label', { for: 'q-text' }, 'Details'), text, h('div', { class: 'row' }, go), msg));
+  }
+
+  async function recipientsPage() {
+    nav([], 'recipients');
+    let list = (await api('GET', '/api/request-recipients')).recipients;
+    const box = h('div'); const msg = h('div');
+    const input = h('input', { type: 'email', placeholder: 'name@eci.com', 'aria-label': 'Email address' });
+    const save = async () => { try { list = (await api('PUT', '/api/request-recipients', { recipients: list })).recipients; msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); } draw(); };
+    const draw = () => box.replaceChildren(...(list.length ? list.map((e) => h('div', { class: 'row' }, h('span', null, e), h('button', { type: 'button', class: 'alt', onclick: () => { list = list.filter((x) => x !== e); save(); } }, 'Remove'))) : [h('p', { class: 'muted' }, 'No recipients yet.')]));
+    draw();
+    setView(h('h2', null, 'Request recipients'),
+      h('p', { class: 'muted' }, 'Account team members use the Customer request button to email these people. Add or remove addresses here.'),
+      h('div', { class: 'card' }, box, h('div', { class: 'row' }, input, h('button', { type: 'button', onclick: () => { if (input.value.trim()) { list = [...list, input.value.trim()]; input.value = ''; save(); } } }, 'Add'))), msg);
+  }
+
   async function welcome() {
     nav([], 'home');
     const item = (t, d) => h('div', { class: 'card' }, h('h3', null, t), h('p', null, d));
@@ -131,7 +164,8 @@
         item('Baseline assessment', 'How the customer\'s current configuration lines up with the baseline, check by check, with the evidence behind each result.'),
         item('Findings and trend', 'The gaps that matter, in priority order, with recommendations and how the alignment score has moved over time.'),
         item('Reports', 'Ready-to-share executive and detailed reports (web and Word), plus the sensitivity label catalog.'),
-        item('Licensing', 'Which Purview capabilities the customer\'s licenses cover, and where a gap is a licensing question rather than a configuration one.')),
+        item('Licensing', 'Which Purview capabilities the customer\'s licenses cover, and where a gap is a licensing question rather than a configuration one.'),
+        item('Customer request', 'Ask the ECI Purview team for help on a customer: it opens an email to the team with the details filled in.')),
       h('h3', null, 'What you can do'),
       h('ul', null,
         h('li', null, 'Open a customer from the list on the left and start with its findings.'),
@@ -190,7 +224,7 @@
   let ROLE = 'consultant';
   let REAL_ROLE = 'consultant';
   const switchView = () => { const team = ROLE !== 'viewer'; localStorage.setItem('viewAs', team ? 'team' : 'admin'); ROLE = team ? 'viewer' : REAL_ROLE; const m = document.getElementById('meta'); if (m && m.textContent) m.textContent = team ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.'; location.hash = '#/'; route(); };
-  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
+  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [[`#/c/${id}/request`, 'Customer request', 'request']] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -599,6 +633,7 @@
       if (p[0] === 'c' && p[1]) {
         if (ROLE === 'viewer' && !p[2]) { location.hash = `#/c/${p[1]}/findings`; return; }
         if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}/findings`; return; }
+        if (p[2] === 'request' && ROLE === 'viewer') return await requestPage(p[1]);
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);
     if (p[2] === 'findings') return await findingsView(p[1]);
@@ -609,6 +644,7 @@
         if (p[2] === 'imports') return await imports(p[1]);
         return await overview(p[1]);
       }
+      if (p[0] === 'recipients' && ROLE !== 'viewer') return await recipientsPage();
       if (p[0] === 'new' && ROLE !== 'viewer') return await newCustomer();
       if (ROLE === 'viewer') return await welcome();
       await portfolio();

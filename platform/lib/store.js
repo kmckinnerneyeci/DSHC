@@ -49,6 +49,19 @@ class Store {
   }
   // Collection job records (status and log) written by Container Apps Job executions and read by the web app.
   async putJob(job) { if (!/^[a-f0-9]{12}$/.test(job.id)) throw httpError(400, 'Invalid job id.'); await this._put(`jobs/${job.id}.json`, job); }
+  async getRecipients() { const s = await this._get('settings.json'); return (s && s.requestRecipients) || []; }
+  async setRecipients(list) {
+    const seen = new Set(); const out = [];
+    for (const raw of Array.isArray(list) ? list : []) {
+      const email = String(raw || '').trim().toLowerCase();
+      if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email) || email.length > 200) throw httpError(400, `Not a valid email address: ${String(raw).slice(0, 80)}`);
+      if (!seen.has(email)) { seen.add(email); out.push(email); }
+    }
+    if (out.length > 25) throw httpError(400, 'Up to 25 recipients.');
+    const s = (await this._get('settings.json')) || {};
+    await this._put('settings.json', { ...s, requestRecipients: out });
+    return out;
+  }
   async getJob(id) { return /^[a-f0-9]{12}$/.test(id) ? this._get(`jobs/${id}.json`) : null; }
   async listJobs(customerId) {
     const out = [];

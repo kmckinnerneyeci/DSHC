@@ -117,6 +117,8 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     const m = (re) => url.pathname.match(re);
     let r;
     if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted, role: req.role || 'consultant' });
+    if (req.method === 'GET' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.getRecipients() });
+    if (req.method === 'PUT' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.setRecipients((await body(req)).recipients) });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
     if (req.method === 'GET' && url.pathname === '/api/portfolio') return send(res, 200, await portfolio());
     if (req.method === 'GET' && url.pathname === '/api/customers') {
@@ -344,7 +346,7 @@ function hostedAuth(req, group, viewerGroup) {
 }
 
 const VIEWER_GET = [
-  /^\/api\/(config|areas|portfolio|customers|tiers)$/,
+  /^\/api\/(config|areas|portfolio|customers|tiers|request-recipients)$/,
   /^\/api\/customers\/[a-z0-9-]+$/,
   /^\/api\/customers\/[a-z0-9-]+\/(licensing|assessment|labels|findings)$/,
   /^\/api\/customers\/[a-z0-9-]+\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx))$/,

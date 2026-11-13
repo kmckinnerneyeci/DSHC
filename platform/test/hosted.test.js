@@ -32,6 +32,7 @@ test('hosted mode: host allow-list, Entra identity and group', async () => {
     assert.strictEqual(await get(port, '/api/customers/acme/assessment', viewer), 404);
     assert.strictEqual(await get(port, '/api/customers/acme/requests', viewer), 403);
     assert.strictEqual(await get(port, '/api/customers/acme/jobs', viewer), 403);
+    assert.strictEqual(await get(port, '/api/request-recipients', viewer), 200);
     assert.strictEqual(await get(port, '/onboard/consented', viewer), 403);
   } finally { app.server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
