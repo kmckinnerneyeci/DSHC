@@ -38,6 +38,7 @@
       n.append(h('a', { href: `#/c/${c.id}`, class: 'ctile' + (on && active === 'overview' ? ' active' : on ? ' current' : '') }, c.name));
       if (on) for (const [href, label, key] of items) if (key !== 'overview') n.append(h('a', { href, class: 'sub' + (key === active ? ' active' : '') }, label));
     }
+    if (REAL_ROLE === 'consultant') n.append(h('button', { type: 'button', class: 'alt', onclick: switchView }, ROLE === 'viewer' ? 'Switch to admin view' : 'Switch to account team view'));
   }
   const setView = (...kids) => { const v = $('#view'); v.replaceChildren(...kids); v.focus(); window.scrollTo(0, 0); };
   const fail = (e) => setView(h('h2', null, 'Something went wrong'), h('div', { class: 'msg bad' }, e.message), h('p', { class: 'muted' }, 'If you opened this page without the start-up link, restart the server and use the link it prints.'));
@@ -187,6 +188,8 @@
   }
 
   let ROLE = 'consultant';
+  let REAL_ROLE = 'consultant';
+  const switchView = () => { const team = ROLE !== 'viewer'; localStorage.setItem('viewAs', team ? 'team' : 'admin'); ROLE = team ? 'viewer' : REAL_ROLE; const m = document.getElementById('meta'); if (m && m.textContent) m.textContent = team ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.'; location.hash = '#/'; route(); };
   const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
 
   async function overview(id) {
@@ -617,7 +620,7 @@
   }
   addEventListener('hashchange', route);
   api('GET', '/api/config').then(({ hosted, role }) => {
-    if (role) ROLE = role;
+    if (role) { REAL_ROLE = role; ROLE = role === 'consultant' && localStorage.getItem('viewAs') === 'team' ? 'viewer' : role; }
     const m = document.getElementById('meta');
     if (m && hosted) m.textContent = ROLE === 'viewer' ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.';
   }).catch(() => {}).then(route);
