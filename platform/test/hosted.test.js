@@ -34,5 +34,11 @@ test('hosted mode: host allow-list, Entra identity and group', async () => {
     assert.strictEqual(await get(port, '/api/customers/acme/jobs', viewer), 403);
     assert.strictEqual(await get(port, '/api/request-recipients', viewer), 200);
     assert.strictEqual(await get(port, '/onboard/consented', viewer), 403);
+    const post = (body) => new Promise((ok, fail) => {
+      const r = http.request({ host: '127.0.0.1', port, path: '/api/customer-requests', method: 'POST', headers: { ...viewer, 'content-type': 'application/json' } }, (x) => { x.resume(); x.on('end', () => ok(x.statusCode)); });
+      r.on('error', fail); r.end(JSON.stringify(body));
+    });
+    assert.strictEqual(await post({ name: 'Bad', primaryDomain: 'not a domain' }), 400);
+    assert.strictEqual(await post({ name: 'Contoso', primaryDomain: 'contoso.com', tenantId: '11111111-2222-3333-4444-555555555555', tier: 'standard' }), 201);
   } finally { app.server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

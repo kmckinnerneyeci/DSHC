@@ -70,7 +70,7 @@ class Store {
   }
   async getCustomer(id) { return this._get(this.key(id, 'customer.json')); }
 
-  async createCustomer(f) {
+  async createCustomer(f, opts = {}) {
     const name = String(f.name || '').trim();
     if (!name || name.length > 120) throw httpError(400, 'Customer name is required (up to 120 characters).');
     if (!GUID.test(String(f.tenantId || ''))) throw httpError(400, 'Tenant ID must be a GUID.');
@@ -79,7 +79,7 @@ class Store {
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'customer';
     const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
     const primaryDomain = cleanDomain(f.primaryDomain);
-    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl) || spoFromDomain(primaryDomain), primaryDomain, contacts: str(f.contacts, 500), notes: str(f.notes, 2000), tier: cleanTier(f.tier), inputs: cleanInputs(f.inputs), createdAt: new Date().toISOString(), baseline: null };
+    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl) || spoFromDomain(primaryDomain), primaryDomain, contacts: str(f.contacts, 500), notes: str(f.notes, 2000), tier: cleanTier(f.tier), inputs: cleanInputs(f.inputs), createdAt: new Date().toISOString(), baseline: null, ...(opts.requested ? { requested: opts.requested } : {}) };
     await this._put(this.key(id, 'customer.json'), customer);
     return customer;
   }

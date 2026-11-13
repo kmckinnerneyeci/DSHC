@@ -129,6 +129,16 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         return { ...c, coverage: { current: areas.filter((a) => a.state === 'current').length, partial: areas.filter((a) => ['partial', 'stale'].includes(a.state)).length, missing: areas.filter((a) => ['missing', 'failed'].includes(a.state)).length, total: areas.length } };
       })));
     }
+    if (req.method === 'POST' && url.pathname === '/api/customer-requests') {
+      const b = await body(req);
+      const domain = String(b.primaryDomain || '').trim().toLowerCase();
+      if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) throw httpError(400, 'Enter the customer\'s primary domain, for example contoso.com.');
+      let tenantId = String(b.tenantId || '').trim();
+      if (!tenantId) tenantId = await resolveTenantId(domain);
+      const who = String(req.headers['x-ms-client-principal-name'] || '').slice(0, 120) || 'account team';
+      const c = await store.createCustomer({ name: b.name, tenantId, primaryDomain: domain, spoAdminUrl: b.spoAdminUrl, tier: b.tier }, { requested: { by: who, at: new Date().toISOString(), details: String(b.details || '').slice(0, 2000) } });
+      return send(res, 201, c);
+    }
     if (req.method === 'POST' && url.pathname === '/api/customers') return send(res, 201, await store.createCustomer(await body(req)));
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)$/))) {
       if (req.method === 'GET') { const v = await view(r[1]); return send(res, 200, { customer: v.customer, snapshot: slim(v.snap) }); }
@@ -351,7 +361,17 @@ const VIEWER_GET = [
   /^\/api\/customers\/[a-z0-9-]+\/(licensing|assessment|labels|findings)$/,
   /^\/api\/customers\/[a-z0-9-]+\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx))$/,
 ];
-const viewerAllowed = (req, pathname) => req.method === 'GET' && VIEWER_GET.some((re) => re.test(pathname));
+const viewerAllowed = (req, pathname) => (req.method === 'GET' && VIEWER_GET.some((re) => re.test(pathname))) || (req.method === 'POST' && pathname === '/api/customer-requests');
+
+// The public sign-in metadata for a domain names its tenant, so the account team only needs the domain.
+async function resolveTenantId(domain) {
+  try {
+    const r = await fetch(`https://login.microsoftonline.com/${domain}/v2.0/.well-known/openid-configuration`, { signal: AbortSignal.timeout(8000) });
+    const m = r.ok && String((await r.json()).issuer || '').match(/microsoftonline\.com\/([0-9a-f-]{36})\//i);
+    if (m) return m[1].toLowerCase();
+  } catch { /* fall through */ }
+  throw httpError(422, 'That domain is not a Microsoft 365 tenant that could be found. Check the spelling, or ask the ECI Purview team to add the customer.');
+}
 
 function send(res, status, obj) {
   const b = JSON.stringify(obj);

@@ -29,7 +29,7 @@
     const curId = custHref ? custHref.replace('#/c/', '') : null;
     n.append(h('a', { href: '#/', class: active === 'home' ? 'active' : '' }, ROLE === 'viewer' ? 'Welcome' : 'Overview'));
     n.append(h('div', { class: 'sep' }, 'Customers'));
-    if (ROLE !== 'viewer') n.append(h('a', { href: '#/new', class: 'addcust' + (active === 'new' ? ' active' : '') }, '+ Customer'));
+    n.append(h('a', { href: ROLE === 'viewer' ? '#/request' : '#/new', class: 'addcust' + (active === 'new' || active === 'request' ? ' active' : '') }, ROLE === 'viewer' ? '+ Customer request' : '+ Customer'));
     const list = CUSTS.slice();
     if (curId && !list.some((c) => c.id === curId)) list.push({ id: curId, name: cust });
     list.sort((a, b) => a.name.localeCompare(b.name));
@@ -122,23 +122,44 @@
   }
   const legend = (items) => h('div', { class: 'legend' }, items.map(([cls, t]) => h('span', null, h('i', { class: cls }), t)));
 
-  async function requestPage(id) {
-    const { customer: c } = await api('GET', `/api/customers/${id}`);
-    custNav(id, 'request', c.name);
+  async function customerRequestPage() {
+    nav([], 'request');
     const { recipients } = await api('GET', '/api/request-recipients');
-    const type = h('select', { id: 'q-type' }, ['Remediation help', 'Licensing question', 'Report or presentation', 'Other'].map((t) => h('option', { value: t }, t)));
-    const text = h('textarea', { id: 'q-text', rows: '6', placeholder: 'What does the customer need?' });
     const msg = h('div');
-    const go = h('button', { type: 'button', onclick: () => {
-      if (!recipients.length) { msg.replaceChildren(h('div', { class: 'msg bad' }, 'No request recipients are set up yet. Ask your ECI Purview consultant.')); return; }
-      const subject = `Purview customer request: ${c.name} - ${type.value}`;
-      const body = `Customer: ${c.name}\r\nRequest type: ${type.value}\r\n\r\n${text.value.trim() || '(add details)'}\r\n`;
-      location.href = `mailto:${recipients.join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      msg.replaceChildren(h('div', { class: 'msg ok' }, 'Your email program should open with the request ready to send.'));
-    } }, 'Create email');
-    setView(h('h2', null, 'Customer request'),
-      h('p', { class: 'muted' }, `Ask the ECI Purview team for help for ${c.name}. This opens an email to the team with the details below, and you send it from your own mailbox.`),
-      h('div', { class: 'card' }, h('label', { for: 'q-type' }, 'Type of request'), type, h('label', { for: 'q-text' }, 'Details'), text, h('div', { class: 'row' }, go), msg));
+    const form = h('form', { class: 'card', onsubmit: async (ev) => {
+      ev.preventDefault();
+      const f = Object.fromEntries(new FormData(ev.target));
+      msg.replaceChildren(h('div', { class: 'msg' }, 'Submitting...'));
+      try {
+        const c = await api('POST', '/api/customer-requests', f);
+        if (recipients.length) {
+          const body = `Customer: ${c.name}\r\nDomain: ${c.primaryDomain}\r\n\r\n${f.details ? f.details.trim() + '\r\n\r\n' : ''}The customer has been added to the platform and is waiting for a collection.\r\n`;
+          const a = h('a', { href: `mailto:${recipients.join(',')}?subject=${encodeURIComponent('Purview customer request: ' + c.name)}&body=${encodeURIComponent(body)}` });
+          document.body.append(a); a.click(); a.remove();
+        }
+        location.hash = `#/c/${c.id}`;
+      } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    } },
+      h('label', { for: 'r-name' }, 'Customer name'), h('input', { id: 'r-name', name: 'name', type: 'text', required: '' }),
+      h('label', { for: 'r-tid' }, 'Tenant ID (GUID)'), h('input', { id: 'r-tid', name: 'tenantId', type: 'text', required: '', pattern: '[0-9a-fA-F-]{36}' }),
+      h('label', { for: 'r-dom' }, 'Primary domain (for example contoso.com)'), h('input', { id: 'r-dom', name: 'primaryDomain', type: 'text', required: '', placeholder: 'contoso.com' }),
+      h('label', { for: 'r-spo' }, 'SharePoint admin URL (optional; defaults to the first part of the domain)'), h('input', { id: 'r-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
+      h('label', { for: 'r-tier' }, 'Baseline tier'),
+      h('select', { id: 'r-tier', name: 'tier' }, tiers.tiers.map((x) => h('option', { value: x.id, selected: x.id === 'standard' ? '' : false }, x.label))),
+      h('p', { class: 'small muted' }, tiers.tiers.map((x) => `: `).join(' ')),
+      h('label', { for: 'r-det' }, 'What does the customer need? (optional)'), h('textarea', { id: 'r-det', name: 'details', rows: '5' }),
+      h('p', { class: 'small muted' }, 'This adds the customer in a pending state and opens an email to the ECI Purview team. The customer\'s results appear here once ECI has run the first collection.' + (recipients.length ? '' : ' No email recipients are set up yet, so no email will open.')),
+      h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Submit request')));
+    setView(h('h2', null, 'Customer request'), form, msg);
+    document.getElementById('r-name').focus();
+  }
+
+  async function pendingPage(c) {
+    custNav(c.id, 'pending', c.name);
+    setView(h('h2', null, c.name),
+      h('div', { class: 'card' }, h('h3', null, 'Approval pending'),
+        h('p', null, `The request to add ${c.name} was submitted ${when(c.requested.at)}. The ECI Purview team will review it and connect the customer's tenant.`),
+        h('p', { class: 'small muted' }, 'Findings, reports and licensing appear here after the first collection is complete. There is nothing more you need to do.')));
   }
 
   async function recipientsPage() {
@@ -156,6 +177,7 @@
 
   async function welcome() {
     nav([], 'home');
+    const t = await api('GET', '/api/tiers').catch(() => ({ tiers: [] }));
     const item = (t, d) => h('div', { class: 'card' }, h('h3', null, t), h('p', null, d));
     setView(h('h2', null, 'Welcome'),
       h('p', null, 'This is the ECI Purview review for your customers: an independent view of how each customer\'s Microsoft Purview data protection compares with the ECI baseline. It is read-only, so you can explore freely.'),
@@ -165,13 +187,22 @@
         item('Findings and trend', 'The gaps that matter, in priority order, with recommendations and how the alignment score has moved over time.'),
         item('Reports', 'Ready-to-share executive and detailed reports (web and Word), plus the sensitivity label catalog.'),
         item('Licensing', 'Which Purview capabilities the customer\'s licenses cover, and where a gap is a licensing question rather than a configuration one.'),
-        item('Customer request', 'Ask the ECI Purview team for help on a customer: it opens an email to the team with the details filled in.')),
+        item('Customer request', 'Add a new customer with the + Customer request button at the top of the menu. The customer shows as approval pending until ECI has run the first collection, and an email opens to the ECI Purview team.')),
       h('h3', null, 'What you can do'),
       h('ul', null,
         h('li', null, 'Open a customer from the list on the left and start with its findings.'),
         h('li', null, 'Download the executive report to share in a customer conversation.'),
         h('li', null, 'Use the licensing view to spot where an upgrade or add-on would close a gap.'),
         h('li', null, 'Ask your ECI Purview consultant to refresh data, run a new collection or change settings.')),
+      h('h3', null, 'Baseline levels'),
+      h('p', null, 'Each customer is assessed against one baseline level. Choose the level that fits the customer when you request them; ECI can change it later.'),
+      h('div', { class: 'grid' }, t.tiers.map((x) => item(x.label, x.bestFor))),
+      h('h3', null, 'Requesting a new customer'),
+      h('ol', null,
+        h('li', null, 'Select + Customer request at the top of the menu.'),
+        h('li', null, 'Enter the customer name, tenant ID, primary domain, optional SharePoint admin URL and the baseline level, plus anything the customer needs.'),
+        h('li', null, 'Submit. The customer is added and shows Approval pending, and an email opens to the ECI Purview team so you can send it.'),
+        h('li', null, 'ECI connects the customer\'s tenant and runs the first collection. When it completes, the findings, reports and licensing appear here.')),
       h('h3', null, 'Customers'),
       h('ul', null, CUSTS.map((c) => h('li', null, h('a', { href: `#/c/${c.id}/findings` }, c.name)))));
   }
@@ -224,7 +255,7 @@
   let ROLE = 'consultant';
   let REAL_ROLE = 'consultant';
   const switchView = () => { const team = ROLE !== 'viewer'; localStorage.setItem('viewAs', team ? 'team' : 'admin'); ROLE = team ? 'viewer' : REAL_ROLE; const m = document.getElementById('meta'); if (m && m.textContent) m.textContent = team ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.'; location.hash = '#/'; route(); };
-  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [[`#/c/${id}/request`, 'Customer request', 'request']] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
+  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -631,9 +662,12 @@
     const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     try {
       if (p[0] === 'c' && p[1]) {
+        if (ROLE === 'viewer') {
+          const v = await api('GET', `/api/customers/${p[1]}`);
+          if (v.customer.requested && Object.values(v.snapshot.areas).every((a) => a.state === 'missing')) return await pendingPage(v.customer);
+        }
         if (ROLE === 'viewer' && !p[2]) { location.hash = `#/c/${p[1]}/findings`; return; }
         if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}/findings`; return; }
-        if (p[2] === 'request' && ROLE === 'viewer') return await requestPage(p[1]);
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);
     if (p[2] === 'findings') return await findingsView(p[1]);
@@ -644,6 +678,7 @@
         if (p[2] === 'imports') return await imports(p[1]);
         return await overview(p[1]);
       }
+      if (p[0] === 'request' && ROLE === 'viewer') return await customerRequestPage();
       if (p[0] === 'recipients' && ROLE !== 'viewer') return await recipientsPage();
       if (p[0] === 'new' && ROLE !== 'viewer') return await newCustomer();
       if (ROLE === 'viewer') return await welcome();
