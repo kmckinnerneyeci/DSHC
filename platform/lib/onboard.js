@@ -27,10 +27,11 @@ function roleScript(cfg = config()) {
     'Connect-MgGraph -Scopes "RoleManagement.ReadWrite.Directory","Application.Read.All" -NoWelcome',
     `$sp = (Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/v1.0/servicePrincipals?\`$filter=appId eq '${cfg.appId}'").value | Select-Object -First 1`,
     'if (-not $sp) { throw "The collector app is not in this tenant yet. Approve the consent link first." }',
+    '"Collector service principal: $($sp.displayName) ($($sp.appId)) id $($sp.id)"',
     `foreach ($role in @(${ROLES.map((r) => `@{ Name = '${r.name}'; Id = '${r.templateId}' }`).join(', ')})) {`,
     '  $body = @{ principalId = $sp.id; roleDefinitionId = $role.Id; directoryScopeId = "/" } | ConvertTo-Json',
     '  try { Invoke-MgGraphRequest -Method POST -Uri "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments" -Body $body -ContentType "application/json" | Out-Null; "Assigned $($role.Name)" }',
-    '  catch { if ($_.Exception.Message -match "already exists") { "Already assigned: $($role.Name)" } else { Write-Warning "$($role.Name): $($_.Exception.Message)" } }',
+    '  catch { $m = "$($_.Exception.Message) $($_.ErrorDetails.Message)"; if ($m -match "already exists|conflicting object") { "Already assigned: $($role.Name)" } else { Write-Warning "$($role.Name): $m" } }',
     '}',
   ];
   return lines.join('\n');
