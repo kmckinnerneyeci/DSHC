@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.9
+# ToolkitVersion: 2.10
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -416,8 +416,22 @@ function Get-ReviewAppOnlyConfig {
       SharePoint admin (Connect-SPOService) has no app-only mode and is skipped in this mode.
     #>
     [CmdletBinding()] param()
-    if (-not ($env:PURVIEW_REVIEW_APPID -and $env:PURVIEW_REVIEW_CERT_THUMBPRINT -and $env:PURVIEW_REVIEW_TENANTID)) { return $null }
-    [pscustomobject]@{ AppId = $env:PURVIEW_REVIEW_APPID; Thumbprint = $env:PURVIEW_REVIEW_CERT_THUMBPRINT; TenantId = $env:PURVIEW_REVIEW_TENANTID; Domain = $env:PURVIEW_REVIEW_DOMAIN }
+    if (-not ($env:PURVIEW_REVIEW_APPID -and $env:PURVIEW_REVIEW_TENANTID)) { return $null }
+    if ($env:PURVIEW_REVIEW_CERT_PFX_B64 -and $env:PURVIEW_REVIEW_CERT_PFX_PASSWORD) {
+        # Hosted (Linux) has no certificate store: load the PFX the platform passes in.
+        if (-not $script:AppOnlyPfx) {
+            $bytes = [Convert]::FromBase64String($env:PURVIEW_REVIEW_CERT_PFX_B64)
+            $secure = ConvertTo-SecureString $env:PURVIEW_REVIEW_CERT_PFX_PASSWORD -AsPlainText -Force
+            $path = Join-Path ([IO.Path]::GetTempPath()) ('collector-' + [guid]::NewGuid().ToString('N') + '.pfx')
+            [IO.File]::WriteAllBytes($path, $bytes)
+            try { [IO.File]::SetUnixFileMode($path, [IO.UnixFileMode]'UserRead,UserWrite') } catch { }
+            $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes, $env:PURVIEW_REVIEW_CERT_PFX_PASSWORD)
+            $script:AppOnlyPfx = @{ Path = $path; Password = $secure; Cert = $cert }
+        }
+        return [pscustomobject]@{ AppId = $env:PURVIEW_REVIEW_APPID; TenantId = $env:PURVIEW_REVIEW_TENANTID; Domain = $env:PURVIEW_REVIEW_DOMAIN; Thumbprint = $null; CertPath = $script:AppOnlyPfx.Path; CertPassword = $script:AppOnlyPfx.Password; Certificate = $script:AppOnlyPfx.Cert }
+    }
+    if (-not $env:PURVIEW_REVIEW_CERT_THUMBPRINT) { return $null }
+    [pscustomobject]@{ AppId = $env:PURVIEW_REVIEW_APPID; Thumbprint = $env:PURVIEW_REVIEW_CERT_THUMBPRINT; TenantId = $env:PURVIEW_REVIEW_TENANTID; Domain = $env:PURVIEW_REVIEW_DOMAIN; CertPath = $null; CertPassword = $null; Certificate = $null }
 }
 
 function Get-ReviewGraphConnectParameters {
@@ -425,7 +439,11 @@ function Get-ReviewGraphConnectParameters {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string[]]$Scopes)
     $app = Get-ReviewAppOnlyConfig
-    if ($app) { return @{ ClientId = $app.AppId; TenantId = $app.TenantId; CertificateThumbprint = $app.Thumbprint; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' } }
+    if ($app) {
+        $g = @{ ClientId = $app.AppId; TenantId = $app.TenantId; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
+        if ($app.Certificate) { $g['Certificate'] = $app.Certificate } else { $g['CertificateThumbprint'] = $app.Thumbprint }
+        return $g
+    }
     @{ Scopes = $Scopes; NoWelcome = $true; ContextScope = 'Process'; ErrorAction = 'Stop' }
 }
 
@@ -446,7 +464,9 @@ function Get-ReviewSignInParameters {
     if ($app) {
         if (-not $app.Domain) { throw 'App-only sign-in needs the customer primary domain (PURVIEW_REVIEW_DOMAIN).' }
         $p.Remove('UserPrincipalName')
-        $p['AppId'] = $app.AppId; $p['CertificateThumbprint'] = $app.Thumbprint; $p['Organization'] = $app.Domain
+        $p['AppId'] = $app.AppId; $p['Organization'] = $app.Domain
+        if ($app.CertPath) { $p['CertificateFilePath'] = $app.CertPath; $p['CertificatePassword'] = $app.CertPassword }
+        else { $p['CertificateThumbprint'] = $app.Thumbprint }
         return $p
     }
     if ($mode -notin 'Browser', 'DeviceCode') { return $p }

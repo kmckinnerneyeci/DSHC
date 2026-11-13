@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.9
+# ToolkitVersion: 2.10
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -80,7 +80,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.9'
+$expectedVersion = '2.10'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {

@@ -111,12 +111,15 @@ function build(kind, customer, p, outRoot) {
   const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
   if (p.appOnly === true) {
     const appId = process.env.PLATFORM_COLLECTOR_APP_ID, thumb = process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT;
-    if (!appId || !thumb) throw httpError(409, 'App-only collection is not configured on this server (collector app ID and certificate thumbprint).');
+    const pfx = process.env.PLATFORM_COLLECTOR_PFX_B64, pfxPw = process.env.PLATFORM_COLLECTOR_PFX_PASSWORD;
+    if (!appId || !(thumb || (pfx && pfxPw))) throw httpError(409, 'App-only collection is not configured on this server (collector app ID and certificate).');
     if (!customer.collector) throw httpError(409, 'Connect the tenant first: consent has not been recorded for this customer.');
     if (!customer.primaryDomain) throw httpError(409, 'Set the customer primary domain in Settings; Exchange and Purview need it for app-only sign-in.');
-    if (!/^[A-Fa-f0-9]{40}$/.test(thumb)) throw httpError(500, 'Collector certificate thumbprint is not valid.');
+    if (thumb && !/^[A-Fa-f0-9]{40}$/.test(thumb)) throw httpError(500, 'Collector certificate thumbprint is not valid.');
     Object.keys(env).forEach((k) => delete env[k]);
-    Object.assign(env, { PURVIEW_REVIEW_APPID: appId, PURVIEW_REVIEW_CERT_THUMBPRINT: thumb, PURVIEW_REVIEW_TENANTID: customer.tenantId, PURVIEW_REVIEW_DOMAIN: customer.primaryDomain });
+    Object.assign(env, { PURVIEW_REVIEW_APPID: appId, PURVIEW_REVIEW_TENANTID: customer.tenantId, PURVIEW_REVIEW_DOMAIN: customer.primaryDomain });
+    if (pfx && pfxPw) Object.assign(env, { PURVIEW_REVIEW_CERT_PFX_B64: pfx, PURVIEW_REVIEW_CERT_PFX_PASSWORD: pfxPw });
+    else env.PURVIEW_REVIEW_CERT_THUMBPRINT = thumb;
   }
   if (kind === 'scoped') {
     // Collects only what the signed-in account can read; the script takes no workload, SharePoint or device-code options.

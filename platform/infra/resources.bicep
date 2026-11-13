@@ -170,7 +170,10 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
       }
-      secrets: empty(authClientId) ? [] : [ { name: 'auth-client-secret', keyVaultUrl: '${vault.properties.vaultUri}secrets/auth-client-secret', identity: identity.id } ]
+      secrets: concat(empty(authClientId) ? [] : [ { name: 'auth-client-secret', keyVaultUrl: '${vault.properties.vaultUri}secrets/auth-client-secret', identity: identity.id } ], [
+        { name: 'collector-pfx', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx', identity: identity.id }
+        { name: 'collector-pfx-password', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx-password', identity: identity.id }
+      ])
       registries: [
         { server: registry.properties.loginServer, identity: identity.id }
       ]
@@ -187,6 +190,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PLATFORM_ALLOWED_HOSTS', value: '${appName}.${env.properties.defaultDomain},${appName}.internal.${env.properties.defaultDomain}' }
             { name: 'PLATFORM_ALLOWED_GROUP', value: allowedGroupId }
             { name: 'PLATFORM_COLLECTOR_APP_ID', value: collectorAppId }
+            { name: 'PLATFORM_COLLECTOR_PFX_B64', secretRef: 'collector-pfx' }
+            { name: 'PLATFORM_COLLECTOR_PFX_PASSWORD', secretRef: 'collector-pfx-password' }
             { name: 'PLATFORM_PUBLIC_URL', value: 'https://${appName}.${env.properties.defaultDomain}' }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
             { name: 'AZURE_STORAGE_CONTAINER', value: dataContainer.name }
