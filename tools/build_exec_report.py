@@ -168,16 +168,15 @@ $('#summary').innerHTML = `
  <div class="card hero"><div class="rating"><div class="rl">Overall posture</div><div class="rv">${esc(M.rating)}</div><div class="rl">${M.baseline ? `against the ${esc(M.baseline.tier)} baseline` : `based on ${M.areas.filter(a => a.status !== 'Not assessed').length} areas`}</div></div>
   <div><h2 style="margin-top:0">Summary</h2><p style="margin:0">${esc(M.summary)}</p></div></div>
  <div class="kpis">${M.kpis.map(k => `<div class="kpi"><div class="kv">${esc(k.value)}</div><div class="kl">${esc(k.label)}</div><div class="ks">${esc(k.sub)}</div></div>`).join('')}</div>
- ${M.baseline ? `<div class="card"><h2>Gaps against the ${esc(M.baseline.tier)} baseline</h2><p class="muted small" style="margin:0 0 6px">${M.baseline.gapTotal} requirement${M.baseline.gapTotal === 1 ? '' : 's'} not met. The most important are listed; the Environment Review has the full list.</p><ul class="clean">${M.baseline.gaps.map(g => `<li><b>${esc(g.topic)}:</b> ${esc(g.title)}</li>`).join('')}</ul></div>` : ''}
- <div class="card"><h2>Posture by area</h2><p class="muted small noprint">Select an area to see its recommendations.</p>
-  <div class="areas">${M.areas.map(a => `<button type="button" class="area b-${stCls(a.status)}" data-area="${esc(a.id)}">
-   <div class="an">${esc(a.name)}</div><span class="st s-${stCls(a.status)}">${esc(a.status)}</span>
-   <div class="ad">${esc(a.facts[0] || a.description)}</div>
-   <div class="ad">${a.recs.length ? `${a.recs.length} recommendation${a.recs.length > 1 ? 's' : ''}` : 'No actions identified'}</div></button>`).join('')}</div></div>
  <div class="two">
   <div class="card"><h2>Top priorities</h2>${top.length ? `<ol class="toplist">${top.map(r => `<li><span class="pri p-${r.priority}">${r.priority}</span> <a href="#${r.id}" data-rec="${r.id}">${esc(r.title)}</a><div class="small muted">${esc(r.why.split('. ')[0].replace(/\.$/, ''))}.</div></li>`).join('')}</ol>` : '<p>No high or medium priority actions were identified.</p>'}</div>
   <div class="card"><h2>What is working well</h2>${M.strengths.length ? `<ul class="clean">${M.strengths.slice(0, 10).map(s => `<li>${esc(s.text)}</li>`).join('')}</ul>` : '<p class="muted">No strengths were identified from the collected data.</p>'}</div>
- </div>`;
+   </div>
+   <div class="card"><h2>Posture by area</h2><p class="muted small noprint">Select an area to see its recommendations.</p>
+    <div class="areas">${M.areas.map(a => `<button type="button" class="area b-${stCls(a.status)}" data-area="${esc(a.id)}">
+     <div class="an">${esc(a.name)}</div><span class="st s-${stCls(a.status)}">${esc(a.status)}</span>
+     <div class="ad">${esc(a.facts[0] || a.description)}</div>
+     <div class="ad">${a.recs.length ? `${a.recs.length} recommendation${a.recs.length > 1 ? 's' : ''}` : 'No actions identified'}</div></button>`).join('')}</div></div>`;
 
 // ---------------------------------------------------------------- current state
 $('#state').innerHTML = `<h2>Current state by area</h2>` + M.areas.map(a => `
@@ -280,19 +279,6 @@ def render_docx(m, path):
         chunk = kp[i:i + cols]
         d.table([[[(k['value'], {'b': True, 'size': 16, 'color': hexc('blue')}), ('\n' + k['label'], {'b': True}), ('\n' + k['sub'], {'color': '5B6470', 'size': 8})] for k in chunk]],
                 widths=[7.0 / cols] * len(chunk), header=False, fills=['F6F7F9'])
-    if m.get('baseline'):
-        b = m['baseline']
-        d.heading(f'Gaps against the {b["tier"]} baseline', 2)
-        d.para(f'{b["gapTotal"]} requirement(s) not met. The most important are listed; the Environment Review has the full list.')
-        for g in b['gaps']:
-            d.bullet([(g['topic'] + ': ', {'b': True}), g['title']])
-    d.heading('Posture by area', 2)
-    rows = [['Area', 'Status', 'Key observation', 'Actions']]
-    for a in m['areas']:
-        fg, bg = STATUS_COLOR[a['status']]
-        rows.append([[(a['name'], {'b': True})], {'c': [(a['status'], {'b': True, 'color': fg})], 'fill': bg},
-                     a['facts'][0] if a['facts'] else a['description'], ', '.join(a['recs']) or 'None'])
-    d.table(rows, widths=[1.8, 1.2, 3.1, 0.9])
     top = [r for r in m['recs'] if r['priority'] != 'Low'][:6]
     d.heading('Top priorities', 2)
     if top:
@@ -303,6 +289,13 @@ def render_docx(m, path):
     d.heading('What is working well', 2)
     for s in m['strengths'][:10] or [{'text': 'No strengths were identified from the collected data.'}]:
         d.bullet(s['text'])
+    d.heading('Posture by area', 2)
+    rows = [['Area', 'Status', 'Key observation', 'Actions']]
+    for a in m['areas']:
+        fg, bg = STATUS_COLOR[a['status']]
+        rows.append([[(a['name'], {'b': True})], {'c': [(a['status'], {'b': True, 'color': fg})], 'fill': bg},
+                     a['facts'][0] if a['facts'] else a['description'], ', '.join(a['recs']) or 'None'])
+    d.table(rows, widths=[1.8, 1.2, 3.1, 0.9])
 
     d.heading('Roadmap', page_break=True)
     d.para('Recommendations grouped by when to start them. High-priority items reduce the largest risks. Most actions are configuration changes using capabilities the organization already has.')
