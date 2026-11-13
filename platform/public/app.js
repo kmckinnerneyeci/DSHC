@@ -29,7 +29,7 @@
     const curId = custHref ? custHref.replace('#/c/', '') : null;
     n.append(h('a', { href: '#/', class: active === 'home' ? 'active' : '' }, 'Overview'));
     n.append(h('div', { class: 'sep' }, 'Customers'));
-    n.append(h('a', { href: '#/new', class: 'addcust' + (active === 'new' ? ' active' : '') }, '+ Customer'));
+    if (ROLE !== 'viewer') n.append(h('a', { href: '#/new', class: 'addcust' + (active === 'new' ? ' active' : '') }, '+ Customer'));
     const list = CUSTS.slice();
     if (curId && !list.some((c) => c.id === curId)) list.push({ id: curId, name: cust });
     list.sort((a, b) => a.name.localeCompare(b.name));
@@ -165,7 +165,8 @@
       h('h3', null, 'Customers'), tbl);
   }
 
-  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], [`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports'], [`#/c/${id}/licensing`, 'Licensing', 'licensing'], [`#/c/${id}/settings`, 'Settings', 'settings']], active, name, `#/c/${id}`);
+  let ROLE = 'consultant';
+  const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
 
   async function overview(id) {
     const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
@@ -179,7 +180,7 @@
       a.gaps && a.gaps.length ? h('ul', null, a.gaps.map((g) => h('li', null, `${g.name}: ${g.reason || g.status}`))) : null));
     setView(h('h2', null, c.name),
       h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'SharePoint admin URL'), c.spoAdminUrl || 'not set'), h('div', null, h('span', null, 'Baseline'), c.baseline ? when(c.baseline.setAt) : 'not set')),
-      h('div', { class: 'row' }, h('a', { class: 'btn', href: `#/c/${id}/collect` }, 'Run collection'), h('a', { class: 'btn alt', href: `#/c/${id}/imports` }, 'Import a collection package')), out,
+      ROLE === 'viewer' ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: `#/c/${id}/collect` }, 'Run collection'), h('a', { class: 'btn alt', href: `#/c/${id}/imports` }, 'Import a collection package')), out,
       h('h3', null, 'Snapshot by area'), h('p', { class: 'muted small' }, 'Each area is collected separately and can be imported from a different engineer. A missing area means those findings are not assessed, not that they passed.'),
       h('div', { class: 'grid' }, cards));
   }
@@ -576,6 +577,7 @@
     const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     try {
       if (p[0] === 'c' && p[1]) {
+        if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}`; return; }
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);
     if (p[2] === 'findings') return await findingsView(p[1]);
@@ -586,14 +588,14 @@
         if (p[2] === 'imports') return await imports(p[1]);
         return await overview(p[1]);
       }
-      if (p[0] === 'new') return await newCustomer();
+      if (p[0] === 'new' && ROLE !== 'viewer') return await newCustomer();
       await portfolio();
     } catch (e) { fail(e); }
   }
   addEventListener('hashchange', route);
-  route();
-  api('GET', '/api/config').then(({ hosted }) => {
+  api('GET', '/api/config').then(({ hosted, role }) => {
+    if (role) ROLE = role;
     const m = document.getElementById('meta');
-    if (m && hosted) m.textContent = 'Read-only. Shared with signed-in ECI consultants.';
-  }).catch(() => {});
+    if (m && hosted) m.textContent = ROLE === 'viewer' ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.';
+  }).catch(() => {}).then(route);
 })();

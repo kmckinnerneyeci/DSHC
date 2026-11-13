@@ -41,7 +41,7 @@ const MAX_BODY = 100 * 1024 * 1024;
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
-function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0, hosted = process.env.PLATFORM_HOSTED === '1', allowedHosts = (process.env.PLATFORM_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), allowedGroup = process.env.PLATFORM_ALLOWED_GROUP || '' }) {
+function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0, hosted = process.env.PLATFORM_HOSTED === '1', allowedHosts = (process.env.PLATFORM_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), allowedGroup = process.env.PLATFORM_ALLOWED_GROUP || '', viewerGroup = process.env.PLATFORM_VIEWER_GROUP || '' }) {
   const store = createStore(dataDir);
   const runner = new Runner(store);
 
@@ -116,7 +116,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
   async function route(req, res, url) {
     const m = (re) => url.pathname.match(re);
     let r;
-    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted });
+    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted, role: req.role || 'consultant' });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
     if (req.method === 'GET' && url.pathname === '/api/portfolio') return send(res, 200, await portfolio());
     if (req.method === 'GET' && url.pathname === '/api/customers') {
@@ -292,8 +292,11 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const host = (req.headers.host || '').split(':')[0].toLowerCase();
       const isLocal = host === '127.0.0.1' || host === 'localhost';
       if (!isLocal && !(hosted && allowedHosts.includes(host))) return send(res, 403, { error: 'Forbidden host.' });
-      if (hosted && !isLocal) { const denied = hostedAuth(req, allowedGroup); if (denied) return send(res, denied.status, { error: denied.error }); }
+      let role = 'consultant';
+      if (hosted && !isLocal) { const a = hostedAuth(req, allowedGroup, viewerGroup); if (a.status) return send(res, a.status, { error: a.error }); role = a.role; }
       const url = new URL(req.url, 'http://127.0.0.1');
+      if (role === 'viewer' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/onboard/')) && !viewerAllowed(req, url.pathname)) return send(res, 403, { error: 'Read-only access.' });
+      req.role = role;
       if (url.pathname.startsWith('/api/')) {
         const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
@@ -327,15 +330,26 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
 }
 
 // Hosted mode relies on Container Apps built-in authentication (Entra), which injects and protects these headers.
-function hostedAuth(req, group) {
+// Consultants group = full access; viewer group (account team) = read-only views and reports. Consultant wins when in both.
+function hostedAuth(req, group, viewerGroup) {
   if (!req.headers['x-ms-client-principal-id']) return { status: 401, error: 'Sign in required.' };
-  if (!group) return null;
+  if (!group && !viewerGroup) return { role: 'consultant' };
   try {
     const p = JSON.parse(Buffer.from(String(req.headers['x-ms-client-principal'] || ''), 'base64').toString('utf8'));
-    if ((p.claims || []).some((c) => c.typ === 'groups' && c.val === group)) return null;
+    const has = (g) => g && (p.claims || []).some((c) => c.typ === 'groups' && c.val === g);
+    if (!group || has(group)) return { role: 'consultant' };
+    if (has(viewerGroup)) return { role: 'viewer' };
   } catch { /* fall through */ }
-  return { status: 403, error: 'Not a member of the consultants group.' };
+  return { status: 403, error: 'Not a member of an allowed group.' };
 }
+
+const VIEWER_GET = [
+  /^\/api\/(config|areas|portfolio|customers|tiers)$/,
+  /^\/api\/customers\/[a-z0-9-]+$/,
+  /^\/api\/customers\/[a-z0-9-]+\/(licensing|assessment|labels|findings)$/,
+  /^\/api\/customers\/[a-z0-9-]+\/(label-help\.html|(catalog|env-review)\.(html|docx)|exec-report\.(html|docx))$/,
+];
+const viewerAllowed = (req, pathname) => req.method === 'GET' && VIEWER_GET.some((re) => re.test(pathname));
 
 function send(res, status, obj) {
   const b = JSON.stringify(obj);

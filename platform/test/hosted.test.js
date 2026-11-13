@@ -17,7 +17,7 @@ function get(port, p, headers) {
 
 test('hosted mode: host allow-list, Entra identity and group', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hosted-'));
-  const app = create({ dataDir: dir, hosted: true, allowedHosts: ['app.example.com'], allowedGroup: 'grp-1' });
+  const app = create({ dataDir: dir, hosted: true, allowedHosts: ['app.example.com'], allowedGroup: 'grp-1', viewerGroup: 'grp-view' });
   const port = await app.listen();
   try {
     const principal = (g) => Buffer.from(JSON.stringify({ claims: [{ typ: 'groups', val: g }] })).toString('base64');
@@ -27,5 +27,11 @@ test('hosted mode: host allow-list, Entra identity and group', async () => {
     assert.strictEqual(await get(port, '/api/customers', { host: 'app.example.com', 'x-ms-client-principal-id': 'u1', 'x-ms-client-principal': principal('other') }), 403);
     assert.strictEqual(await get(port, '/api/customers', { host: 'app.example.com', 'x-ms-client-principal-id': 'u1', 'x-ms-client-principal': principal('grp-1') }), 200);
     assert.strictEqual(await get(port, '/api/customers', { host: '127.0.0.1' }), 401);
+    const viewer = { host: 'app.example.com', 'x-ms-client-principal-id': 'u2', 'x-ms-client-principal': principal('grp-view') };
+    assert.strictEqual(await get(port, '/api/customers', viewer), 200);
+    assert.strictEqual(await get(port, '/api/customers/acme/assessment', viewer), 404);
+    assert.strictEqual(await get(port, '/api/customers/acme/requests', viewer), 403);
+    assert.strictEqual(await get(port, '/api/customers/acme/jobs', viewer), 403);
+    assert.strictEqual(await get(port, '/onboard/consented', viewer), 403);
   } finally { app.server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

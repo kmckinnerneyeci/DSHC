@@ -99,4 +99,4 @@ Read this section first when picking the work up in a new Copilot session or on 
 
 
 - **Toolkit 2.4: combined request package.** `New-ReadOnlyReviewRequest.ps1 -Combined` (and a checkbox on Request packages (a collapsible panel on the collection page; #/c/<id>/requests redirects there), on by default) merges every selected role's checks into one script/zip, for one administrator holding several roles; checks they cannot read are recorded as failed and the rest complete. Works with By role, access-check gaps, Everything and Specific checks. Re-import the returned zip as usual.
-
+- **Account team view (read-only).** Optional second Entra group (`PLATFORM_VIEWER_GROUP` / bicep `viewerGroupId`). Members get GET-only access to the customer list, overview, assessment, findings, reports and licensing; collection, imports, settings, requests, jobs and consent are blocked server-side and hidden in the UI. Consultant group membership wins if a user is in both. Needs the group ID in `main.bicepparam` and the groups claim on the sign-in app to include it; not yet deployed.
