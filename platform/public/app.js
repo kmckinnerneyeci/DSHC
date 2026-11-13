@@ -45,6 +45,7 @@
   async function newCustomer() {
     nav([], 'new');
     const msg = h('div');
+    const t = await api('GET', '/api/tiers');
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
       const f = Object.fromEntries(new FormData(ev.target));
@@ -54,6 +55,9 @@
       h('label', { for: 'f-tid' }, 'Tenant ID (GUID)'), h('input', { id: 'f-tid', name: 'tenantId', type: 'text', required: '', pattern: '[0-9a-fA-F-]{36}' }),
       h('label', { for: 'f-dom' }, 'Primary domain (for example contoso.com)'), h('input', { id: 'f-dom', name: 'primaryDomain', type: 'text', required: '', placeholder: 'contoso.com' }),
       h('label', { for: 'f-spo' }, 'SharePoint admin URL (optional; defaults to the first part of the domain)'), h('input', { id: 'f-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
+      h('label', { for: 'f-tier' }, 'Baseline tier'),
+      h('select', { id: 'f-tier', name: 'tier' }, t.tiers.map((x) => h('option', { value: x.id, selected: x.id === 'standard' ? '' : false }, x.label))),
+      h('p', { class: 'small muted' }, t.tiers.map((x) => `${x.label}: ${x.bestFor}`).join(' ')),
       h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Create customer')));
     setView(h('h2', null, 'New customer'), form, msg);
     document.getElementById('f-name').focus();
