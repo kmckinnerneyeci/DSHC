@@ -114,10 +114,11 @@ function build(kind, customer, p, outRoot) {
     const pfx = process.env.PLATFORM_COLLECTOR_PFX_B64, pfxPw = process.env.PLATFORM_COLLECTOR_PFX_PASSWORD;
     if (!appId || !(thumb || (pfx && pfxPw))) throw httpError(409, 'App-only collection is not configured on this server (collector app ID and certificate).');
     if (!customer.collector) throw httpError(409, 'Connect the tenant first: consent has not been recorded for this customer.');
-    if (!customer.primaryDomain) throw httpError(409, 'Set the customer primary domain in Settings; Exchange and Purview need it for app-only sign-in.');
+    const domain = primaryDomain(customer);
+    if (!domain) throw httpError(409, 'Add the SharePoint admin URL to the customer record; Exchange and Purview need the tenant domain for app-only sign-in.');
     if (thumb && !/^[A-Fa-f0-9]{40}$/.test(thumb)) throw httpError(500, 'Collector certificate thumbprint is not valid.');
     Object.keys(env).forEach((k) => delete env[k]);
-    Object.assign(env, { PURVIEW_REVIEW_APPID: appId, PURVIEW_REVIEW_TENANTID: customer.tenantId, PURVIEW_REVIEW_DOMAIN: customer.primaryDomain });
+    Object.assign(env, { PURVIEW_REVIEW_APPID: appId, PURVIEW_REVIEW_TENANTID: customer.tenantId, PURVIEW_REVIEW_DOMAIN: domain });
     if (pfx && pfxPw) Object.assign(env, { PURVIEW_REVIEW_CERT_PFX_B64: pfx, PURVIEW_REVIEW_CERT_PFX_PASSWORD: pfxPw });
     else env.PURVIEW_REVIEW_CERT_THUMBPRINT = thumb;
   }
@@ -236,4 +237,10 @@ class Runner {
   }
 }
 
-module.exports = { Runner, build, label, latestExport, listRequests, accessSummary };
+function primaryDomain(c) {
+  if (c.primaryDomain) return c.primaryDomain;
+  const m = /^https:\/\/([a-z0-9-]+)-admin\.sharepoint\.com/i.exec(c.spoAdminUrl || '');
+  return m ? `${m[1].toLowerCase()}.onmicrosoft.com` : '';
+}
+
+module.exports = { primaryDomain, Runner, build, label, latestExport, listRequests, accessSummary };

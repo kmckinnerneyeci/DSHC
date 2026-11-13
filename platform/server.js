@@ -29,7 +29,7 @@ const labelHelp = require('./lib/labelhelp');
 const findingsLib = require('./lib/findings');
 const history = require('./lib/history');
 const { execFile } = require('child_process');
-const { Runner, listRequests, accessSummary } = require('./lib/runner');
+const { Runner, listRequests, accessSummary, primaryDomain } = require('./lib/runner');
 const { makeZip } = require('./lib/zip');
 const requestPack = require('./lib/requestpack');
 const materialise = require('./lib/materialise');
@@ -185,8 +185,8 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/onboarding$/)) && req.method === 'GET') {
       const c = await store.getCustomer(r[1]); if (!c) throw httpError(404, 'Customer not found.');
       const cfg = onboard.config();
-      return send(res, 200, { configured: !!(cfg.appId && cfg.publicUrl), appOnlyReady: !!(cfg.appId && (process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT || (process.env.PLATFORM_COLLECTOR_PFX_B64 && process.env.PLATFORM_COLLECTOR_PFX_PASSWORD)) && c.collector && c.primaryDomain),
-      missing: [!c.collector && 'tenant consent', !c.primaryDomain && 'primary domain (Settings)'].filter(Boolean), consentUrl: onboard.consentUrl(c, cfg), roleScript: onboard.roleScript(cfg), roles: onboard.ROLES.map((x) => x.name), consent: c.collector || null });
+      return send(res, 200, { configured: !!(cfg.appId && cfg.publicUrl), appOnlyReady: !!(cfg.appId && (process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT || (process.env.PLATFORM_COLLECTOR_PFX_B64 && process.env.PLATFORM_COLLECTOR_PFX_PASSWORD)) && c.collector && primaryDomain(c)),
+      missing: [!c.collector && 'tenant consent', !primaryDomain(c) && 'a SharePoint admin URL on the customer record'].filter(Boolean), consentUrl: onboard.consentUrl(c, cfg), roleScript: onboard.roleScript(cfg), roles: onboard.ROLES.map((x) => x.name), consent: c.collector || null });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/label-help\.html$/)) && req.method === 'GET') {
       const vv = await view(r[1]); const get = getter(vv);
