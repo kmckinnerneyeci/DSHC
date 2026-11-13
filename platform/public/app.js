@@ -445,7 +445,7 @@
       h('label', { for: 'r-spo' }, 'SharePoint admin URL'), h('input', { id: 'r-spo', name: 'spoUrl', type: 'url', value: c.spoAdminUrl || '', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('fieldset', null, h('legend', null, 'Areas to include'), WL.map((w) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'w-' + w, checked: '' }), ` ${w}`))),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'probe' }), ' Access check: also probe each command (slower, more accurate)'),
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'activityExplorer' }), ' Collection: include Activity Explorer (last 7 days)'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'activityExplorer', checked: '' }), ' Collection: include Activity Explorer (last 7 days)'),
       h('div', { class: 'row' },
         h('button', { type: 'button', onclick: (e) => go('access') }, 'Run access check'),
         h('button', { type: 'button', class: 'alt', onclick: (e) => go('collect') }, 'Run collection and import'),

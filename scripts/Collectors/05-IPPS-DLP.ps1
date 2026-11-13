@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.12
+# ToolkitVersion: 2.13
 <#
   Phase: Purview  -  Data Loss Prevention and classification: DLP policies/rules, sensitive info types,
   rule packages, keyword dictionaries, Exact Data Match schemas.

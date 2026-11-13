@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.12
+# ToolkitVersion: 2.13
 <#
   Phase: Exchange  -  audit config, encryption (IRM/OME/Customer Key), mail flow rules, journaling,
   MRM, Privileged Access, audit ingestion sample, optional mailbox hold/archive inventory.

@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.12
+# ToolkitVersion: 2.13
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -80,7 +80,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.12'
+$expectedVersion = '2.13'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -225,6 +225,39 @@ if ('SharePoint' -in $runPhases) {
                 $spoTenant = Get-ReviewSharePointRestData -AdminUrl $SharePointAdminUrl -Path '/_api/SPO.Tenant'
                 Export-ReviewData -Area 'SharePoint' -Name 'TenantSettings' -Data @($spoTenant) -Source "GET $SharePointAdminUrl/_api/SPO.Tenant"
                 Write-ReviewLog 'SharePoint/TenantSettings: 1 item(s) exported' -Level Success
+                if ($IncludeSiteInventory) {
+                    try {
+                        # Site list from SharePoint search, then each site's label and read-only state (GET only).
+                        $sites = @(); $start = 0
+                        do {
+                            $q = "/_api/search/query?querytext='contentclass:STS_Site'&rowlimit=500&startrow=$start&trimduplicates=false&selectproperties='Title,Path,SiteId,WebTemplate,GroupId,Created,LastModifiedTime'"
+                            $resp = Get-ReviewSharePointRestData -AdminUrl $SharePointAdminUrl -Path $q
+                            $rows = @($resp.PrimaryQueryResult.RelevantResults.Table.Rows)
+                            foreach ($r in $rows) {
+                                $o = [ordered]@{}; foreach ($c in $r.Cells) { if ($c.Key -in 'Title', 'Path', 'SiteId', 'WebTemplate', 'GroupId', 'Created', 'LastModifiedTime') { $o[$c.Key] = $c.Value } }
+                                $sites += [pscustomobject]$o
+                            }
+                            $start += 500
+                        } while ($rows.Count -eq 500 -and $sites.Count -lt 5000)
+                        $maxDetail = 1000; $n = 0
+                        foreach ($s in $sites) {
+                            if ($n++ -ge $maxDetail) { break }
+                            try {
+                                $u = [uri]$s.Path
+                                $d = Get-ReviewSharePointRestData -AdminUrl "$($u.Scheme)://$($u.Host)" -Path "$($u.AbsolutePath.TrimEnd('/'))/_api/site?`$select=SensitivityLabelId,ReadOnly"
+                                $s | Add-Member -NotePropertyName SensitivityLabelId -NotePropertyValue $d.SensitivityLabelId -Force
+                                $s | Add-Member -NotePropertyName ReadOnly -NotePropertyValue $d.ReadOnly -Force
+                            } catch { }
+                        }
+                        if ($sites.Count -gt $maxDetail) { Write-ReviewLog "Site labels read for the first $maxDetail of $($sites.Count) sites." -Level Warning }
+                        Export-ReviewData -Area 'SharePoint' -Name 'SiteInventory' -Data @($sites) -Source 'GET /_api/search/query (contentclass:STS_Site) and /_api/site'
+                        Write-ReviewLog "SharePoint/SiteInventory: $($sites.Count) item(s) exported" -Level Success
+                    }
+                    catch {
+                        Write-ReviewLog "Site inventory failed: $(Get-ReviewErrorDetail $_)" -Level Error
+                        Add-ReviewManifestEntry -Area 'SharePoint' -Name 'SiteInventory' -Status 'Failed' -Note (Get-ReviewErrorDetail $_)
+                    }
+                }
             }
             catch {
                 Write-ReviewLog "SharePoint phase failed: $(Get-ReviewErrorDetail $_)" -Level Error

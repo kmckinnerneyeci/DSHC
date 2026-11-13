@@ -141,7 +141,9 @@ function build(kind, customer, p, outRoot) {
     if (p.probe === true) a.Probe = true;
     return { script: 'Test-ReviewAccess.ps1', args: a, env };
   }
-  if (p.activityExplorer === true) { a.IncludeActivityExplorer = true; const d = Number(p.activityDays || 7); a.ActivityExplorerDays = Number.isInteger(d) && d >= 1 && d <= 30 ? d : 7; }
+  // Full detail by default; a caller can switch an extra off with an explicit false.
+  for (const [k, sw] of [['mailboxInventory', 'IncludeMailboxInventory'], ['siteInventory', 'IncludeSiteInventory'], ['securityFilters', 'IncludeSecurityFilters']]) if (p[k] !== false) a[sw] = true;
+  if (p.activityExplorer !== false) { a.IncludeActivityExplorer = true; const d = Number(p.activityDays || 7); a.ActivityExplorerDays = Number.isInteger(d) && d >= 1 && d <= 30 ? d : 7; }
   return { script: 'Start-PurviewReview.ps1', args: a, env };
 }
 
