@@ -511,7 +511,13 @@
       body.push(h('p', null, 'Connect the customer tenant once so collection runs without repeated sign-ins. The customer Global Administrator approves read-only access, then runs a short script that gives the ECI collector app read-only roles. Nothing in the customer tenant is changed except that role assignment, and the customer can revoke it at any time.'));
       body.push(h('ol', null,
         h('li', null, 'Send or open this consent link as the customer Global Administrator: ', h('a', { href: o.consentUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Approve read-only access'), o.consent ? h('b', null, ` Approved ${when(o.consent.consentedAt)}.`) : null),
-        h('li', null, `Run this once as the customer Global Administrator (grants: ${o.roles.join(', ')}):`, h('pre', { class: 'log', tabindex: '0' }, o.roleScript))));
+        h('li', null, `Run this once as the customer Global Administrator (grants: ${o.roles.join(', ')}):`,
+          h('div', { class: 'row' }, h('button', { type: 'button', class: 'alt', onclick: async (ev) => {
+            const b = ev.target;
+            try { await navigator.clipboard.writeText(o.roleScript); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed: select the text instead'; }
+            setTimeout(() => { b.textContent = 'Copy script'; }, 2500);
+          } }, 'Copy script')),
+          h('pre', { class: 'log', tabindex: '0' }, o.roleScript))));
     }
     return h('details', { class: 'card', open: err ? '' : null }, h('summary', null, h('b', null, 'Connect tenant (no repeated sign-ins)'), o.consent ? ' - consent recorded' : ''), ...body);
   }

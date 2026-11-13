@@ -105,3 +105,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Customer request (account team): '+ Customer request' at the top of the viewer sidebar asks for name, tenant ID, domain, optional SharePoint admin URL, baseline tier and details. POST /api/customer-requests creates the customer with a 'requested' stamp and opens a mailto to the saved recipients. Viewers see an Approval pending page until a collection or import makes any area non-missing. Welcome page explains the flow and baseline levels. Image 0.61.
 
 - Collection status: a run that exits 0 but whose manifest reports Failed or Skipped items (or an area that fails to import) now ends as 'partial' (shown amber, 'completed with gaps') instead of green. Image 0.63.
+
+- Role script (onboarding): starts with Disconnect-MgGraph, fills in the customer's tenant ID, signs in with -TenantId and stops if the connected tenant differs; the page has a Copy script button. Image 0.64.

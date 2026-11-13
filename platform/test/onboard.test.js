@@ -21,7 +21,9 @@ test('callback accepts only matching tenant with consent granted', () => {
 });
 
 test('role script is read-only roles only', () => {
-  const s = onboard.roleScript(cfg);
+  const s = onboard.roleScript(cfg, cust);
   assert.ok(s.includes(cfg.appId));
+  assert.ok(s.split('\n').find((l) => !l.startsWith('#')).startsWith('Disconnect-MgGraph'));
+  assert.ok(s.includes(`$tenantId = '${cust.tenantId}'`));
   assert.ok(!/Global Administrator'/.test(s));
 });

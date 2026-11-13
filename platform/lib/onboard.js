@@ -20,11 +20,17 @@ const ROLES = [
 ];
 
 // Customer Global Administrator runs this once in Cloud Shell or PowerShell with Microsoft.Graph.
-function roleScript(cfg = config()) {
+function roleScript(cfg = config(), customer = {}) {
+  const tid = customer.tenantId || '<customer tenant ID>';
   const lines = [
     '# Run once as the customer Global Administrator. Gives the ECI collector app read-only roles.',
     '# Needs only the Microsoft.Graph.Authentication module. Approve the consent link first.',
-    'Connect-MgGraph -Scopes "RoleManagement.ReadWrite.Directory","Application.Read.All" -NoWelcome',
+    'Disconnect-MgGraph -ErrorAction SilentlyContinue | Out-Null',
+    `$tenantId = '${tid}'`,
+    'Connect-MgGraph -TenantId $tenantId -Scopes "RoleManagement.ReadWrite.Directory","Application.Read.All" -NoWelcome',
+    '$org = (Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/v1.0/organization").value | Select-Object -First 1',
+    'if ($org.id -ne $tenantId) { throw "Connected to $($org.displayName) ($($org.id)), not the customer tenant $tenantId. Stop and sign in again." }',
+    '"Connected to: $($org.displayName) ($($org.id))"',
     `$sp = (Invoke-MgGraphRequest -Method GET -Uri "https://graph.microsoft.com/v1.0/servicePrincipals?\`$filter=appId eq '${cfg.appId}'").value | Select-Object -First 1`,
     'if (-not $sp) { throw "The collector app is not in this tenant yet. Approve the consent link first." }',
     '"Collector service principal: $($sp.displayName) ($($sp.appId)) id $($sp.id)"',
