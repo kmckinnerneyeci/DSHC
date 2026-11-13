@@ -545,7 +545,7 @@
       const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
       for (const l of j.lines) log.append(h('div', { class: l.s }, l.text));
       seen = j.total; if (stick) log.scrollTop = log.scrollHeight;
-      status.replaceChildren(h('div', { class: `msg ${j.status === 'succeeded' ? 'ok' : j.status === 'running' ? '' : 'bad'}` }, `${j.title}: ${j.status}`, j.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => cancelRun(jobId) }, 'Cancel') : null));
+      status.replaceChildren(h('div', { class: `msg ${j.status === 'succeeded' ? 'ok' : j.status === 'running' ? '' : j.status === 'partial' ? 'warn' : 'bad'}` }, `${j.title}: ${j.status === 'partial' ? 'completed with gaps' : j.status}`, j.status === 'running' ? h('button', { type: 'button', class: 'alt', onclick: () => cancelRun(jobId) }, 'Cancel') : null));
       sign.replaceChildren(...(j.signIn ? [h('div', { class: 'msg' }, 'Sign in at ', h('a', { href: j.signIn.url, target: '_blank', rel: 'noopener noreferrer' }, j.signIn.url), ' and enter code ', h('b', null, j.signIn.code))] : []));
       if (j.status !== 'running') {
         clearInterval(poll);

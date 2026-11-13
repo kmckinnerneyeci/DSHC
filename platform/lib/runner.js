@@ -265,6 +265,14 @@ class Runner {
     if (['collect', 'scoped'].includes(job.kind) && job.status !== 'cancelled') {
       try { job.imported = await this.importRun(job); if (job.status === 'failed' && job.imported.some((r) => r.ok)) job.status = 'partial'; if (this.onImported && job.imported.some((r) => r.ok)) await this.onImported(job.customerId); }
       catch (e) { this.line(job, `Import failed: ${e.message}`, 'stderr'); }
+      if (job.status === 'succeeded') {
+        const m = job.lines.map((l) => /Manifest saved \(Failed=(\d+), Skipped=(\d+)/.exec(l.text || '')).filter(Boolean).pop();
+        const failed = m ? Number(m[1]) : 0, skipped = m ? Number(m[2]) : 0;
+        if (failed || skipped || job.imported?.some((r) => !r.ok)) {
+          job.status = 'partial';
+          this.line(job, `Collection finished with gaps: ${failed} failed and ${skipped} skipped items. Review the warnings above; the usual cause is a missing role for the collector in the customer tenant.`, 'stderr');
+        }
+      }
     }
   }
 

@@ -103,3 +103,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - **Customer request (account team).** A Customer request page per customer builds a mailto to the recipients saved in storage (`settings.json`, `/api/request-recipients`; GET for viewers, PUT admin only). Admins manage the list on the Request recipients page. The label help sample is admin-only; the manual Save assessment point button was removed (points save after each import).
 
 - Customer request (account team): '+ Customer request' at the top of the viewer sidebar asks for name, tenant ID, domain, optional SharePoint admin URL, baseline tier and details. POST /api/customer-requests creates the customer with a 'requested' stamp and opens a mailto to the saved recipients. Viewers see an Approval pending page until a collection or import makes any area non-missing. Welcome page explains the flow and baseline levels. Image 0.61.
+
+- Collection status: a run that exits 0 but whose manifest reports Failed or Skipped items (or an area that fails to import) now ends as 'partial' (shown amber, 'completed with gaps') instead of green. Image 0.63.
