@@ -322,7 +322,7 @@
   async function findingsView(id) {
     const [{ customer: c }, F] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/findings`)]);
     custNav(id, 'findings', c.name);
-    const list = h('div'); const note = h('div');
+    const list = h('div');
     let status = 'open'; let sev = 'all';
     const draw = () => {
       const rows = F.findings.filter((f) => (status === 'open' ? f.status === 'fail' || f.status === 'warn' : status === 'all' ? true : f.status === status) && (sev === 'all' || f.severity === sev));
@@ -344,8 +344,6 @@
         h('div', { class: 'card' }, h('h3', null, F.summary.score == null ? 'n/a' : `${F.summary.score}%`), h('div', { class: 'small muted' }, `Alignment score. ${F.summary.pass} in place, ${F.summary.warn} to improve, ${F.summary.fail} gaps, ${F.summary.unknown} not assessed.`)),
         h('div', { class: 'card' }, h('h3', null, `${F.bySeverity.High} high`), h('div', { class: 'small muted' }, `${F.bySeverity.Medium} medium, ${F.bySeverity.Low} low priority`)),
         h('div', { class: 'card' }, h('h3', null, F.previous ? `${F.changes.resolved + F.changes.improved} better, ${F.changes.regressed} worse` : 'No earlier point'), h('div', { class: 'small muted' }, F.previous ? `Since the assessment saved ${when(F.previous.at)}. ${F.changes.new} new.` : 'Nothing to compare with yet.'), spark)),
-      ROLE === 'viewer' ? null : h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'alt', onclick: async () => { try { const r = await api('POST', `/api/customers/${id}/findings/record`, {}); note.replaceChildren(h('div', { class: 'msg ok' }, r.saved ? 'Assessment point saved.' : 'Nothing has changed since the last saved point.')); if (r.saved) setTimeout(() => findingsView(id), 800); } catch (e) { note.replaceChildren(h('div', { class: 'msg bad' }, e.message)); } } }, 'Save assessment point')), note,
       h('div', { class: 'row' }, selStatus, selSev), list);
   }
 
@@ -360,7 +358,7 @@
       h('div', { class: 'card' }, h('h3', null, 'Environment Review'),
         h('p', { class: 'small' }, 'The full review for the technical team, as an interactive report with a tab for each area: findings and priorities, change since the last assessment, the Baseline catalog, label and DLP detail, rollout and licensing. It expands on the Executive report.'),
         h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))),
-      h('div', { class: 'card' }, h('h3', null, 'Label help page (sample)'),
+      ROLE === 'viewer' ? null : h('div', { class: 'card' }, h('h3', null, 'Label help page (sample)'),
         h('p', { class: 'small' }, 'A sample employee guide, "Find the right sensitivity label", with a question-by-question wizard and a list of all labels, built from this customer\'s label set in Settings (recommended labels less any removed, plus customer-specific labels). Review the wording with the customer before publishing it on their intranet.'),
         h('div', { class: 'row' }, link('label-help.html', 'Download HTML'))));
   }

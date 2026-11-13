@@ -347,7 +347,7 @@ const VIEWER_GET = [
   /^\/api\/(config|areas|portfolio|customers|tiers)$/,
   /^\/api\/customers\/[a-z0-9-]+$/,
   /^\/api\/customers\/[a-z0-9-]+\/(licensing|assessment|labels|findings)$/,
-  /^\/api\/customers\/[a-z0-9-]+\/(label-help\.html|(catalog|env-review)\.(html|docx)|exec-report\.(html|docx))$/,
+  /^\/api\/customers\/[a-z0-9-]+\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx))$/,
 ];
 const viewerAllowed = (req, pathname) => req.method === 'GET' && VIEWER_GET.some((re) => re.test(pathname));
 
