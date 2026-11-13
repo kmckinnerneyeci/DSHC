@@ -290,7 +290,7 @@
     setView(h('h2', null, 'Baseline assessment'),
       h('p', { class: 'muted' }, `Target: ${a.tierLabel}. Maturity stage ${a.stage.n} of ${a.stages.length}: ${a.stage.label}. ${a.stage.meaning}.`),
       h('div', { class: 'row' }, a.stages.map((s) => pill(s.n <= a.stage.n ? 'ok' : '', `${s.n}. ${s.label}`))),
-      h('div', { class: 'row' }, bl, h('span', { class: 'muted small' }, c.baseline ? `Baseline set ${when(c.baseline.setAt)}` : 'No baseline set yet. The baseline is the agreed starting point that later runs are compared with.')), blOut,
+      h('div', { class: 'row' }, ROLE === 'viewer' ? null : bl, h('span', { class: 'muted small' }, c.baseline ? `Baseline set ${when(c.baseline.setAt)}` : ROLE === 'viewer' ? 'No baseline set yet.' : 'No baseline set yet. The baseline is the agreed starting point that later runs are compared with.')), blOut,
       h('h3', null, 'By area'),
       h('div', { class: 'grid' }, a.topics.map((t) => {
         const ks = a.checks.filter((k) => k.topic === t.topic && k.status !== 'beyond');
@@ -335,7 +335,6 @@
     const opts = (pairs) => pairs.map(([v, t]) => h('option', { value: v }, t));
     const selStatus = h('select', { onchange: (e) => { status = e.target.value; draw(); } }, opts([['open', 'Gaps and improvements'], ['all', 'Everything'], ['pass', 'In place'], ['unknown', 'Not assessed']]));
     const selSev = h('select', { onchange: (e) => { sev = e.target.value; draw(); } }, opts([['all', 'Any priority'], ['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]));
-    const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}?token=${encodeURIComponent(token())}`, download: '' }, text);
     const pts = F.trend.filter((t) => t.score != null);
     const spark = pts.length > 1 ? h('div', { class: 'small muted' }, 'Score history: ', pts.map((t) => `${t.score}%`).join(' > ')) : h('div', { class: 'small muted' }, 'A trend appears once two assessment points are saved. Points are saved automatically after each import.');
     draw();
@@ -345,9 +344,8 @@
         h('div', { class: 'card' }, h('h3', null, F.summary.score == null ? 'n/a' : `${F.summary.score}%`), h('div', { class: 'small muted' }, `Alignment score. ${F.summary.pass} in place, ${F.summary.warn} to improve, ${F.summary.fail} gaps, ${F.summary.unknown} not assessed.`)),
         h('div', { class: 'card' }, h('h3', null, `${F.bySeverity.High} high`), h('div', { class: 'small muted' }, `${F.bySeverity.Medium} medium, ${F.bySeverity.Low} low priority`)),
         h('div', { class: 'card' }, h('h3', null, F.previous ? `${F.changes.resolved + F.changes.improved} better, ${F.changes.regressed} worse` : 'No earlier point'), h('div', { class: 'small muted' }, F.previous ? `Since the assessment saved ${when(F.previous.at)}. ${F.changes.new} new.` : 'Nothing to compare with yet.'), spark)),
-      h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'alt', onclick: async () => { try { const r = await api('POST', `/api/customers/${id}/findings/record`, {}); note.replaceChildren(h('div', { class: 'msg ok' }, r.saved ? 'Assessment point saved.' : 'Nothing has changed since the last saved point.')); if (r.saved) setTimeout(() => findingsView(id), 800); } catch (e) { note.replaceChildren(h('div', { class: 'msg bad' }, e.message)); } } }, 'Save assessment point'),
-        link('env-review.html', 'Environment Review (HTML)'), ' ', link('env-review.docx', 'Environment Review (Word)')), note,
+      ROLE === 'viewer' ? null : h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'alt', onclick: async () => { try { const r = await api('POST', `/api/customers/${id}/findings/record`, {}); note.replaceChildren(h('div', { class: 'msg ok' }, r.saved ? 'Assessment point saved.' : 'Nothing has changed since the last saved point.')); if (r.saved) setTimeout(() => findingsView(id), 800); } catch (e) { note.replaceChildren(h('div', { class: 'msg bad' }, e.message)); } } }, 'Save assessment point')), note,
       h('div', { class: 'row' }, selStatus, selSev), list);
   }
 
