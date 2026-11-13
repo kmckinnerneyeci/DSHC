@@ -438,7 +438,7 @@
     const { hosted } = await api('GET', '/api/config');
     const onb = await api('GET', `/api/customers/${id}/onboarding`);
     const form = h('form', { class: 'card' },
-      onb.appOnlyReady ? (hosted ? h('p', { class: 'small' }, 'Collection uses the connected tenant: no sign-in is needed. SharePoint admin settings are skipped.') : h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'appOnly', checked: '' }), ' Use the connected tenant (no sign-in; SharePoint admin settings are skipped)')) : h('p', { class: 'small muted' }, 'Collection needs the tenant connected first. Missing: ' + (onb.missing.length ? onb.missing.join(', ') : 'a collector certificate on the server') + '.'),
+      onb.appOnlyReady ? (hosted ? h('p', { class: 'small' }, 'Collection uses the connected tenant: no sign-in is needed. SharePoint tenant settings are collected the same way.') : h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'appOnly', checked: '' }), ' Use the connected tenant (no sign-in)')) : h('p', { class: 'small muted' }, 'Collection needs the tenant connected first. Missing: ' + (onb.missing.length ? onb.missing.join(', ') : 'a collector certificate on the server') + '.'),
       hosted ? null : h('label', { for: 'r-mode' }, 'Sign-in method'),
       hosted ? null : h('select', { id: 'r-mode', name: 'signIn' }, [['browser', 'Browser window'], ['wam', 'Windows account prompt']].map(([v, t]) => h('option', { value: v }, t))),
       hosted ? null : h('label', { for: 'r-upn' }, 'Account to sign in with (optional)'), hosted ? null : h('input', { id: 'r-upn', name: 'upn', type: 'text', placeholder: 'admin@customer.com' }),

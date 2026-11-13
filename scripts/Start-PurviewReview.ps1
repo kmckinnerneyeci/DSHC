@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.11
+# ToolkitVersion: 2.12
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -80,7 +80,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.11'
+$expectedVersion = '2.12'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -112,6 +112,7 @@ $required = @(
 )
 foreach ($m in $required) {
     if (-not ($m.Phases | Where-Object { $_ -in $runPhases })) { continue }
+    if ($m.Name -like 'Microsoft.Online.SharePoint*' -and (Get-ReviewAppOnlyConfig)) { continue }
     $found = Get-Module -ListAvailable -Name $m.Name | Sort-Object Version -Descending | Select-Object -First 1
     if (-not $found -or $found.Version -lt [version]$m.MinVersion) {
         Write-Warning ("Module {0} {1}+ not found. Install with: Install-Module {0} -Scope CurrentUser" -f $m.Name, $m.MinVersion)
@@ -214,8 +215,22 @@ if ('Exchange' -in $runPhases) {
 # ---------------------------------------------------------------- Phase: SharePoint
 if ('SharePoint' -in $runPhases) {
     if (Get-ReviewAppOnlyConfig) {
-        Write-ReviewLog 'SharePoint phase skipped in app-only mode (SharePoint admin has no certificate sign-in). Graph collects the tenant sharing settings it can.' -Level Warning
-        Add-ReviewManifestEntry -Area 'SharePoint' -Name 'TenantSettings' -Status 'Skipped' -Note 'App-only mode: SharePoint admin needs an interactive sign-in'
+        if (-not $SharePointAdminUrl) {
+            Write-ReviewLog 'SharePoint phase skipped - the customer has no SharePoint admin URL.' -Level Warning
+            Add-ReviewManifestEntry -Area 'SharePoint' -Name 'TenantSettings' -Status 'Skipped' -Note 'SharePointAdminUrl not supplied'
+        }
+        else {
+            Write-ReviewLog '=== Phase: SharePoint Online (app-only REST, read-only) ==='
+            try {
+                $spoTenant = Get-ReviewSharePointRestData -AdminUrl $SharePointAdminUrl -Path '/_api/SPO.Tenant'
+                Export-ReviewData -Area 'SharePoint' -Name 'TenantSettings' -Data @($spoTenant) -Source "GET $SharePointAdminUrl/_api/SPO.Tenant"
+                Write-ReviewLog 'SharePoint/TenantSettings: 1 item(s) exported' -Level Success
+            }
+            catch {
+                Write-ReviewLog "SharePoint phase failed: $(Get-ReviewErrorDetail $_)" -Level Error
+                Add-ReviewManifestEntry -Area 'SharePoint' -Name 'PhaseError' -Status 'Failed' -Note (Get-ReviewErrorDetail $_)
+            }
+        }
     }
     elseif (-not $SharePointAdminUrl) {
         Write-ReviewLog 'SharePoint phase skipped - supply -SharePointAdminUrl https://<tenant>-admin.sharepoint.com' -Level Warning

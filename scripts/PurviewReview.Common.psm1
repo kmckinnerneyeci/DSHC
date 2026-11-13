@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.11
+# ToolkitVersion: 2.12
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -433,7 +433,7 @@ function Get-ReviewAppOnlyConfig {
     <#
       App-only (certificate) sign-in for the multi-tenant collector app, set by the platform through environment
       variables so a run needs no interactive sign-in. Returns $null when not configured.
-      SharePoint admin (Connect-SPOService) has no app-only mode and is skipped in this mode.
+      SharePoint admin (Connect-SPOService) has no app-only mode; SharePoint is collected through REST (Get-ReviewSharePointRestData).
     #>
     [CmdletBinding()] param()
     if (-not ($env:PURVIEW_REVIEW_APPID -and $env:PURVIEW_REVIEW_TENANTID)) { return $null }
@@ -452,6 +452,34 @@ function Get-ReviewAppOnlyConfig {
     }
     if (-not $env:PURVIEW_REVIEW_CERT_THUMBPRINT) { return $null }
     [pscustomobject]@{ AppId = $env:PURVIEW_REVIEW_APPID; Thumbprint = $env:PURVIEW_REVIEW_CERT_THUMBPRINT; TenantId = $env:PURVIEW_REVIEW_TENANTID; Domain = $env:PURVIEW_REVIEW_DOMAIN; CertPath = $null; CertPassword = $null; Certificate = $null }
+}
+
+function Get-ReviewSharePointRestData {
+    <#
+      READ-ONLY (HTTP GET only) SharePoint admin REST call for app-only mode. Signs in with the collector
+      certificate (client-credentials with a JWT assertion) because the SharePoint admin module has no certificate sign-in.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$AdminUrl, [Parameter(Mandatory)][string]$Path)
+    $cfg = Get-ReviewAppOnlyConfig
+    if (-not $cfg -or -not $cfg.Certificate) { throw 'SharePoint REST needs the collector certificate (PFX) in app-only mode.' }
+    $spHost = ([uri]$AdminUrl).Host
+    if (-not $script:SpoRestToken -or $script:SpoRestToken.Host -ne $spHost -or $script:SpoRestToken.Expires -lt (Get-Date).AddMinutes(2)) {
+        $b64 = { param($x) [Convert]::ToBase64String($x).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
+        $aud = "https://login.microsoftonline.com/$($cfg.TenantId)/oauth2/v2.0/token"
+        $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $head = @{ alg = 'RS256'; typ = 'JWT'; x5t = (& $b64 $cfg.Certificate.GetCertHash()) } | ConvertTo-Json -Compress
+        $claims = @{ aud = $aud; iss = $cfg.AppId; sub = $cfg.AppId; jti = [guid]::NewGuid().ToString(); nbf = $now; exp = $now + 600 } | ConvertTo-Json -Compress
+        $unsigned = "$(& $b64 ([Text.Encoding]::UTF8.GetBytes($head))).$(& $b64 ([Text.Encoding]::UTF8.GetBytes($claims)))"
+        $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cfg.Certificate)
+        $sig = $rsa.SignData([Text.Encoding]::UTF8.GetBytes($unsigned), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        $tok = Invoke-RestMethod -Method Post -Uri $aud -Body @{
+            client_id = $cfg.AppId; scope = "https://$spHost/.default"; grant_type = 'client_credentials'
+            client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'; client_assertion = "$unsigned.$(& $b64 $sig)"
+        }
+        $script:SpoRestToken = @{ Host = $spHost; Token = $tok.access_token; Expires = (Get-Date).AddSeconds([int]$tok.expires_in) }
+    }
+    Invoke-RestMethod -Method Get -Uri "https://$spHost$Path" -Headers @{ Authorization = "Bearer $($script:SpoRestToken.Token)"; Accept = 'application/json;odata=nometadata' }
 }
 
 function Get-ReviewGraphConnectParameters {
@@ -658,5 +686,5 @@ Add-ReviewModulePath
 
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewAppOnlyConfig, Get-ReviewErrorDetail, Test-ReviewEndpoints, Get-ReviewGraphConnectParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewAppOnlyConfig, Get-ReviewSharePointRestData, Get-ReviewErrorDetail, Test-ReviewEndpoints, Get-ReviewGraphConnectParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
     ConvertTo-DetectionSummary, ConvertTo-CopilotAuditSummary
