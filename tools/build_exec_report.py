@@ -244,7 +244,7 @@ function show(tab){ $$('nav.tabs button').forEach(b => b.setAttribute('aria-sele
 $$('nav.tabs button').forEach(b => b.onclick = () => { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); window.scrollTo(0, 0); });
 function openRec(id){ show('recs'); pf = 'All'; $$('[data-pf]').forEach(x => x.setAttribute('aria-pressed', x.dataset.pf === 'All')); $('#fa').value = ''; $('#fh').value = ''; $('#fq').value = ''; applyFilters(); const d = document.getElementById(id); if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); } }
 document.addEventListener('click', e => { const a = e.target.closest('[data-rec]'); if (a) { e.preventDefault(); openRec(a.dataset.rec); history.replaceState(null, '', '#' + a.dataset.rec); }
-  const ar = e.target.closest('[data-area]'); if (ar) { show('recs'); $('#fa').value = ar.dataset.area; applyFilters(); window.scrollTo(0, 0); } });
+  const ar = e.target.closest('[data-area]'); if (ar) { show('state'); history.replaceState(null, '', '#state'); const t = document.getElementById('area-' + ar.dataset.area); if (t) t.scrollIntoView(); else window.scrollTo(0, 0); } });
 const h = location.hash.slice(1);
 if (/^R\d+$/.test(h)) openRec(h); else show(['summary','state','recs','roadmap','scope'].includes(h) ? h : 'summary');
 let wasOpen = [];
