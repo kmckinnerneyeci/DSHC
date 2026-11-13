@@ -438,10 +438,10 @@
     const { hosted } = await api('GET', '/api/config');
     const onb = await api('GET', `/api/customers/${id}/onboarding`);
     const form = h('form', { class: 'card' },
-      onb.appOnlyReady ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'appOnly', checked: '' }), ' Use the connected tenant (no sign-in; SharePoint admin settings are skipped)') : h('p', { class: 'small muted' }, 'Connected-tenant collection (no sign-in) needs: ' + (onb.missing.length ? onb.missing.join(', ') : 'a collector certificate on the server') + '.'),
-      h('label', { for: 'r-mode' }, 'Sign-in method'),
-      h('select', { id: 'r-mode', name: 'signIn' }, [['browser', 'Browser window'], ['devicecode', 'Device code (shown here)'], ['wam', 'Windows account prompt']].filter(([v]) => !hosted || v === 'devicecode').map(([v, t]) => h('option', { value: v }, t))),
-      h('label', { for: 'r-upn' }, 'Account to sign in with (optional)'), h('input', { id: 'r-upn', name: 'upn', type: 'text', placeholder: 'admin@customer.com' }),
+      onb.appOnlyReady ? (hosted ? h('p', { class: 'small' }, 'Collection uses the connected tenant: no sign-in is needed. SharePoint admin settings are skipped.') : h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'appOnly', checked: '' }), ' Use the connected tenant (no sign-in; SharePoint admin settings are skipped)')) : h('p', { class: 'small muted' }, 'Collection needs the tenant connected first. Missing: ' + (onb.missing.length ? onb.missing.join(', ') : 'a collector certificate on the server') + '.'),
+      hosted ? null : h('label', { for: 'r-mode' }, 'Sign-in method'),
+      hosted ? null : h('select', { id: 'r-mode', name: 'signIn' }, [['browser', 'Browser window'], ['wam', 'Windows account prompt']].map(([v, t]) => h('option', { value: v }, t))),
+      hosted ? null : h('label', { for: 'r-upn' }, 'Account to sign in with (optional)'), hosted ? null : h('input', { id: 'r-upn', name: 'upn', type: 'text', placeholder: 'admin@customer.com' }),
       h('label', { for: 'r-spo' }, 'SharePoint admin URL'), h('input', { id: 'r-spo', name: 'spoUrl', type: 'url', value: c.spoAdminUrl || '', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('fieldset', null, h('legend', null, 'Areas to include'), WL.map((w) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'w-' + w, checked: '' }), ` ${w}`))),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', name: 'probe' }), ' Access check: also probe each command (slower, more accurate)'),
@@ -450,8 +450,8 @@
         h('button', { type: 'button', onclick: (e) => go('access') }, 'Run access check'),
         h('button', { type: 'button', class: 'alt', onclick: (e) => go('collect') }, 'Run collection and import'),
         h('button', { type: 'button', class: 'alt', title: 'Collects only what this account can read; skips Graph, SharePoint admin and restricted Exchange areas', onclick: (e) => go('scoped') }, 'Run access-scoped collection')),
-      h('p', { class: 'small muted' }, 'Runs the read-only toolkit scripts ' + (hosted ? 'on the platform server. Sign in with the device code shown here, using an account in the customer tenant.' : 'on this computer, signed in as you.') + ' Nothing is changed in the tenant. A sign-in window or code appears here; complete it before the run times out. Collected data is imported into this customer automatically.'));
-    const fd = () => { const f = Object.fromEntries(new FormData(form)); const w = WL.filter((x) => f['w-' + x]); return { signIn: f.signIn, upn: f.upn || undefined, spoUrl: f.spoUrl || undefined, workloads: w, appOnly: !!f.appOnly, probe: !!f.probe, activityExplorer: !!f.activityExplorer }; };
+      h('p', { class: 'small muted' }, 'Runs the read-only toolkit scripts ' + (hosted ? 'on the platform server using the connected tenant.' : 'on this computer, signed in as you.') + ' Nothing is changed in the tenant. Collected data is imported into this customer automatically.'));
+    const fd = () => { const f = Object.fromEntries(new FormData(form)); const w = WL.filter((x) => f['w-' + x]); return { signIn: hosted ? 'devicecode' : f.signIn, upn: f.upn || undefined, spoUrl: f.spoUrl || undefined, workloads: w, appOnly: hosted ? true : !!f.appOnly, probe: !!f.probe, activityExplorer: !!f.activityExplorer }; };
     let jobId = null, seen = 0;
     const tick = async () => {
       let j; try { j = await api('GET', `/api/jobs/${jobId}?since=${seen}`); } catch (e) { clearInterval(poll); status.replaceChildren(h('div', { class: 'msg bad' }, e.message)); return; }
