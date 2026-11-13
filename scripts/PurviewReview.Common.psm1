@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.10
+# ToolkitVersion: 2.11
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -409,6 +409,26 @@ function Get-ReviewDeviceCodeToken {
     throw 'Device-code sign-in timed out before it was completed.'
 }
 
+function Get-ReviewErrorDetail {
+    param([Parameter(Mandatory)][System.Management.Automation.ErrorRecord]$ErrorRecord)
+    $parts = @(); $e = $ErrorRecord.Exception
+    while ($e) { $parts += "$($e.GetType().Name): $($e.Message)"; $e = $e.InnerException }
+    $parts -join ' <- '
+}
+
+function Test-ReviewEndpoints {
+    # Logs whether the sign-in and service endpoints answer on 443 from this machine (diagnostic only).
+    foreach ($h in 'login.microsoftonline.com', 'outlook.office365.com', 'ps.compliance.protection.outlook.com') {
+        $c = [System.Net.Sockets.TcpClient]::new()
+        try {
+            $ok = $c.ConnectAsync($h, 443).Wait(8000)
+            Write-ReviewLog ("Endpoint {0}:443 {1}" -f $h, $(if ($ok) { 'reachable' } else { 'did not answer within 8s' })) -Level Info
+        }
+        catch { Write-ReviewLog ("Endpoint {0}:443 failed: {1}" -f $h, $_.Exception.InnerException.Message) -Level Warning }
+        finally { $c.Dispose() }
+    }
+}
+
 function Get-ReviewAppOnlyConfig {
     <#
       App-only (certificate) sign-in for the multi-tenant collector app, set by the platform through environment
@@ -638,5 +658,5 @@ Add-ReviewModulePath
 
 Export-ModuleMember -Function Write-ReviewLog, Initialize-PurviewReview, Get-ReviewOutputPath, Test-ReadOnlyCommandName,
     Invoke-ReadOnlyCommand, Get-ReviewGraphData, ConvertTo-SafeValue, ConvertTo-FlatRecord, Invoke-ReviewDistributionCollection, Add-ReviewManifestEntry, Export-ReviewData,
-    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewAppOnlyConfig, Get-ReviewGraphConnectParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
+    Invoke-ReviewCollection, Save-ReviewManifest, Get-ReviewSignInParameters, Get-ReviewAppOnlyConfig, Get-ReviewErrorDetail, Test-ReviewEndpoints, Get-ReviewGraphConnectParameters, Connect-ReviewSharePoint, Test-ReviewServiceError, Get-ReviewModuleFolder, Add-ReviewModulePath,
     ConvertTo-DetectionSummary, ConvertTo-CopilotAuditSummary

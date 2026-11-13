@@ -1,5 +1,5 @@
 #Requires -Version 7.2
-# ToolkitVersion: 2.10
+# ToolkitVersion: 2.11
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -80,7 +80,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.10'
+$expectedVersion = '2.11'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -190,6 +190,7 @@ if ('Graph' -in $runPhases) {
 # ---------------------------------------------------------------- Phase: Exchange
 if ('Exchange' -in $runPhases) {
     Write-ReviewLog '=== Phase: Exchange Online ==='
+    if ($env:PURVIEW_REVIEW_APPID) { Test-ReviewEndpoints }
     try {
         Import-Module ExchangeOnlineManagement -ErrorAction Stop
         $sp = Get-ReviewSignInParameters -Command 'Connect-ExchangeOnline' -Parameters $exoParams; Connect-ExchangeOnline @sp
@@ -201,8 +202,8 @@ if ('Exchange' -in $runPhases) {
         Invoke-Collector '02-EXO-MessagingCompliance.ps1'
     }
     catch {
-        Write-ReviewLog "Exchange phase failed: $($_.Exception.Message)" -Level Error
-        Add-ReviewManifestEntry -Area 'Exchange' -Name 'PhaseError' -Status 'Failed' -Note $_.Exception.Message
+        Write-ReviewLog "Exchange phase failed: $(Get-ReviewErrorDetail $_)" -Level Error
+        Add-ReviewManifestEntry -Area 'Exchange' -Name 'PhaseError' -Status 'Failed' -Note (Get-ReviewErrorDetail $_)
     }
     finally {
         # Disconnect before the Purview phase so same-named cmdlets (e.g. Get-RoleGroup) resolve to Purview.
@@ -263,8 +264,8 @@ if ('Purview' -in $runPhases) {
         }
     }
     catch {
-        Write-ReviewLog "Purview phase failed: $($_.Exception.Message)" -Level Error
-        Add-ReviewManifestEntry -Area 'Purview' -Name 'PhaseError' -Status 'Failed' -Note $_.Exception.Message
+        Write-ReviewLog "Purview phase failed: $(Get-ReviewErrorDetail $_)" -Level Error
+        Add-ReviewManifestEntry -Area 'Purview' -Name 'PhaseError' -Status 'Failed' -Note (Get-ReviewErrorDetail $_)
     }
     finally { try { Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null } catch { } }
 }
