@@ -107,3 +107,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Collection status: a run that exits 0 but whose manifest reports Failed or Skipped items (or an area that fails to import) now ends as 'partial' (shown amber, 'completed with gaps') instead of green. Image 0.63.
 
 - Role script (onboarding): starts with Disconnect-MgGraph, fills in the customer's tenant ID, signs in with -TenantId and stops if the connected tenant differs; the page has a Copy script button. Image 0.64.
+
+- Toolkit 2.14 (image 0.65): first full K2EM hosted run succeeded (Exchange and Purview connect once the collector roles are in the right tenant). Fixes from its log: Get-EXOMailbox no longer asks for DelayReleaseHoldApplied (invalid property made mailbox and inactive mailbox inventory fail); role group member lookup also tries the group GUID/ExchangeObjectId when the name matches multiple entries (InsiderRiskManagementAdmins). Role group member lookup is slow (about 5 minutes); skipped items (PAM approval policies, Information Barriers) are licence/role dependent.

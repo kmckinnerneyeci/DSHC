@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.13
+# ToolkitVersion: 2.14
 <#
   Phase: Exchange  -  audit config, encryption (IRM/OME/Customer Key), mail flow rules, journaling,
   MRM, Privileged Access, audit ingestion sample, optional mailbox hold/archive inventory.
@@ -55,7 +55,7 @@ if ($IncludeMailboxInventory) {
     $mbxProps = @('LitigationHoldEnabled', 'LitigationHoldDuration', 'LitigationHoldDate', 'InPlaceHolds',
                   'ArchiveStatus', 'ArchiveGuid', 'AutoExpandingArchiveEnabled', 'RetentionPolicy',
                   'RetentionHoldEnabled', 'ElcProcessingDisabled', 'ComplianceTagHoldApplied',
-                  'DelayHoldApplied', 'DelayReleaseHoldApplied', 'AuditEnabled', 'WhenCreated')
+                  'DelayHoldApplied', 'AuditEnabled', 'WhenCreated')
     $select   = @('DisplayName', 'UserPrincipalName', 'PrimarySmtpAddress', 'RecipientTypeDetails') + $mbxProps
 
     Invoke-ReviewCollection -Area $area -Name 'MailboxComplianceInventory' -Command 'Get-EXOMailbox' -NoParameterFallback -JsonDepth 3 `

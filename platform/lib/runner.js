@@ -270,7 +270,7 @@ class Runner {
         const failed = m ? Number(m[1]) : 0, skipped = m ? Number(m[2]) : 0;
         if (failed || skipped || job.imported?.some((r) => !r.ok)) {
           job.status = 'partial';
-          this.line(job, `Collection finished with gaps: ${failed} failed and ${skipped} skipped items. Review the warnings above; the usual cause is a missing role for the collector in the customer tenant.`, 'stderr');
+          this.line(job, `Collection finished with gaps: ${failed} failed and ${skipped} skipped items. Review the warnings above. Skipped items are usually features the customer does not license or the collector cannot read; failures need a look.`, 'stderr');
         }
       }
     }

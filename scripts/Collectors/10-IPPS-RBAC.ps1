@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.13
+# ToolkitVersion: 2.14
 <#
   Phase: Purview  -  Purview role groups and their members, compliance security filters.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-IPPSSession.
@@ -11,7 +11,7 @@ if ($roleGroups.Count -gt 0) {
     $memberRows = foreach ($rg in $roleGroups) {
         $members = $null
         $lastErr = ''
-        foreach ($id in @("$($rg.Name)", "$($rg.Identity)") | Select-Object -Unique) {
+        foreach ($id in @("$($rg.Name)", "$($rg.Identity)", "$($rg.Guid)", "$($rg.ExchangeObjectId)") | Where-Object { $_ } | Select-Object -Unique) {
             try { $members = @(Invoke-ReadOnlyCommand -Command 'Get-RoleGroupMember' -Parameters @{ Identity = $id }); break }
             catch { $lastErr = $_.Exception.Message }
         }

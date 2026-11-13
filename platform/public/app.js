@@ -191,13 +191,15 @@
         item('Customer request', 'Add a new customer with the + Customer request button at the top of the menu. The customer shows as approval pending until ECI has run the first collection, and an email opens to the ECI Purview team.')),
       h('h3', null, 'What you can do'),
       h('ul', null,
-        h('li', null, 'Open a customer from the list on the left and start with its findings.'),
+        h('li', null, 'Open a customer from the list on the left and start with its baseline assessment.'),
         h('li', null, 'Download the executive report to share in a customer conversation.'),
         h('li', null, 'Use the licensing view to spot where an upgrade or add-on would close a gap.'),
         h('li', null, 'Ask your ECI Purview consultant to refresh data, run a new collection or change settings.')),
       h('h3', null, 'Baseline levels'),
-      h('p', null, 'Each customer is assessed against one baseline level. Choose the level that fits the customer when you request them; ECI can change it later.'),
-      h('div', { class: 'grid' }, t.tiers.map((x) => item(x.label, x.bestFor))),
+      h('p', null, 'Each customer is assessed against one baseline level. Choose the level that fits the customer when you request them; ECI can change it later. Microsoft licensing charges apply per user, and some capabilities are billed through Azure pay-as-you-go.'),
+      h('div', { class: 'tw' }, h('table', null,
+        h('thead', null, h('tr', null, [''].concat(t.tiers.map((x) => x.label)).map((x) => h('th', null, x)))),
+        h('tbody', null, (t.tierRows || []).concat([['Licensing model'].concat(t.tiers.map((x) => x.licensing))]).map((r) => h('tr', null, r.map((cell, i) => h(i ? 'td' : 'th', null, cell))))))),
       h('h3', null, 'Requesting a new customer'),
       h('ol', null,
         h('li', null, 'Select + Customer request at the top of the menu.'),
@@ -205,7 +207,7 @@
         h('li', null, 'Submit. The customer is added and shows Approval pending, and an email opens to the ECI Purview team so you can send it.'),
         h('li', null, 'ECI connects the customer\'s tenant and runs the first collection. When it completes, the findings, reports and licensing appear here.')),
       h('h3', null, 'Customers'),
-      h('ul', null, CUSTS.map((c) => h('li', null, h('a', { href: `#/c/${c.id}/findings` }, c.name)))));
+      h('ul', null, CUSTS.map((c) => h('li', null, h('a', { href: `#/c/${c.id}/assessment` }, c.name)))));
   }
 
   async function portfolio() {
@@ -673,8 +675,8 @@
           const v = await api('GET', `/api/customers/${p[1]}`);
           if (v.customer.requested && Object.values(v.snapshot.areas).every((a) => a.state === 'missing')) return await pendingPage(v.customer);
         }
-        if (ROLE === 'viewer' && !p[2]) { location.hash = `#/c/${p[1]}/findings`; return; }
-        if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}/findings`; return; }
+        if (ROLE === 'viewer' && !p[2]) { location.hash = `#/c/${p[1]}/assessment`; return; }
+        if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}/assessment`; return; }
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);
     if (p[2] === 'findings') return await findingsView(p[1]);
