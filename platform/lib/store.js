@@ -57,15 +57,18 @@ class Store {
     if ((await this.listCustomers()).some((c) => c.tenantId === tenantId)) throw httpError(409, 'A customer with this tenant ID already exists.');
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'customer';
     const id = `${slug}-${crypto.randomBytes(3).toString('hex')}`;
-    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl), primaryDomain: str(f.primaryDomain, 120), contacts: str(f.contacts, 500), notes: str(f.notes, 2000), tier: cleanTier(f.tier), inputs: cleanInputs(f.inputs), createdAt: new Date().toISOString(), baseline: null };
+    const primaryDomain = cleanDomain(f.primaryDomain);
+    const customer = { id, name, tenantId, spoAdminUrl: cleanUrl(f.spoAdminUrl) || spoFromDomain(primaryDomain), primaryDomain, contacts: str(f.contacts, 500), notes: str(f.notes, 2000), tier: cleanTier(f.tier), inputs: cleanInputs(f.inputs), createdAt: new Date().toISOString(), baseline: null };
     await this._put(this.key(id, 'customer.json'), customer);
     return customer;
   }
   async updateCustomer(id, f) {
     const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
     if (f.name !== undefined) { const n = String(f.name).trim(); if (!n || n.length > 120) throw httpError(400, 'Invalid name.'); c.name = n; }
+    if (f.primaryDomain !== undefined) c.primaryDomain = cleanDomain(f.primaryDomain);
     if (f.spoAdminUrl !== undefined) c.spoAdminUrl = cleanUrl(f.spoAdminUrl);
-    for (const k of ['primaryDomain', 'contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], k === 'primaryDomain' ? 120 : 2000);
+    if (!c.spoAdminUrl && c.primaryDomain) c.spoAdminUrl = spoFromDomain(c.primaryDomain);
+    for (const k of ['contacts', 'notes']) if (f[k] !== undefined) c[k] = str(f[k], 2000);
     if (f.tier !== undefined) c.tier = cleanTier(f.tier);
     if (f.inputs !== undefined) c.inputs = cleanInputs(f.inputs);
     if (f.labelPlan !== undefined) c.labelPlan = cleanLabelPlan(f.labelPlan);
@@ -177,6 +180,15 @@ function cleanLabelPlan(v) {
   return { removed, added, existing };
 }
 function str(v, max) { return v === undefined || v === null ? '' : String(v).trim().slice(0, max); }
+function cleanDomain(v) {
+  const s = str(v, 120).toLowerCase().replace(/^https?:\/\//, '').replace(/^.*@/, '').replace(/\/.*$/, '');
+  if (s && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s)) throw httpError(400, 'Primary domain must look like contoso.com.');
+  return s;
+}
+function spoFromDomain(d) {
+  const label = String(d || '').split('.')[0];
+  return label ? `https://${label}-admin.sharepoint.com` : '';
+}
 function cleanUrl(v) {
   const s = str(v, 300); if (!s) return '';
   let u; try { u = new URL(s); } catch { throw httpError(400, 'SharePoint admin URL is not a valid URL.'); }

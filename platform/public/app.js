@@ -52,7 +52,8 @@
     } },
       h('label', { for: 'f-name' }, 'Customer name'), h('input', { id: 'f-name', name: 'name', type: 'text', required: '' }),
       h('label', { for: 'f-tid' }, 'Tenant ID (GUID)'), h('input', { id: 'f-tid', name: 'tenantId', type: 'text', required: '', pattern: '[0-9a-fA-F-]{36}' }),
-      h('label', { for: 'f-spo' }, 'SharePoint admin URL (optional)'), h('input', { id: 'f-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
+      h('label', { for: 'f-dom' }, 'Primary domain (for example contoso.com)'), h('input', { id: 'f-dom', name: 'primaryDomain', type: 'text', required: '', placeholder: 'contoso.com' }),
+      h('label', { for: 'f-spo' }, 'SharePoint admin URL (optional; defaults to the first part of the domain)'), h('input', { id: 'f-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Create customer')));
     setView(h('h2', null, 'New customer'), form, msg);
     document.getElementById('f-name').focus();
@@ -376,8 +377,11 @@
         added: [...addedBox.children].map((r) => Object.fromEntries([...r.querySelectorAll('input[data-k]')].map((x) => [x.dataset.k, x.value]))),
         existing: Object.fromEntries([...tenantBox.querySelectorAll('tr[data-label]')].map((r) => [r.dataset.label, Object.fromEntries([...r.querySelectorAll('[data-e]')].map((x) => [x.dataset.e, x.value]))])),
       };
-      try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, inputs, labelPlan }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+      try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, primaryDomain: f.primaryDomain, spoAdminUrl: f.spoAdminUrl, inputs, labelPlan }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } },
+      h('h3', null, 'Tenant'),
+      h('label', { for: 's-dom' }, 'Primary domain'), h('input', { id: 's-dom', name: 'primaryDomain', type: 'text', value: c.primaryDomain || '', placeholder: 'contoso.com' }),
+      h('label', { for: 's-spo' }, 'SharePoint admin URL (filled from the domain when blank)'), h('input', { id: 's-spo', name: 'spoAdminUrl', type: 'url', value: c.spoAdminUrl || '', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('label', { for: 's-tier' }, 'Baseline tier'),
       h('select', { id: 's-tier', name: 'tier' }, t.tiers.map((x) => h('option', { value: x.id, selected: x.id === (c.tier || 'standard') ? '' : false }, x.label))),
       h('p', { class: 'small muted' }, t.tiers.map((x) => `${x.label}: ${x.bestFor}`).join(' ')),
