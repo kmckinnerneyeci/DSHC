@@ -150,7 +150,70 @@ resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-// One replica only: job state is held in the app process until the job record and queue move to storage.
+var roleJobsOperator = 'b9a307c4-5aa3-4b52-ba60-2b17c136cd7b'
+
+var collectorSecrets = [
+  { name: 'collector-pfx', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx', identity: identity.id }
+  { name: 'collector-pfx-password', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx-password', identity: identity.id }
+]
+var jobName = 'caj-purview-collect-${environmentName}'
+
+// One execution per collection run, so several customers can be collected at once. Started and stopped by the web app.
+resource collectJob 'Microsoft.App/jobs@2024-03-01' = {
+  name: jobName
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${identity.id}': {} }
+  }
+  dependsOn: [ acrRole, blobRole ]
+  properties: {
+    environmentId: env.id
+    configuration: {
+      triggerType: 'Manual'
+      replicaTimeout: 7200
+      replicaRetryLimit: 0
+      manualTriggerConfig: { parallelism: 1, replicaCompletionCount: 1 }
+      secrets: collectorSecrets
+      registries: [
+        { server: registry.properties.loginServer, identity: identity.id }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'collect'
+          image: appImage
+          command: [ 'node', 'platform/jobrunner.js' ]
+          resources: { cpu: json('1.0'), memory: '2Gi' }
+          env: [
+            { name: 'PLATFORM_BACKEND', value: 'azure' }
+            { name: 'PLATFORM_HOSTED', value: '1' }
+            { name: 'PLATFORM_COLLECTOR_APP_ID', value: collectorAppId }
+            { name: 'PLATFORM_COLLECTOR_PFX_B64', secretRef: 'collector-pfx' }
+            { name: 'PLATFORM_COLLECTOR_PFX_PASSWORD', secretRef: 'collector-pfx-password' }
+            { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
+            { name: 'AZURE_STORAGE_CONTAINER', value: dataContainer.name }
+            { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
+          ]
+        }
+      ]
+    }
+  }
+}
+
+resource jobsRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(collectJob.id, identity.id, roleJobsOperator)
+  scope: collectJob
+  properties: {
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleJobsOperator)
+  }
+}
+
+// One replica only: access checks and scoped runs still keep their job state in the app process.
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: appName
   location: location
@@ -159,7 +222,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
     type: 'UserAssigned'
     userAssignedIdentities: { '${identity.id}': {} }
   }
-  dependsOn: [ acrRole, blobRole ]
+  dependsOn: [ acrRole, blobRole, jobsRole ]
   properties: {
     managedEnvironmentId: env.id
     configuration: {
@@ -196,6 +259,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
             { name: 'AZURE_STORAGE_CONTAINER', value: dataContainer.name }
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
+            { name: 'AZURE_SUBSCRIPTION_ID', value: subscription().subscriptionId }
+            { name: 'PLATFORM_JOB_RG', value: resourceGroup().name }
+            { name: 'PLATFORM_JOB_NAME', value: collectJob.name }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
           ]
         }

@@ -270,11 +270,11 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/run$/)) && req.method === 'POST') {
       const b = await body(req);
-      return send(res, 202, runner.start((await view(r[1])).customer, b.kind, b));
+      return send(res, 202, await runner.start((await view(r[1])).customer, b.kind, b));
     }
-    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/jobs$/)) && req.method === 'GET') { await view(r[1]); return send(res, 200, runner.list(r[1])); }
-    if ((r = m(/^\/api\/jobs\/([a-f0-9]+)$/)) && req.method === 'GET') return send(res, 200, runner.get(r[1], url.searchParams.get('since')));
-    if ((r = m(/^\/api\/jobs\/([a-f0-9]+)\/cancel$/)) && req.method === 'POST') return send(res, 200, runner.cancel(r[1]));
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/jobs$/)) && req.method === 'GET') { await view(r[1]); return send(res, 200, await runner.list(r[1])); }
+    if ((r = m(/^\/api\/jobs\/([a-f0-9]+)$/)) && req.method === 'GET') return send(res, 200, await runner.get(r[1], url.searchParams.get('since')));
+    if ((r = m(/^\/api\/jobs\/([a-f0-9]+)\/cancel$/)) && req.method === 'POST') return send(res, 200, await runner.cancel(r[1]));
     if (req.method === 'GET' && url.pathname === '/api/tiers') return send(res, 200, { tiers: checks.TIERS.tiers, inputs: checks.TIERS.inputs, labels: catalogLib.CAT.labels.map((l) => ({ name: l.name, tiers: l.tiers })) });
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/baseline$/)) && req.method === 'POST') {
       const v = await view(r[1]);

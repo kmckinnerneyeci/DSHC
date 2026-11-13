@@ -71,3 +71,31 @@ test('app-only runs pass the certificate settings and need consent plus a domain
     for (const [k, v] of [['PLATFORM_COLLECTOR_APP_ID', old.a], ['PLATFORM_COLLECTOR_CERT_THUMBPRINT', old.t]]) v === undefined ? delete process.env[k] : (process.env[k] = v);
   }
 });
+
+test('hosted app-only collection starts a job execution and reads its record from storage', async () => {
+  const { Runner } = require('../lib/runner');
+  const { createStore } = require('../lib/store');
+  const store = createStore(fs.mkdtempSync(path.join(os.tmpdir(), 'plat-')), { PLATFORM_BACKEND: 'local' });
+  const c = { id: 'acme-corp', name: 'Acme', tenantId: '11111111-1111-1111-1111-111111111111', primaryDomain: 'acme.onmicrosoft.com', collector: { consentedAt: 'x' } };
+  const env0 = [process.env.PLATFORM_COLLECTOR_APP_ID, process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT];
+  process.env.PLATFORM_COLLECTOR_APP_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'; process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT = 'A'.repeat(40);
+  const calls = [];
+  const arm = async (m, p, b) => { calls.push([m, p, b]); return m === 'GET' ? { properties: { template: { containers: [{ name: 'collect', image: 'img', env: [{ name: 'X', secretRef: 's' }] }] } } } : { name: 'exec-1' }; };
+  try {
+    const r = new Runner(store, { jobCfg: { base: '/subscriptions/s/resourceGroups/g/providers/Microsoft.App/jobs/j' }, arm });
+    let recorded = 0; r.onImported = async () => { recorded++; };
+    const j = await r.start(c, 'collect', { appOnly: true });
+    assert.equal(j.status, 'running');
+    const body = calls.find((x) => x[0] === 'POST')[2].containers[0];
+    assert.ok(body.env.some((e) => e.secretRef === 's'));
+    assert.equal(JSON.parse(body.env.find((e) => e.name === 'PRV_JOB').value).customerId, 'acme-corp');
+    const rec = await store.getJob(j.id);
+    await store.putJob({ ...rec, status: 'succeeded', imported: [{ ok: true, area: 'x' }], lines: [...rec.lines, { s: 'out', text: 'done' }] });
+    assert.equal((await r.get(j.id, 1)).lines[0].text, 'done');
+    await r.get(j.id, 0);
+    assert.equal(recorded, 1);
+    assert.equal((await r.list('acme-corp')).length, 1);
+    await store.putJob({ ...rec, status: 'running', updatedAt: '2020-01-01T00:00:00Z' });
+    assert.equal((await r.get(j.id, 0)).status, 'failed');
+  } finally { [process.env.PLATFORM_COLLECTOR_APP_ID, process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT] = env0; }
+});

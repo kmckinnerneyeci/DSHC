@@ -47,6 +47,14 @@ class Store {
     for (const n of await this._names('customers')) if (ID.test(n)) { const c = await this.getCustomer(n); if (c) out.push(c); }
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
+  // Collection job records (status and log) written by Container Apps Job executions and read by the web app.
+  async putJob(job) { if (!/^[a-f0-9]{12}$/.test(job.id)) throw httpError(400, 'Invalid job id.'); await this._put(`jobs/${job.id}.json`, job); }
+  async getJob(id) { return /^[a-f0-9]{12}$/.test(id) ? this._get(`jobs/${id}.json`) : null; }
+  async listJobs(customerId) {
+    const out = [];
+    for (const n of await this._names('jobs')) { if (!/^[a-f0-9]{12}\.json$/.test(n)) continue; const j = await this._get(`jobs/${n}`); if (j && j.customerId === customerId) out.push(j); }
+    return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 20);
+  }
   async getCustomer(id) { return this._get(this.key(id, 'customer.json')); }
 
   async createCustomer(f) {

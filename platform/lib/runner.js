@@ -153,11 +153,68 @@ function latestExport(outRoot) {
   return dirs.length ? dirs[0].d : null;
 }
 
-class Runner {
-  constructor(store) { this.store = store; this.jobs = new Map(); }
+const ARM = 'https://management.azure.com';
+const ARM_API = '2024-03-01';
+const STALE_MS = 5 * 60 * 1000;
 
-  start(customer, kind, params) {
+// Hosted app-only collections run as their own Container Apps Job execution (same image, see jobrunner.js).
+function jobConfig(env = process.env) {
+  const sub = env.AZURE_SUBSCRIPTION_ID, rg = env.PLATFORM_JOB_RG, name = env.PLATFORM_JOB_NAME;
+  return sub && rg && name ? { sub, rg, name, base: `/subscriptions/${sub}/resourceGroups/${rg}/providers/Microsoft.App/jobs/${name}` } : null;
+}
+
+class Runner {
+  constructor(store, opts = {}) { this.store = store; this.jobs = new Map(); this.jobCfg = 'jobCfg' in opts ? opts.jobCfg : jobConfig(); this.armFn = opts.arm || null; }
+
+  async arm(method, p, body) {
+    if (this.armFn) return this.armFn(method, p, body);
+    if (!this.cred) { const { DefaultAzureCredential } = require('@azure/identity'); this.cred = new DefaultAzureCredential(); }
+    const tok = await this.cred.getToken(`${ARM}/.default`);
+    const r = await fetch(ARM + p, { method, headers: { authorization: `Bearer ${tok.token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const text = await r.text();
+    if (!r.ok) throw httpError(502, `Azure request failed (${r.status}): ${text.slice(0, 300)}`);
+    return text ? JSON.parse(text) : {};
+  }
+
+  async startRemote(customer, kind, params) {
+    build(kind, customer, params, os.tmpdir());
+    const c = this.jobCfg;
+    const def = await this.arm('GET', `${c.base}?api-version=${ARM_API}`);
+    const base = def.properties.template.containers[0];
+    const id = crypto.randomBytes(6).toString('hex');
+    const startedAt = new Date().toISOString();
+    const rec = { id, customerId: customer.id, customerName: customer.name, kind, title: 'Collection', status: 'running', startedAt, updatedAt: startedAt, endedAt: null, exitCode: null, signIn: null, imported: null, remote: true, lines: [{ s: 'out', text: 'Collection job queued. It starts in about 30 seconds.' }] };
+    await this.store.putJob(rec);
+    const container = { ...base, env: [...(base.env || []).filter((e) => e.name !== 'PRV_JOB'), { name: 'PRV_JOB', value: JSON.stringify({ id, customerId: customer.id, kind, params }) }] };
+    try {
+      const ex = await this.arm('POST', `${c.base}/start?api-version=${ARM_API}`, { containers: [container] });
+      await this.store._put(`jobs/${id}.meta.json`, { executionName: ex.name || null });
+    } catch (e) {
+      rec.status = 'failed'; rec.endedAt = new Date().toISOString(); rec.lines.push({ s: 'err', text: e.message });
+      await this.store.putJob(rec);
+      throw e;
+    }
+    return this.pubRemote(rec, 0);
+  }
+
+  async remoteRecord(id) {
+    const rec = await this.store.getJob(id);
+    if (!rec) throw httpError(404, 'Job not found.');
+    if (rec.status === 'running' && Date.now() - Date.parse(rec.updatedAt || rec.startedAt) > STALE_MS) {
+      rec.status = 'failed'; rec.endedAt = new Date().toISOString();
+      rec.lines.push({ s: 'err', text: 'The collection job stopped reporting progress. Check the job execution in Azure if this repeats.' });
+      await this.store.putJob(rec);
+    }
+    return rec;
+  }
+
+  pubRemote(rec, since) {
+    return { id: rec.id, customerId: rec.customerId, kind: rec.kind, title: rec.title, status: rec.status, startedAt: rec.startedAt, endedAt: rec.endedAt, exitCode: rec.exitCode, signIn: rec.signIn, imported: rec.imported, total: rec.lines.length, lines: rec.lines.slice(Number(since) || 0) };
+  }
+
+  async start(customer, kind, params, opts = {}) {
     if (!['access', 'collect', 'scoped', 'requests'].includes(kind)) throw httpError(400, 'Unknown action.');
+    if (this.jobCfg && !opts.local && kind === 'collect' && (params || {}).appOnly === true) return this.startRemote(customer, kind, params || {});
     // Building request packages needs no sign-in, so it never waits for a sign-in run.
     const busy = kind === 'requests' ? null : [...this.jobs.values()].find((j) => j.status === 'running' && j.kind !== 'requests');
     if (busy) {
@@ -170,7 +227,7 @@ class Runner {
     const spec = build(kind, customer, params || {}, runDir);
     const env = pwshEnv({ ...spec.env, PRV_SCRIPT: path.join(SCRIPTS, spec.script), PRV_ARGS: JSON.stringify(spec.args) });
     const job = {
-      id: crypto.randomBytes(6).toString('hex'), customerId: customer.id, customerName: customer.name, kind,
+      id: opts.id || crypto.randomBytes(6).toString('hex'), customerId: customer.id, customerName: customer.name, kind,
       title: { access: 'Access check', collect: 'Collection', requests: 'Review request package', scoped: 'Access-scoped collection' }[kind], status: 'running', startedAt: new Date().toISOString(), endedAt: null,
       exitCode: null, signIn: null, lines: [], imported: null, runDir,
     };
@@ -196,6 +253,10 @@ class Runner {
   }
 
   async finish(job, code) {
+    try { await this.finishInner(job, code); } finally { job.finished = true; }
+  }
+
+  async finishInner(job, code) {
     if (job.status !== 'running') return;
     job.exitCode = code; job.signIn = null; job.endedAt = new Date().toISOString();
     job.status = job.cancelled ? 'cancelled' : code === 0 ? 'succeeded' : 'failed';
@@ -221,8 +282,17 @@ class Runner {
     return results;
   }
 
-  cancel(id) {
-    const job = this.jobs.get(id); if (!job) throw httpError(404, 'Job not found.');
+  async cancel(id) {
+    const job = this.jobs.get(id);
+    if (!job) {
+      const rec = await this.remoteRecord(id);
+      if (rec.status !== 'running') return this.pubRemote(rec, 0);
+      const meta = (await this.store._get(`jobs/${id}.meta.json`)) || {};
+      if (meta.executionName && this.jobCfg) await this.arm('POST', `${this.jobCfg.base}/stop/${meta.executionName}?api-version=${ARM_API}`);
+      rec.status = 'cancelled'; rec.endedAt = new Date().toISOString(); rec.lines.push({ s: 'err', text: 'Cancelled.' });
+      await this.store.putJob(rec);
+      return this.pubRemote(rec, 0);
+    }
     if (job.status !== 'running' || !job.child) return this.pub(job, 0);
     job.cancelled = true;
     if (process.platform === 'win32') spawn('taskkill', ['/PID', String(job.child.pid), '/T', '/F'], { windowsHide: true });
@@ -230,8 +300,22 @@ class Runner {
     return this.pub(job, 0);
   }
 
-  get(id, since) { const job = this.jobs.get(id); if (!job) throw httpError(404, 'Job not found.'); return this.pub(job, since); }
-  list(customerId) { return [...this.jobs.values()].filter((j) => j.customerId === customerId).map((j) => this.pub(j, j.lines.length)).reverse(); }
+  async get(id, since) {
+    const job = this.jobs.get(id);
+    if (job) return this.pub(job, since);
+    const rec = await this.remoteRecord(id);
+    if (rec.status !== 'running' && rec.imported && rec.imported.some((r) => r.ok) && this.onImported) {
+      const meta = (await this.store._get(`jobs/${id}.meta.json`)) || {};
+      if (!meta.recorded) { await this.store._put(`jobs/${id}.meta.json`, { ...meta, recorded: true }); await this.onImported(rec.customerId); }
+    }
+    return this.pubRemote(rec, since);
+  }
+  async list(customerId) {
+    const local = [...this.jobs.values()].filter((j) => j.customerId === customerId).map((j) => this.pub(j, j.lines.length)).reverse();
+    if (!this.jobCfg) return local;
+    const remote = (await this.store.listJobs(customerId)).map((r) => this.pubRemote(r, r.lines.length));
+    return [...local, ...remote].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  }
   pub(job, since) {
     return { id: job.id, customerId: job.customerId, kind: job.kind, title: job.title, status: job.status, startedAt: job.startedAt, endedAt: job.endedAt, exitCode: job.exitCode, signIn: job.signIn, imported: job.imported, total: job.lines.length, lines: job.lines.slice(Number(since) || 0) };
   }
@@ -241,4 +325,4 @@ function primaryDomain(c) {
   return c.primaryDomain || '';
 }
 
-module.exports = { primaryDomain, Runner, build, label, latestExport, listRequests, accessSummary };
+module.exports = { primaryDomain, jobConfig, Runner, build, label, latestExport, listRequests, accessSummary };
