@@ -125,6 +125,7 @@
   async function customerRequestPage() {
     nav([], 'request');
     const { recipients } = await api('GET', '/api/request-recipients');
+    const tiers = await api('GET', '/api/tiers');
     const msg = h('div');
     const form = h('form', { class: 'card', onsubmit: async (ev) => {
       ev.preventDefault();
@@ -146,7 +147,7 @@
       h('label', { for: 'r-spo' }, 'SharePoint admin URL (optional; defaults to the first part of the domain)'), h('input', { id: 'r-spo', name: 'spoAdminUrl', type: 'url', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('label', { for: 'r-tier' }, 'Baseline tier'),
       h('select', { id: 'r-tier', name: 'tier' }, tiers.tiers.map((x) => h('option', { value: x.id, selected: x.id === 'standard' ? '' : false }, x.label))),
-      h('p', { class: 'small muted' }, tiers.tiers.map((x) => `: `).join(' ')),
+      h('p', { class: 'small muted' }, tiers.tiers.map((x) => `${x.label}: ${x.bestFor}`).join(' ')),
       h('label', { for: 'r-det' }, 'What does the customer need? (optional)'), h('textarea', { id: 'r-det', name: 'details', rows: '5' }),
       h('p', { class: 'small muted' }, 'This adds the customer in a pending state and opens an email to the ECI Purview team. The customer\'s results appear here once ECI has run the first collection.' + (recipients.length ? '' : ' No email recipients are set up yet, so no email will open.')),
       h('div', { class: 'row' }, h('button', { type: 'submit' }, 'Submit request')));
