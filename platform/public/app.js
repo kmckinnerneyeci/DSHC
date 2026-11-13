@@ -27,7 +27,7 @@
   function nav(items, active, cust, custHref) {
     const n = $('#nav'); n.replaceChildren();
     const curId = custHref ? custHref.replace('#/c/', '') : null;
-    n.append(h('a', { href: '#/', class: active === 'home' ? 'active' : '' }, 'Overview'));
+    n.append(h('a', { href: '#/', class: active === 'home' ? 'active' : '' }, ROLE === 'viewer' ? 'Welcome' : 'Overview'));
     n.append(h('div', { class: 'sep' }, 'Customers'));
     if (ROLE !== 'viewer') n.append(h('a', { href: '#/new', class: 'addcust' + (active === 'new' ? ' active' : '') }, '+ Customer'));
     const list = CUSTS.slice();
@@ -119,6 +119,27 @@
     return s;
   }
   const legend = (items) => h('div', { class: 'legend' }, items.map(([cls, t]) => h('span', null, h('i', { class: cls }), t)));
+
+  async function welcome() {
+    nav([], 'home');
+    const item = (t, d) => h('div', { class: 'card' }, h('h3', null, t), h('p', null, d));
+    setView(h('h2', null, 'Welcome'),
+      h('p', null, 'This is the ECI Purview review for your customers: an independent view of how each customer\'s Microsoft Purview data protection compares with the ECI baseline. It is read-only, so you can explore freely.'),
+      h('h3', null, 'What you will find for each customer'),
+      h('div', { class: 'grid' },
+        item('Baseline assessment', 'How the customer\'s current configuration lines up with the baseline, check by check, with the evidence behind each result.'),
+        item('Findings and trend', 'The gaps that matter, in priority order, with recommendations and how the alignment score has moved over time.'),
+        item('Reports', 'Ready-to-share executive and detailed reports (web and Word), plus the sensitivity label catalog.'),
+        item('Licensing', 'Which Purview capabilities the customer\'s licenses cover, and where a gap is a licensing question rather than a configuration one.')),
+      h('h3', null, 'What you can do'),
+      h('ul', null,
+        h('li', null, 'Open a customer from the list on the left and start with its findings.'),
+        h('li', null, 'Download the executive report to share in a customer conversation.'),
+        h('li', null, 'Use the licensing view to spot where an upgrade or add-on would close a gap.'),
+        h('li', null, 'Ask your ECI Purview consultant to refresh data, run a new collection or change settings.')),
+      h('h3', null, 'Customers'),
+      h('ul', null, CUSTS.map((c) => h('li', null, h('a', { href: `#/c/${c.id}/findings` }, c.name)))));
+  }
 
   async function portfolio() {
     nav([], 'home');
@@ -577,7 +598,8 @@
     const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
     try {
       if (p[0] === 'c' && p[1]) {
-        if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}`; return; }
+        if (ROLE === 'viewer' && !p[2]) { location.hash = `#/c/${p[1]}/findings`; return; }
+        if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}/findings`; return; }
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);
     if (p[2] === 'findings') return await findingsView(p[1]);
@@ -589,6 +611,7 @@
         return await overview(p[1]);
       }
       if (p[0] === 'new' && ROLE !== 'viewer') return await newCustomer();
+      if (ROLE === 'viewer') return await welcome();
       await portfolio();
     } catch (e) { fail(e); }
   }
