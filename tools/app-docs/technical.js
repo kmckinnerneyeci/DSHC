@@ -206,13 +206,13 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['Container Registry (Basic)', 'App image, pulled with managed identity.'],
     ['Log Analytics + Application Insights', 'Logs and telemetry.'],
     ['User-assigned managed identity', 'Blob Data Contributor, Key Vault Secrets User, AcrPull.'],
-  ])}<p>The image bundles Node 22, Python 3, PowerShell 7 and the ExchangeOnlineManagement and Microsoft.Graph.Authentication modules.</p>`;
+  ])}<p>The image bundles Node 22, Python 3, PowerShell 7 and the ExchangeOnlineManagement and Microsoft.Graph.Authentication modules.</p><p><b>Demo environment.</b> The same Bicep deploys a separate demo instance with <code>demo.bicepparam</code> (<code>demo=true</code>, <code>environmentName = demo</code>): its own resource group, storage, registry and image tag, no Container Apps Job, no collector secrets and no Entra sign-in. <code>PLATFORM_DEMO=1</code> makes the server seed ten fictitious tenants on first start (<code>tools/demo/seed.js</code>, deterministic, written through the real store and assessment pipeline), set every request to the viewer role and block all writes including customer requests. <code>PLATFORM_DEMO_RESEED=1</code> clears and reseeds.</p>`;
   S.security = `<div class="grid"><div class="card rule"><h3>Tenant access</h3><p>Read-only allow list and GET-only Graph, enforced in the toolkit. The collector holds read roles only (Global Reader, Compliance Administrator, Security Reader) plus read application permissions; SharePoint tenant settings need a write-capable SharePoint application role that the toolkit never uses. Dataset packages containing secret-like keys are rejected.</p></div>
-<div class="card rule lime"><h3>User access</h3><p>Entra sign-in restricted to the consultants group. A second group, Account Team (Read-only), gets a <b>viewer</b> role: the server allows only an allow-list of GET routes plus <code>POST /api/customer-requests</code>; collection, imports, settings, requests, jobs, consent and removal return 403. The consultant role wins if a user is in both. Hosted mode enforces a host allow-list; local mode binds to 127.0.0.1 with a per-launch token and always acts as consultant.</p></div>
+<div class="card rule lime"><h3>User access</h3><p>Entra sign-in restricted to the consultants group. A second group, Account Team (Read-only), gets a <b>viewer</b> role: the server allows only an allow-list of GET routes plus <code>POST /api/customer-requests</code>; collection, imports, settings, requests, jobs, consent and removal return 403. The consultant role wins if a user is in both. In demo mode (synthetic data only) the viewer role is forced for everyone and every write returns 403. Hosted mode enforces a host allow-list; local mode binds to 127.0.0.1 with a per-launch token and always acts as consultant.</p></div>
 <div class="card rule mauve"><h3>Data handling</h3><p>Tenant exports never enter source control. Request packs pseudonymise users; the lookup folder is never offered for download.</p></div>
 <div class="card rule blue"><h3>Identity of the app</h3><p>Managed identity with least-privilege roles; no admin user on the registry; secrets in Key Vault.</p></div></div>`;
   S.stack = table(['Layer', 'Technology'], [
-    ['Web app', 'Vanilla JavaScript single-page app, hand-written CSS, ECI brand fonts and logo'],
+    ['Web app', 'Vanilla JavaScript single-page app, hand-written CSS, inline SVG charts (gauge, donut, line, bars; no chart library), ECI brand fonts and logo'],
     ['Server', 'Node.js 18+ (22 in the image), built-in <code>http</code>, no framework; optional <code>@azure/identity</code> and <code>@azure/storage-blob</code>'],
     ['Collection', 'PowerShell 7.2+, ExchangeOnlineManagement 3.4+, Microsoft Graph (GET)'],
     ['Reports', 'Python 3 standard library only; Word documents written directly'],
@@ -232,6 +232,7 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['<code>GET …/onboarding</code>, <code>GET /onboard/consented</code>', 'Consent link, tenant-pinned role script, consent callback'],
     ['<code>POST /api/customer-requests</code>, <code>GET/PUT /api/request-recipients</code>', 'Account team customer request (viewer-allowed); notification recipients (PUT admin only)'],
     ['<code>GET /api/portfolio</code>, <code>GET /api/customers?brief=1</code>', 'Portfolio overview and the sidebar customer list'],
+    ['<code>GET /api/config</code>', 'Hosted flag, role and demo flag for the web app'],
     ['<code>DELETE /api/customers/:id</code>', 'Remove a customer (body <code>{confirm:"REMOVE"}</code>)'],
     ['<code>GET …/label-help.html</code>', 'Employee-facing label finder built from the customer\u2019s label set'],
     ['<code>POST …/baseline</code>, <code>GET /api/tiers</code>, <code>/api/areas</code>', 'Baseline and reference data (tiers includes the level comparison table)'],
@@ -245,7 +246,7 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['<code>license-map.json</code>', 'Licence plans mapped to capabilities'],
     ['<code>requirement-profiles.json</code>, <code>dlp-detection.json</code>', 'Requirement coverage and DLP detection rules'],
   ]);
-  S.quality = `<ul><li>68 platform tests cover the store contract (local and Azure), package import, checks, findings, report alignment, request packs, onboarding, branding, hosted mode and the viewer role.</li><li>The PowerShell toolkit (version 2.15) has an offline suite and a version stamp checked by both runners.</li><li>Delivery is manual today: stage a clean context, <code>az acr build</code>, update the image tag in Bicep, deploy, commit to main.</li></ul>`;
+  S.quality = `<ul><li>69 platform tests cover the store contract (local and Azure), package import, checks, findings, report alignment, request packs, onboarding, branding, hosted mode, the viewer role and demo mode (seeded tenants, no writes). The customer Overview is a chart landing page built from the findings, portfolio and assessment-point APIs.</li><li>The PowerShell toolkit (version 2.15) has an offline suite and a version stamp checked by both runners.</li><li>Delivery is manual today: stage a clean context, <code>az acr build</code>, update the image tag in Bicep, deploy, commit to main.</li></ul>`;
   S.limits = table(['Item', 'State'], [
     ['Access checks, scoped runs, request packs', 'Still run in-process on the single web replica; only app-only collections use Container Apps Jobs'],
     ['Collector app', 'POC app lives in the Brownbear tenant; move to ECI\u2019s tenant with publisher verification before real customers. Certificate expires Nov 2027'],
