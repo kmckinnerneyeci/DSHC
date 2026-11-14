@@ -41,7 +41,7 @@
     if (REAL_ROLE === 'consultant' && ROLE !== 'viewer') n.append(h('a', { href: '#/recipients', class: 'addcust' + (active === 'recipients' ? ' active' : '') }, 'Request recipients'));
     if (REAL_ROLE === 'consultant') n.append(h('button', { type: 'button', class: 'alt', onclick: switchView }, ROLE === 'viewer' ? 'Switch to admin view' : 'Switch to account team view'));
   }
-  const setView = (...kids) => { const v = $('#view'); v.replaceChildren(...kids); v.focus(); window.scrollTo(0, 0); };
+  const setView = (...kids) => { const v = $('#view'); v.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false)); v.focus(); window.scrollTo(0, 0); };
   const fail = (e) => setView(h('h2', null, 'Something went wrong'), h('div', { class: 'msg bad' }, e.message), h('p', { class: 'muted' }, 'If you opened this page without the start-up link, restart the server and use the link it prints.'));
 
   async function newCustomer() {
@@ -207,7 +207,7 @@
         h('li', null, 'Submit. The customer is added and shows Approval pending, and an email opens to the ECI Purview team so you can send it.'),
         h('li', null, 'ECI connects the customer\'s tenant and runs the first collection. When it completes, the findings, reports and licensing appear here.')),
       h('h3', null, 'Customers'),
-      h('ul', null, CUSTS.map((c) => h('li', null, h('a', { href: `#/c/${c.id}/assessment` }, c.name)))));
+      h('ul', null, CUSTS.map((c) => h('li', null, h('a', { href: `#/c/${c.id}` }, c.name)))));
   }
 
   async function portfolio() {
@@ -261,23 +261,76 @@
   const switchView = () => { const team = ROLE !== 'viewer'; localStorage.setItem('viewAs', team ? 'team' : 'admin'); ROLE = team ? 'viewer' : REAL_ROLE; const m = document.getElementById('meta'); if (m && m.textContent) m.textContent = team ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.'; location.hash = '#/'; route(); };
   const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
 
+  const gauge = (score, size) => {
+    const r = 54, c = 2 * Math.PI * r, v = score == null ? 0 : Math.max(0, Math.min(100, score));
+    const s = svg('svg', { viewBox: '0 0 140 140', class: 'gauge', role: 'img', 'aria-label': `Alignment score ${score == null ? 'not available' : score + '%'}` });
+    s.append(svg('circle', { cx: 70, cy: 70, r, class: 'g-track' }), svg('circle', { cx: 70, cy: 70, r, class: 'g-val ' + (v >= 80 ? 'hi' : v >= 55 ? 'mid' : 'lo'), 'stroke-dasharray': `${(c * v) / 100} ${c}`, transform: 'rotate(-90 70 70)' }),
+      svg('text', { x: 70, y: 78, 'text-anchor': 'middle', class: 'g-num' }, score == null ? 'n/a' : `${score}%`));
+    return s;
+  };
+  const donut = (parts, centre) => {
+    const r = 46, c = 2 * Math.PI * r, tot = parts.reduce((a, p) => a + p.n, 0) || 1;
+    const s = svg('svg', { viewBox: '0 0 120 120', class: 'gauge', role: 'img' });
+    s.append(svg('circle', { cx: 60, cy: 60, r, class: 'g-track' }));
+    let off = 0;
+    for (const p of parts) { if (!p.n) continue; const len = (c * p.n) / tot; s.append(svg('circle', { cx: 60, cy: 60, r, class: 'd-seg ' + p.cls, 'stroke-dasharray': `${len} ${c - len}`, 'stroke-dashoffset': -off, transform: 'rotate(-90 60 60)' }, svg('title', null, `${p.label}: ${p.n}`))); off += len; }
+    s.append(svg('text', { x: 60, y: 66, 'text-anchor': 'middle', class: 'g-num sm' }, centre));
+    return s;
+  };
+  const SEG = [['pass', 'ok', 'In place'], ['warn', 'partial', 'To improve'], ['fail', 'gap', 'Gaps'], ['unknown', 'na', 'Not assessed']];
+
   async function overview(id) {
-    const { customer: c, snapshot: s } = await api('GET', `/api/customers/${id}`);
+    const [{ customer: c, snapshot: s }, F, P] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/findings`).catch(() => null), api('GET', '/api/portfolio').catch(() => [])]);
     custNav(id, 'overview', c.name);
     const areas = Object.values(s.areas);
-    const out = h('div');
+    const mine = (P || []).find((x) => x.id === id);
     const cards = areas.map((a) => h('details', { class: `card area ${a.state}`, open: a.state === 'missing' || a.state === 'failed' ? '' : null },
       h('summary', null, h('b', null, a.label), ' ', pill(a.state), a.state === 'missing' ? null : h('span', { class: 'muted small' }, ` ${a.ok} of ${a.total} data sets`)),
-      h('div', { class: 'small muted' }, a.lastCollected ? `Collected ${when(a.lastCollected)}` : null),
-      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}.`, ROLE === 'viewer' ? null : h('a', { href: `#/c/${id}/collect/requests` }, ' Create the package for this role')) : null,
+      h('div', { class: 'small muted' }, a.lastCollected ? `Data from ${when(a.lastCollected)}` : null),
+      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not assessed. Needs: ${a.needs}.`, ROLE === 'viewer' ? null : h('a', { href: `#/c/${id}/collect/requests` }, ' Create the package for this role')) : null,
       a.gaps && a.gaps.length ? h('ul', null, a.gaps.map((g) => h('li', null, `${g.name}: ${g.reason || g.status}`))) : null));
-    setView(h('h2', null, c.name),
-      h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'SharePoint admin URL'), c.spoAdminUrl || 'not set'), h('div', null, h('span', null, 'Baseline'), c.baseline ? when(c.baseline.setAt) : 'not set')),
-      ROLE === 'viewer' ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: `#/c/${id}/collect` }, 'Run collection'), h('a', { class: 'btn alt', href: `#/c/${id}/imports` }, 'Import a collection package')), out,
-      h('h3', null, 'Snapshot by area'), h('p', { class: 'muted small' }, 'Each area is collected separately and can be imported from a different engineer. A missing area means those findings are not assessed, not that they passed.'),
-      h('div', { class: 'grid' }, cards));
+    const header = h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'Primary domain'), c.primaryDomain || '-'), h('div', null, h('span', null, 'Target level'), (F && F.tier) || c.tier || '-'), h('div', null, h('span', null, 'Baseline set'), c.baseline ? new Date(c.baseline.setAt).toLocaleDateString() : 'not set'));
+    const tail = [
+      h('h3', null, 'Data by area'), h('p', { class: 'muted small' }, 'How complete the evidence is for each area. A missing or stale area means those findings are not assessed, not that they passed.'),
+      h('div', { class: 'grid' }, cards)];
+    if (!F || F.summary.score == null) {
+      return setView(h('h2', null, c.name), header, h('div', { class: 'card muted' }, 'No assessment yet. Charts appear once data has been assessed.'), ...tail);
+    }
+    const sm = F.summary, cur = F.summary.score, base = mine ? mine.baseline.score : null;
+    const pts = F.trend.filter((t) => t.score != null).map((t) => ({ t: new Date(t.at).getTime(), v: t.score }));
+    const trendCard = pts.length > 1 ? lineChart(pts, 560, 220) : h('p', { class: 'muted small' }, 'The trend appears once a second assessment point is saved.');
+    const byTopic = {};
+    for (const f of F.findings) { const k = f.topic || 'Other'; (byTopic[k] = byTopic[k] || { pass: 0, warn: 0, fail: 0, unknown: 0 })[['pass', 'warn', 'fail'].includes(f.status) ? f.status : 'unknown']++; }
+    const topicRows = Object.entries(byTopic).sort((a, b) => (b[1].fail * 2 + b[1].warn) - (a[1].fail * 2 + a[1].warn)).map(([k, v]) => {
+      const n = v.pass + v.warn + v.fail + v.unknown, assessed = v.pass + v.warn + v.fail;
+      return h('div', { class: 'trow' }, h('span', { class: 'tname' }, k),
+        h('div', { class: 'stack', title: `${v.pass} in place, ${v.warn} to improve, ${v.fail} gaps, ${v.unknown} not assessed` }, SEG.map(([key, cls]) => v[key] ? h('i', { class: cls, style: `width:${(v[key] * 100) / n}%` }) : null)),
+        h('span', { class: 'small muted tpct' }, assessed ? `${Math.round(((v.pass + v.warn / 2) * 100) / assessed)}%` : 'n/a'));
+    });
+    const sevOrder = { High: 0, Medium: 1, Low: 2 };
+    const top = F.findings.filter((f) => f.status === 'fail' || f.status === 'warn').sort((a, b) => (sevOrder[a.severity] ?? 3) - (sevOrder[b.severity] ?? 3) || (a.status === 'fail' ? 0 : 1) - (b.status === 'fail' ? 0 : 1)).slice(0, 6);
+    const ch = F.changes || {};
+    const chips = F.previous ? h('div', { class: 'chips' },
+      h('span', { class: 'chip ok' }, `${(ch.resolved || 0) + (ch.improved || 0)} better`), h('span', { class: 'chip gap' }, `${ch.regressed || 0} worse`), h('span', { class: 'chip partial' }, `${ch.new || 0} new`),
+      h('span', { class: 'muted small' }, `since ${new Date(F.previous.at).toLocaleDateString()}`)) : null;
+    const sevBars = mine ? barsChart(['High', 'Medium', 'Low'].map((k) => ({ label: k, values: [mine.baseline[k], mine.current[k]] })), ['Baseline', 'Current'], 460, 220) : null;
+    setView(h('h2', null, c.name), header,
+      h('div', { class: 'grid kpis' },
+        h('div', { class: 'card gcard' }, gauge(cur), h('div', null, h('div', { class: 'small muted' }, 'Alignment score now'), h('div', { class: 'kpibig' }, `${cur}%`), base != null ? h('div', { class: 'small' }, delta(base, cur), h('span', { class: 'muted' }, ` since baseline (${base}%)`)) : h('div', { class: 'small muted' }, 'No baseline set'))),
+        h('div', { class: 'card gcard' }, donut(SEG.map(([key, cls, label]) => ({ n: sm[key], cls, label })), `${sm.pass + sm.warn + sm.fail + sm.unknown}`),
+          h('div', null, h('div', { class: 'small muted' }, 'Checks by result'), h('ul', { class: 'key' }, SEG.map(([key, cls, label]) => h('li', null, h('i', { class: cls }), `${sm[key]} ${label.toLowerCase()}`))))),
+        kpiBox('High priority findings', mine ? mine.baseline.High : null, F.bySeverity.High, '', true),
+        h('div', { class: 'card kpibox' }, h('div', { class: 'small muted' }, 'Resolved since baseline'), h('div', { class: 'kpibig' }, mine ? mine.resolved : 0), chips || h('div', { class: 'small muted' }, 'Compared with the baseline'))),
+      h('div', { class: 'two' },
+        h('div', { class: 'card' }, h('h3', null, 'Alignment over time'), trendCard, mine ? h('div', { class: 'small muted' }, `${pts.length} assessment point${pts.length === 1 ? '' : 's'} since ${new Date(pts[0] ? pts[0].t : Date.now()).toLocaleDateString()}`) : null),
+        sevBars ? h('div', { class: 'card' }, h('h3', null, 'Open findings: baseline vs now'), legend([['s0', 'Baseline'], ['s1', 'Current']]), sevBars) : h('div', { class: 'card muted' }, 'Set a baseline to compare open findings.')),
+      h('div', { class: 'two' },
+        h('div', { class: 'card' }, h('h3', null, 'Where the gaps are'), h('p', { class: 'muted small' }, 'Share of checks in place, to improve, gaps and not assessed, by topic. Percentage is the alignment score for that topic.'),
+          h('div', { class: 'stackkey legend' }, SEG.map(([, cls, label]) => h('span', null, h('i', { class: cls }), label))), h('div', null, topicRows)),
+        h('div', { class: 'card' }, h('h3', null, 'Top priorities'), top.length ? h('div', null, top.map((f) => h('div', { class: 'prio' }, pill(SEVP[f.severity] || '', f.severity), ' ', h('b', null, f.title), h('div', { class: 'small muted' }, f.recommendation || f.detail)))) : h('p', { class: 'muted' }, 'No open gaps.'),
+          h('a', { href: `#/c/${id}/findings` }, 'See all findings and recommendations'))),
+      ...tail);
   }
-
   async function licensingView(id) {
     const [{ customer: c }, r] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/licensing`)]);
     custNav(id, 'licensing', c.name);
@@ -676,7 +729,6 @@
           const v = await api('GET', `/api/customers/${p[1]}`);
           if (v.customer.requested && Object.values(v.snapshot.areas).every((a) => a.state === 'missing')) return await pendingPage(v.customer);
         }
-        if (ROLE === 'viewer' && !p[2]) { location.hash = `#/c/${p[1]}/assessment`; return; }
         if (ROLE === 'viewer' && ['collect', 'imports', 'settings', 'requests'].includes(p[2])) { location.hash = `#/c/${p[1]}/assessment`; return; }
         if (p[2] === 'collect') return await collect(p[1], p[3] === 'requests');
         if (p[2] === 'assessment') return await assessment(p[1]);

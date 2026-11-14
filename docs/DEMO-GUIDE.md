@@ -21,7 +21,7 @@ Copilot and AI agents surface whatever a user can already reach. Oversharing, un
 - **Value:** one place to see who is ready for AI and who needs help.
 
 ### 2. Overview (per customer)
-- **Shows:** tenant details, data by area and freshness (current, partial, stale, failed, not assessed), tier and consent status.
+- **Shows:** the landing page: alignment gauge and change since baseline, checks by result, alignment over time, open findings baseline vs now, gaps by topic, top priorities, then data by area and freshness.
 - **Say:** missing means not assessed, never "fine".
 - **Value:** trust in the result: you can see how complete the evidence is.
 

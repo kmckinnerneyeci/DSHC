@@ -61,3 +61,13 @@ nav.tabs a.sub{margin-left:14px;padding:5px 12px;font-size:.85rem;font-weight:40
 .danger-zone{border-color:var(--bad);margin-top:28px}.danger-zone h3{color:var(--bad)}button.danger{background:var(--bad);color:#fff}button.danger:disabled{opacity:.45;cursor:not-allowed}
 .card.area{margin-bottom:0}.card.area summary{cursor:pointer;list-style:none}.card.area summary::-webkit-details-marker{display:none}.card.area[open]{grid-column:1/-1}.achk{border-top:1px solid var(--line);padding:10px 0 2px;margin-top:10px}
 .card.req{padding:12px 18px;margin-bottom:8px}.card.req summary{cursor:pointer}.card.req[open] summary{margin-bottom:4px}
+.gcard{display:flex;align-items:center;gap:14px}.gauge{width:110px;height:110px;flex:none}
+.gauge .g-track{fill:none;stroke:var(--line);stroke-width:12}.gauge .g-val{fill:none;stroke-width:12;stroke-linecap:round}.gauge .g-val.hi{stroke:var(--ok)}.gauge .g-val.mid{stroke:var(--eci-teal)}.gauge .g-val.lo{stroke:var(--warn)}
+.gauge .g-num{fill:var(--fg);font:500 34px var(--display)}.gauge .g-num.sm{font-size:30px}
+.gauge .d-seg{fill:none;stroke-width:14}.gauge .d-seg.ok{stroke:var(--ok)}.gauge .d-seg.partial{stroke:var(--eci-lime)}.gauge .d-seg.gap{stroke:var(--bad)}.gauge .d-seg.na{stroke:var(--eci-mauve)}
+.key{list-style:none;margin:4px 0 0;padding:0;font-size:.85rem}.key li{display:flex;align-items:center;gap:6px}
+.key i,.stackkey i{display:inline-block;width:10px;height:10px;border-radius:3px}.key i.ok,.stack i.ok,.stackkey i.ok{background:var(--ok)}.key i.partial,.stack i.partial,.stackkey i.partial{background:var(--eci-lime)}.key i.gap,.stack i.gap,.stackkey i.gap{background:var(--bad)}.key i.na,.stack i.na,.stackkey i.na{background:var(--eci-mauve)}
+.trow{display:grid;grid-template-columns:minmax(110px,32%) 1fr 44px;gap:8px;align-items:center;margin:7px 0;font-size:.85rem}.tpct{text-align:right}
+.stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)}.stack i{display:block;height:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.chip{padding:2px 10px;border-radius:12px;font-size:.8rem}.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.gap{background:var(--bad-bg);color:var(--bad)}.chip.partial{background:var(--warn-bg);color:var(--warn)}
+.prio{padding:8px 0;border-bottom:1px solid var(--line)}
