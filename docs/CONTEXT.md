@@ -115,3 +115,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Azure store reads retry (job status poll raced the job's rewrite and returned a transient 500 'Unexpected error'). Image 0.67.
 
 - Toolkit 2.15: role group members now come from the Get-RoleGroup member list (Get-RoleGroupMember only called for groups that have members, and falls back to the listed names). The member cmdlet returned nothing app-only and took ~3.5 min across 85 groups. Image 0.68. Verify on next K2EM collection.
+
+- **Demo instance (planned).** Separate Ignite demo environment with 10 fictitious tenants, mixed alignment levels and seeded back-dated runs; see docs/PLAN-DEMO.md. Docs (overview, technical design, platform READMEs, PLAN-PLATFORM status) refreshed 13 Nov 2026; rebuild the HTML with node tools/app-docs/build.js.

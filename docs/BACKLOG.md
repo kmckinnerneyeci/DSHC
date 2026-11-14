@@ -27,3 +27,6 @@
 
 ## Docs
 11. Fold ELLA IQ updates into the playbook/operating model with the document owner.
+
+## Ignite demo (next week)
+- Build the demo seeder, demo mode and a separate demo environment per docs/PLAN-DEMO.md.
