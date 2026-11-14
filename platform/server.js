@@ -41,7 +41,7 @@ const MAX_BODY = 100 * 1024 * 1024;
 const PUBLIC = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
-function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0, hosted = process.env.PLATFORM_HOSTED === '1', allowedHosts = (process.env.PLATFORM_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), allowedGroup = process.env.PLATFORM_ALLOWED_GROUP || '', viewerGroup = process.env.PLATFORM_VIEWER_GROUP || '' }) {
+function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port = 0, hosted = process.env.PLATFORM_HOSTED === '1', allowedHosts = (process.env.PLATFORM_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean), allowedGroup = process.env.PLATFORM_ALLOWED_GROUP || '', viewerGroup = process.env.PLATFORM_VIEWER_GROUP || '', demo = process.env.PLATFORM_DEMO === '1' }) {
   const store = createStore(dataDir);
   const runner = new Runner(store);
 
@@ -116,7 +116,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
   async function route(req, res, url) {
     const m = (re) => url.pathname.match(re);
     let r;
-    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted, role: req.role || 'consultant' });
+    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted, demo, role: req.role || 'consultant' });
     if (req.method === 'GET' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.getRecipients() });
     if (req.method === 'PUT' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.setRecipients((await body(req)).recipients) });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
@@ -304,16 +304,16 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const host = (req.headers.host || '').split(':')[0].toLowerCase();
       const isLocal = host === '127.0.0.1' || host === 'localhost';
       if (!isLocal && !(hosted && allowedHosts.includes(host))) return send(res, 403, { error: 'Forbidden host.' });
-      let role = 'consultant';
-      if (hosted && !isLocal) { const a = hostedAuth(req, allowedGroup, viewerGroup); if (a.status) return send(res, a.status, { error: a.error }); role = a.role; }
+      let role = demo ? 'viewer' : 'consultant';
+      if (hosted && !isLocal && !demo) { const a = hostedAuth(req, allowedGroup, viewerGroup); if (a.status) return send(res, a.status, { error: a.error }); role = a.role; }
       const url = new URL(req.url, 'http://127.0.0.1');
-      if (role === 'viewer' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/onboard/')) && !viewerAllowed(req, url.pathname)) return send(res, 403, { error: 'Read-only access.' });
+      if (role === 'viewer' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/onboard/')) && !viewerAllowed(req, url.pathname, demo)) return send(res, 403, { error: 'Read-only access.' });
       req.role = role;
       if (url.pathname.startsWith('/api/')) {
         const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
-        if (!(hosted && !isLocal) && (given.length !== want.length || !crypto.timingSafeEqual(given, want))) return send(res, 401, { error: 'Missing or invalid token.' });
+        if (!(hosted && !isLocal) && !demo && (given.length !== want.length || !crypto.timingSafeEqual(given, want))) return send(res, 401, { error: 'Missing or invalid token.' });
         return await route(req, res, url);
       }
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
@@ -361,7 +361,7 @@ const VIEWER_GET = [
   /^\/api\/customers\/[a-z0-9-]+\/(licensing|assessment|labels|findings)$/,
   /^\/api\/customers\/[a-z0-9-]+\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx))$/,
 ];
-const viewerAllowed = (req, pathname) => (req.method === 'GET' && VIEWER_GET.some((re) => re.test(pathname))) || (req.method === 'POST' && pathname === '/api/customer-requests');
+const viewerAllowed = (req, pathname, demo) => (req.method === 'GET' && VIEWER_GET.some((re) => re.test(pathname))) || (!demo && req.method === 'POST' && pathname === '/api/customer-requests');
 
 // The public sign-in metadata for a domain names its tenant, so the account team only needs the domain.
 async function resolveTenantId(domain) {
@@ -401,5 +401,6 @@ if (require.main === module) {
   const a = process.argv.slice(2);
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
   const app = create({ dataDir: opt('--data', process.env.PURVIEW_PLATFORM_DATA || path.join(os.homedir(), 'PurviewPlatformData')), port: Number(opt('--port', process.env.PORT || 8780)) });
-  app.listen().then((p) => console.log(process.env.PLATFORM_HOSTED === '1' ? `Purview platform (hosted) on port ${p}` : `Purview platform: http://127.0.0.1:${p}/#token=${app.token}`));
+  const demoSeed = process.env.PLATFORM_DEMO === '1' ? require('../tools/demo/seed').seed(app.store, { reset: process.env.PLATFORM_DEMO_RESEED === '1', log: console.log }) : Promise.resolve();
+  demoSeed.then(() => app.listen()).then((p) => console.log(process.env.PLATFORM_HOSTED === '1' ? `Purview platform (hosted) on port ${p}` : `Purview platform: http://127.0.0.1:${p}/#token=${app.token}`));
 }

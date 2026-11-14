@@ -29,17 +29,16 @@ const STEPS = [
   ['Portfolio overview', 'Every customer with a baseline: starting score, current score, open High, Medium and Low findings, items resolved and trend.', 'This is the account team\u2019s view of progress across the book of business.', 'Compare an advanced tenant with an early one, then open one.', 'One place to see who is ready for AI and who needs help.'],
   ['Overview', 'Tenant details, data collected by area and freshness (current, partial, stale, failed, not assessed), tier and consent status.', 'Missing means not assessed, never \u201cfine\u201d.', 'Point out a stale area and the partial run.', 'Trust in the result: you can see how complete the evidence is.'],
   ['Baseline assessment', 'The customer\u2019s baseline tier and each check rated aligned, improve or gap, grouped by area, with reasoning and the Microsoft capability behind it. This is the default view for the account team.', 'Tiers set expectations; the Welcome page shows the levels table.', 'Open a gap and read the reasoning and reference.', 'A plain-language target and a measurable gap, backed by documentation.'],
-  ['Findings and trend', 'Every finding with severity and status, the change since the last point and since baseline, and the score trend.', 'Points are saved automatically after each collection; no manual step.', 'Show a tenant with a regression and one with steady improvement.', 'Progress is evidence, not opinion. Resolved items show the return on the work done.'],
+  ['Findings and trend', 'Every finding with severity and status, the change since the last point and since baseline, and the score trend.', 'Points are saved automatically as new reviews are completed.', 'Show a tenant with a regression and one with steady improvement.', 'Progress is evidence, not opinion. Resolved items show the return on the work done.'],
   ['Reports', 'The Environment Review export (HTML and Word), the label help page and the baseline report.', 'Deliverable-grade output with findings, recommendations and supporting reasoning.', 'Open the Environment Review and the label help page.', 'Customer-ready documents with no rework.'],
   ['Licensing', 'Licences held and assigned against the configuration found, for example encryption configured but users not licensed. No pricing.', 'Licensing is per user, so coverage is checked per user.', 'Open a tenant with a licensing gap.', 'Closes licensing gaps before they become compliance or AI rollout problems.'],
-  ['Account team view', 'The read-only experience: Welcome page, baseline levels, assessments, findings and reports.', 'Flip with the sidebar switch. Nothing here can change a tenant.', 'Request a new customer: the form asks for all details and the customer appears with an approval pending page until the first collection is run in the admin view.', 'Account managers get visibility and can start engagements safely.'],
-  ['How collection works', 'Talk track only; collection is disabled in the demo.', 'The customer\u2019s Global Administrator approves the ECI Purview Collector once and assigns three read roles (Global Reader, Compliance Administrator, Security Reader). Collections then run unattended in about 15 minutes and every call is a read. Areas the collector cannot read are requested from a customer administrator with a request pack.', 'None.', 'Read-only, repeatable and low effort for the customer.'],
+  ['Welcome page and baseline levels', 'The Welcome page explains how to read the portfolio and shows the baseline levels table (foundation, standard, advanced).', 'The whole demo is the read-only account team view. Nothing here can change a tenant.', 'Open the levels table and relate it to two tenants at different levels.', 'Account managers get visibility and a shared language for the target.'],
 ];
 
 const PATHS = {
   'Executive (10 min)': ['Portfolio overview', 'One advanced and one early tenant', 'Findings and trend', 'A report'],
   'Security or compliance lead (20 min)': ['Portfolio overview', 'Baseline assessment', 'Areas table, with the AI readiness lens', 'A findings deep dive', 'Licensing'],
-  'Account team (10 min)': ['Flip to the account team view', 'Welcome levels table', 'Baseline assessment', 'Request a customer'],
+  'Account team (10 min)': ['Welcome page and levels table', 'Portfolio overview', 'Baseline assessment', 'Findings and trend'],
 };
 
 const CLOSE = [
@@ -49,7 +48,7 @@ const CLOSE = [
   'Microsoft capability, Microsoft charges apply (per-user licensing, plus pay-as-you-go where noted).',
 ];
 
-const CHECK = ['Open the demo URL and confirm ten customers on the portfolio page.', 'Confirm the Demo data badge is visible and the sidebar switch flips to the account team view.', 'Have the local fallback running on the laptop.'];
+const CHECK = ['Open the demo URL and confirm ten customers on the portfolio page.', 'Confirm the demo banner shows in the sidebar and there is no admin switch or customer button.', 'Have the local fallback running on the laptop.'];
 
 const TABS = ['Start here', 'Walkthrough', 'Areas', 'By audience', 'Close and checklist'];
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');

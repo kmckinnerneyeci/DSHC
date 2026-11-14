@@ -9,6 +9,9 @@ param allowedGroupId string = ''
 param viewerGroupId string = ''
 param collectorAppId string = ''
 
+@description('Demo instance: seeded fictitious data, read-only account team view, no sign-in, no collection job.')
+param demo bool = false
+
 @description('Entra app registration (client) ID used for Container Apps sign-in. Empty leaves authentication off. The client secret is read from the Key Vault secret auth-client-secret, which must exist before deploying.')
 param authClientId string = ''
 
@@ -157,10 +160,17 @@ var collectorSecrets = [
   { name: 'collector-pfx', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx', identity: identity.id }
   { name: 'collector-pfx-password', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx-password', identity: identity.id }
 ]
+var collectorEnv = [
+  { name: 'PLATFORM_COLLECTOR_APP_ID', value: collectorAppId }
+  { name: 'PLATFORM_COLLECTOR_PFX_B64', secretRef: 'collector-pfx' }
+  { name: 'PLATFORM_COLLECTOR_PFX_PASSWORD', secretRef: 'collector-pfx-password' }
+  { name: 'PLATFORM_JOB_RG', value: resourceGroup().name }
+  { name: 'PLATFORM_JOB_NAME', value: jobName }
+]
 var jobName = 'caj-purview-collect-${environmentName}'
 
 // One execution per collection run, so several customers can be collected at once. Started and stopped by the web app.
-resource collectJob 'Microsoft.App/jobs@2024-03-01' = {
+resource collectJob 'Microsoft.App/jobs@2024-03-01' = if (!demo) {
   name: jobName
   location: location
   tags: tags
@@ -204,7 +214,7 @@ resource collectJob 'Microsoft.App/jobs@2024-03-01' = {
   }
 }
 
-resource jobsRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+resource jobsRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!demo) {
   name: guid(collectJob.id, identity.id, roleJobsOperator)
   scope: collectJob
   properties: {
@@ -234,10 +244,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
       }
-      secrets: concat(empty(authClientId) ? [] : [ { name: 'auth-client-secret', keyVaultUrl: '${vault.properties.vaultUri}secrets/auth-client-secret', identity: identity.id } ], [
-        { name: 'collector-pfx', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx', identity: identity.id }
-        { name: 'collector-pfx-password', keyVaultUrl: '${vault.properties.vaultUri}secrets/collector-pfx-password', identity: identity.id }
-      ])
+      secrets: concat(empty(authClientId) ? [] : [ { name: 'auth-client-secret', keyVaultUrl: '${vault.properties.vaultUri}secrets/auth-client-secret', identity: identity.id } ], demo ? [] : collectorSecrets)
       registries: [
         { server: registry.properties.loginServer, identity: identity.id }
       ]
@@ -248,24 +255,19 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'platform'
           image: appImage
           resources: { cpu: json('1.0'), memory: '2Gi' }
-          env: [
+          env: concat(demo ? [ { name: 'PLATFORM_DEMO', value: '1' } ] : collectorEnv, [
             { name: 'PLATFORM_BACKEND', value: 'azure' }
             { name: 'PLATFORM_HOSTED', value: '1' }
             { name: 'PLATFORM_ALLOWED_HOSTS', value: '${appName}.${env.properties.defaultDomain},${appName}.internal.${env.properties.defaultDomain}' }
             { name: 'PLATFORM_ALLOWED_GROUP', value: allowedGroupId }
             { name: 'PLATFORM_VIEWER_GROUP', value: viewerGroupId }
-            { name: 'PLATFORM_COLLECTOR_APP_ID', value: collectorAppId }
-            { name: 'PLATFORM_COLLECTOR_PFX_B64', secretRef: 'collector-pfx' }
-            { name: 'PLATFORM_COLLECTOR_PFX_PASSWORD', secretRef: 'collector-pfx-password' }
             { name: 'PLATFORM_PUBLIC_URL', value: 'https://${appName}.${env.properties.defaultDomain}' }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
             { name: 'AZURE_STORAGE_CONTAINER', value: dataContainer.name }
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'AZURE_SUBSCRIPTION_ID', value: subscription().subscriptionId }
-            { name: 'PLATFORM_JOB_RG', value: resourceGroup().name }
-            { name: 'PLATFORM_JOB_NAME', value: collectJob.name }
             { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
-          ]
+          ])
         }
       ]
       scale: { minReplicas: 1, maxReplicas: 1 }

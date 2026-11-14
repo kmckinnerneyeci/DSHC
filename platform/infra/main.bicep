@@ -20,6 +20,8 @@ param allowedGroupId string = ''
 @description('Entra group object ID for the read-only account team view (assessment, findings, reports, licensing). Empty disables it.')
 param viewerGroupId string = ''
 param collectorAppId string = ''
+@description('Deploy the demo instance (seeded fictitious data, account team view, no sign-in, no collection).')
+param demo bool = false
 
 @description('Entra app registration (client) ID for sign-in. Empty leaves authentication off.')
 param authClientId string = ''
@@ -49,6 +51,7 @@ module platform 'resources.bicep' = {
     allowedGroupId: allowedGroupId
     viewerGroupId: viewerGroupId
     collectorAppId: collectorAppId
+    demo: demo
     authClientId: authClientId
     tags: tags
   }

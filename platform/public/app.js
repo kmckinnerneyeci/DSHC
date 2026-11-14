@@ -29,7 +29,7 @@
     const curId = custHref ? custHref.replace('#/c/', '') : null;
     n.append(h('a', { href: '#/', class: active === 'home' ? 'active' : '' }, ROLE === 'viewer' ? 'Welcome' : 'Overview'));
     n.append(h('div', { class: 'sep' }, 'Customers'));
-    n.append(h('a', { href: ROLE === 'viewer' ? '#/request' : '#/new', class: 'addcust' + (active === 'new' || active === 'request' ? ' active' : '') }, ROLE === 'viewer' ? '+ Customer request' : '+ Customer'));
+    if (!DEMO) n.append(h('a', { href: ROLE === 'viewer' ? '#/request' : '#/new', class: 'addcust' + (active === 'new' || active === 'request' ? ' active' : '') }, ROLE === 'viewer' ? '+ Customer request' : '+ Customer'));
     const list = CUSTS.slice();
     if (curId && !list.some((c) => c.id === curId)) list.push({ id: curId, name: cust });
     list.sort((a, b) => a.name.localeCompare(b.name));
@@ -188,13 +188,13 @@
         item('Findings and trend', 'The gaps that matter, in priority order, with recommendations and how the alignment score has moved over time.'),
         item('Reports', 'Ready-to-share executive and detailed reports (web and Word), plus the sensitivity label catalog.'),
         item('Licensing', 'Which Purview capabilities the customer\'s licenses cover, and where a gap is a licensing question rather than a configuration one.'),
-        item('Customer request', 'Add a new customer with the + Customer request button at the top of the menu. The customer shows as approval pending until ECI has run the first collection, and an email opens to the ECI Purview team.')),
+        ...(DEMO ? [] : [item('Customer request', 'Add a new customer with the + Customer request button at the top of the menu. The customer shows as approval pending until ECI has run the first collection, and an email opens to the ECI Purview team.')])),
       h('h3', null, 'What you can do'),
       h('ul', null,
         h('li', null, 'Open a customer from the list on the left and start with its baseline assessment.'),
         h('li', null, 'Download the executive report to share in a customer conversation.'),
         h('li', null, 'Use the licensing view to spot where an upgrade or add-on would close a gap.'),
-        h('li', null, 'Ask your ECI Purview consultant to refresh data, run a new collection or change settings.')),
+        h('li', null, DEMO ? 'Every customer here is fictitious and the data is sample data, so explore freely.' : 'Ask your ECI Purview consultant to refresh data, run a new collection or change settings.')),
       h('h3', null, 'Baseline levels'),
       h('p', null, 'Each customer is assessed against one baseline level. Choose the level that fits the customer when you request them; ECI can change it later. Microsoft licensing charges apply per user, and some capabilities are billed through Azure pay-as-you-go.'),
       h('div', { class: 'tw' }, h('table', null,
@@ -257,6 +257,7 @@
 
   let ROLE = 'consultant';
   let REAL_ROLE = 'consultant';
+  let DEMO = false;
   const switchView = () => { const team = ROLE !== 'viewer'; localStorage.setItem('viewAs', team ? 'team' : 'admin'); ROLE = team ? 'viewer' : REAL_ROLE; const m = document.getElementById('meta'); if (m && m.textContent) m.textContent = team ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.'; location.hash = '#/'; route(); };
   const custNav = (id, active, name) => nav([[`#/c/${id}`, 'Overview', 'overview'], [`#/c/${id}/assessment`, 'Baseline assessment', 'assessment'], [`#/c/${id}/findings`, 'Findings and trend', 'findings'], [`#/c/${id}/reports`, 'Reports', 'reports'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/collect`, 'Access check and collection', 'collect'], [`#/c/${id}/imports`, 'Collection and imports', 'imports']]), [`#/c/${id}/licensing`, 'Licensing', 'licensing'], ...(ROLE === 'viewer' ? [] : [[`#/c/${id}/settings`, 'Settings', 'settings']])], active, name, `#/c/${id}`);
 
@@ -268,7 +269,7 @@
     const cards = areas.map((a) => h('details', { class: `card area ${a.state}`, open: a.state === 'missing' || a.state === 'failed' ? '' : null },
       h('summary', null, h('b', null, a.label), ' ', pill(a.state), a.state === 'missing' ? null : h('span', { class: 'muted small' }, ` ${a.ok} of ${a.total} data sets`)),
       h('div', { class: 'small muted' }, a.lastCollected ? `Collected ${when(a.lastCollected)}` : null),
-      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}. `, h('a', { href: `#/c/${id}/collect/requests` }, 'Create the package for this role')) : null,
+      a.state === 'missing' ? h('div', { class: 'small muted' }, `Not collected. Needs: ${a.needs}.`, ROLE === 'viewer' ? null : h('a', { href: `#/c/${id}/collect/requests` }, ' Create the package for this role')) : null,
       a.gaps && a.gaps.length ? h('ul', null, a.gaps.map((g) => h('li', null, `${g.name}: ${g.reason || g.status}`))) : null));
     setView(h('h2', null, c.name),
       h('div', { class: 'kv' }, h('div', null, h('span', null, 'Tenant ID'), c.tenantId), h('div', null, h('span', null, 'SharePoint admin URL'), c.spoAdminUrl || 'not set'), h('div', null, h('span', null, 'Baseline'), c.baseline ? when(c.baseline.setAt) : 'not set')),
@@ -695,9 +696,12 @@
     } catch (e) { fail(e); }
   }
   addEventListener('hashchange', route);
-  api('GET', '/api/config').then(({ hosted, role }) => {
+  api('GET', '/api/config').then(({ hosted, role, demo }) => {
+    DEMO = Boolean(demo);
+    if (DEMO) document.title = 'ECI Purview review (demo)';
     if (role) { REAL_ROLE = role; ROLE = role === 'consultant' && localStorage.getItem('viewAs') === 'team' ? 'viewer' : role; }
     const m = document.getElementById('meta');
-    if (m && hosted) m.textContent = ROLE === 'viewer' ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.';
+    if (m && DEMO) m.textContent = 'Demo: fictitious customers and sample data. Read-only.';
+    else if (m && hosted) m.textContent = ROLE === 'viewer' ? 'Account team view: read-only.' : 'Shared with signed-in ECI consultants.';
   }).catch(() => {}).then(route);
 })();

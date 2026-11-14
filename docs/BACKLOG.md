@@ -29,4 +29,4 @@
 11. Fold ELLA IQ updates into the playbook/operating model with the document owner.
 
 ## Ignite demo (next week)
-- Build the demo seeder, demo mode and a separate demo environment per docs/PLAN-DEMO.md.
+- Demo is built and deployed (docs/PLAN-DEMO.md). Before Ignite: reseed (PLATFORM_DEMO_RESEED=1), rehearse with the demo guide, and test the local fallback.

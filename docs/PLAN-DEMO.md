@@ -3,11 +3,11 @@
 Goal: a separate, self-contained copy of the platform for demonstrations at Ignite. It shows the full customer story (portfolio, baseline assessment, findings, trend, reports) on fictitious tenants. It never touches a real tenant and holds no real data.
 
 ## Decisions (confirmed by the user)
-- Access: Azure instance, open link without sign-in (no Entra auth on the demo). It is the admin (consultant) experience, and the existing preview switch flips it to the account team view. Safe because it holds only synthetic data and collection is disabled.
+- Access: Azure instance, open link without sign-in. **Account team (read-only viewer) view only**: no admin view, no collection or onboarding UI, no + Customer, no customer requests. Safe because it holds only synthetic data.
 - Hosting: separate Azure resource group (`environmentName = demo`) in the Brownbear subscription, same image, own storage account, no collector or Key Vault certificate. Local run (`node platform/server.js --data <demo folder>`) stays as the conference Wi-Fi fallback.
 
 ## Design
-1. **Demo mode** (`PLATFORM_DEMO=1`). On start, if the data store has no customers, the app seeds the demo data. Collection, tenant onboarding, request packs and customer removal are disabled and hidden, with a "Demo data" badge in the sidebar. The consultant role is always available; the account team view still works through the existing preview switch. A reset action (admin) clears and reseeds.
+1. **Demo mode** (`PLATFORM_DEMO=1`). The server forces the viewer role, skips sign-in and blocks every write, including customer requests. On start, if the store has no customers, it seeds the demo data (`PLATFORM_DEMO_RESEED=1` clears and reseeds). The UI hides customer and request buttons and collection hints, and shows a demo line in the sidebar.
 2. **Seeder** (`tools/demo/seed.js`, stdlib only, deterministic PRNG so every environment looks the same). It writes through the real store and the real assessment pipeline, so the demo exercises production code, not mocked screens.
 3. **Ten fictitious tenants** using Microsoft's standard fictitious company names (for example Contoso, Fabrikam, Adatum, Northwind Traders, Tailwind Traders, Woodgrove Bank, Proseware, Litware, Wide World Importers, Margie's Travel), each with a GUID tenant ID, `onmicrosoft.com` primary domain and a Microsoft-style tenant label. No names of real customers.
 4. **Alignment spread.** Each tenant has a target maturity and a story:
@@ -30,7 +30,7 @@ Goal: a separate, self-contained copy of the platform for demonstrations at Igni
 2. Demo mode switches in the server and UI (badge, hide collection and onboarding, reset).
 3. Bicep parameterisation for a second environment (`demo`), its own Entra app registration redirect and group.
 4. Deploy, rehearse the walkthrough, local fallback package (zip of the data folder plus a start script).
-5. Short demo script: portfolio overview, open a mature and an early tenant, baseline assessment, findings and trend, Environment Review export, account team view and the request flow.
+5. Short demo script: Welcome levels table, portfolio overview, open a mature and an early tenant, baseline assessment, findings and trend, Environment Review export.
 
 ## Timeline
 Ignite is next week: steps 1 and 2 first (usable locally), then 3 and 4.
@@ -41,3 +41,7 @@ docs/DEMO-GUIDE.md is the presenter walkthrough (areas, AI readiness and data se
 
 The guide is also built as interactive HTML (docs/deliverables/ECI-Purview-Review-Demo-Guide.html, source 	ools/app-docs/demo.js, rebuilt by 
 ode tools/app-docs/build.js). Keep it and the markdown in step.
+
+
+## Status (13 Nov 2026)
+Built and deployed: image 0.69 in its own resource group `rg-purview-platform-demo` (deploy with `platform/infra/demo.bicepparam`, `demo=true` skips the job and collector secrets). URL: https://ca-purview-platform-demo.salmoncliff-2292f693.eastus.azurecontainerapps.io. Seeded data is relative to the seed date and goes stale after 30 days: reseed shortly before Ignite (set `PLATFORM_DEMO_RESEED=1` and restart, then remove it). Local fallback: `PLATFORM_DEMO=1 PLATFORM_HOSTED=1 node platform/server.js --data <folder>`.

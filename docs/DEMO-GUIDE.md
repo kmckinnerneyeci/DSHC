@@ -21,7 +21,7 @@ Copilot and AI agents surface whatever a user can already reach. Oversharing, un
 - **Value:** one place to see who is ready for AI and who needs help.
 
 ### 2. Overview (per customer)
-- **Shows:** tenant details, data collected by area and freshness (current, partial, stale, failed, not assessed), tier and consent status.
+- **Shows:** tenant details, data by area and freshness (current, partial, stale, failed, not assessed), tier and consent status.
 - **Say:** missing means not assessed, never "fine".
 - **Value:** trust in the result: you can see how complete the evidence is.
 
@@ -47,7 +47,7 @@ Copilot and AI agents surface whatever a user can already reach. Oversharing, un
 
 ### 5. Findings and trend
 - **Shows:** every finding with severity, status, change since the last point and since baseline, plus the score trend over time.
-- **Say:** points are saved automatically after each collection; no manual step.
+- **Say:** points are saved automatically as new reviews are completed.
 - **Demo:** a tenant with a regression and one with steady improvement.
 - **Value:** progress is evidence, not opinion. Resolved items show return on the work done.
 
@@ -59,26 +59,23 @@ Copilot and AI agents surface whatever a user can already reach. Oversharing, un
 - **Shows:** licences held and assigned against the configuration found (for example encryption configured but users not licensed). No pricing.
 - **Value:** closes licensing gaps before they become compliance or AI rollout problems.
 
-### 8. Account team view (flip with the sidebar switch)
-- **Shows:** the read-only experience: Welcome page, baseline levels, assessments, findings, reports.
-- **Demo:** request a new customer: the form asks for all details, the customer appears with an approval pending page until the first collection is run in the admin view.
-- **Value:** account managers get visibility and can start engagements without changing anything in a tenant.
-
-### 9. How collection works (talk track; disabled in the demo)
-Read-only by design. The customer's Global Administrator approves the ECI Purview Collector once and assigns three read roles (Global Reader, Compliance Administrator, Security Reader). Collections then run unattended in about 15 minutes and every call is a read. Areas the collector cannot read are requested from a customer administrator with a request pack.
+### 8. Welcome page and baseline levels
+- **Shows:** how to read the portfolio and the baseline levels table (foundation, standard, advanced).
+- **Say:** the whole demo is the read-only account team view; nothing here can change a tenant.
+- **Value:** account managers get visibility and a shared language for the target.
 
 ## Suggested path by audience
 - **Executive (10 min):** portfolio, one advanced and one early tenant, trend, report.
 - **Security or compliance lead (20 min):** add the areas table, a findings deep dive and licensing.
-- **Account team (10 min):** account team view, Welcome levels, customer request.
+- **Account team (10 min):** Welcome levels table, portfolio, baseline assessment, findings and trend.
 
 ## Key messages to close
 - Measured against a repeatable baseline, not opinion.
-- Read-only and unattended; nothing changes in the customer's tenant.
+- Read-only; nothing changes in the customer's tenant.
 - Progress is tracked and provable, which is what AI readiness needs.
 - Microsoft capability, Microsoft charges apply (per-user licensing and pay-as-you-go where noted).
 
 ## Pre-demo checklist
 - Open the demo URL and confirm ten customers on the portfolio page.
-- Confirm the Demo data badge is visible and the sidebar switch flips to the account team view.
+- Confirm the demo banner shows in the sidebar and there is no admin switch or customer button.
 - Have the local fallback running on the laptop.
