@@ -565,6 +565,15 @@
     if (!o.configured) body.push(h('p', { class: 'muted' }, 'Tenant connection is not set up on this server yet (collector app ID and public URL are not configured).'));
     else {
       body.push(h('p', null, 'Connect the customer tenant once so collection runs without repeated sign-ins. The customer Global Administrator approves read-only access, then runs a short script that gives the ECI collector app read-only roles. Nothing in the customer tenant is changed except that role assignment, and the customer can revoke it at any time.'));
+      if (!o.consent) body.push(h('div', { class: 'card' }, h('h3', null, 'Before the first collection: get the customer\'s consent'),
+        h('p', null, 'This customer has no data yet and has not approved access. Agree the following with the customer before sending the link:'),
+        h('ul', null,
+          h('li', null, 'Who: the customer Global Administrator (or Privileged Role Administrator) must approve and run the script. Confirm who that is and book a time with them.'),
+          h('li', null, 'What is read: configuration only - labels, DLP, retention, sharing and access settings, and audit and activity summaries. No file or mail content is read, and no setting is changed.'),
+          h('li', null, 'What is granted: the read-only roles listed below, assigned to the ECI collector app. Access can be removed at any time by deleting the role assignments or the enterprise application.'),
+          h('li', null, 'What is stored: the exports are kept in the ECI platform for this customer only, are visible to the ECI account team, and are deleted when the customer is removed.'),
+          h('li', null, 'Get written confirmation (email is enough) that the customer agrees to the review before you send the consent link.'),
+          h('li', null, 'Also collect the customer SharePoint admin URL (Settings) so SharePoint settings can be collected.'))));
       body.push(h('ol', null,
         h('li', null, 'Send or open this consent link as the customer Global Administrator: ', h('a', { href: o.consentUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Approve read-only access'), o.consent ? h('b', null, ` Approved ${when(o.consent.consentedAt)}.`) : null),
         h('li', null, `Run this once as the customer Global Administrator (grants: ${o.roles.join(', ')}):`,
@@ -575,7 +584,7 @@
           } }, 'Copy script')),
           h('pre', { class: 'log', tabindex: '0' }, o.roleScript))));
     }
-    return h('details', { class: 'card', open: err ? '' : null }, h('summary', null, h('b', null, 'Connect tenant (no repeated sign-ins)'), o.consent ? ' - consent recorded' : ''), ...body);
+    return h('details', { class: 'card', open: (err || !o.consent) ? '' : null }, h('summary', null, h('b', null, 'Connect tenant (no repeated sign-ins)'), o.consent ? ' - consent recorded' : ''), ...body);
   }
   async function collect(id, openRequests) {
     clearInterval(poll);
