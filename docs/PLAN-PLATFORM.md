@@ -113,3 +113,8 @@ Decided 11 Nov 2026: `platform/` is the base. Phase 1 is done for storage (async
 
 - **Toolkit 2.2 (hosted Purview sign-in):** `Connect-IPPSSession` has no `-Device` switch, so in DeviceCode mode `Get-ReviewDeviceCodeToken` (Common module) gets a delegated token for the compliance resource via the device-code flow and passes it with `-AccessToken`. Verified live locally (labels and DLP policies read). Hosted image 0.5 deployed. Open: re-run collection in the hosted app; `Get-OrganizationConfig`/`Get-OMEConfiguration` still return a Microsoft server-side error (tenant-side, unresolved).
 
+
+
+## Status (13 Nov 2026)
+
+Live in the POC (image 0.68, toolkit 2.15): hosted app-only collection as Container Apps Job executions with durable job records, tenant onboarding (consent link and tenant-pinned role script), account team read-only role and customer-request flow, portfolio overview, partial-run status, label help page. First real customer collection (K2EM) succeeded; role group members now read from the group listing (verify next run). Supersedes the earlier device-code and in-process runner notes above. Open: move the collector app to ECI's tenant, security-filter role-group steps, audit trail, CI, certificate rotation before Nov 2027.

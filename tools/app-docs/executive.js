@@ -17,7 +17,7 @@ const AREAS = [
 ];
 
 const STEPS = [
-  ['Collect', 'Read the tenant configuration, read-only.', 'A consultant, or the customer\u2019s own administrator, runs a read-only collection. It only reads settings; it never changes anything in the customer\u2019s Microsoft 365. When the consultant lacks a role, the app builds a ready-to-run request pack for the person who has it.'],
+  ['Collect', 'Read the tenant configuration, read-only.', 'The customer\u2019s administrator approves the ECI collector once and the app then reads the configuration with no one signing in. It only reads settings; it never changes anything in the customer\u2019s Microsoft 365. A full collection takes about 15 minutes and runs in the background. Where an area cannot be read this way, the app builds a ready-to-run request pack for the person who has the role.'],
   ['Combine', 'One stored picture per customer.', 'Each piece of collected data is stored with its date. The newest good data wins, a failed re-run never erases good data, and anything that was not collected is shown as \u201cnot assessed\u201d rather than guessed.'],
   ['Assess', 'Compare against the ECI baseline.', 'About 50 checks compare what exists with what ECI recommends for the customer\u2019s target level. Each result is Aligned, Partly or Gap, and the customer is placed on a five-stage maturity ladder.'],
   ['Report', 'Plain-language reports.', 'Every gap is written as the problem, why it matters, where to fix it and the Microsoft reference. The same High, Medium and Low findings drive an Executive report, an Environment Review and a label and DLP catalogue.'],
@@ -58,6 +58,10 @@ ${flow}
   const t1 = `<section><h2>How it works</h2><p class="lead">Five steps. Select a step for detail.</p>
 <div class="steps" id="steps">${STEPS.map((s, i) => `<button class="step" data-step="${i}" aria-pressed="${i === 0}"><h3>${s[0]}</h3><p>${s[1]}</p></button>`).join('')}</div>
 <div class="stepdetail" id="stepdetail">${STEPS[0][2]}</div>
+<h3>Connecting a customer tenant</h3>
+<p>Each customer is connected once. The app produces an approval link and a short, copy-ready script for the customer\u2019s Global Administrator. The script signs in to that customer\u2019s tenant only, confirms it is the right one, and gives the ECI collector three read-only roles (Global Reader, Compliance Administrator and Security Reader). The collector cannot change configuration. After that, collections run on demand without further sign-in, and a run that finishes with skipped or failed items is shown as \u201ccompleted with gaps\u201d, never as a clean pass.</p>
+<h3>Requesting a new customer (account team)</h3>
+<p>Account team members request a customer from the app by entering the customer\u2019s details and tenant. The customer appears with an approval pending page and a notification email is prepared for the review team. It becomes viewable once a collection has run.</p>
 <h3>When the consultant does not hold every role</h3>
 <p>Different parts of Purview need different administrator roles. Rather than blocking the review, the app checks what the signed-in person can read, collects that, and prepares a <b>request pack</b> for the rest: a small read-only package with copy-and-paste instructions for the administrator who holds the role. The results come back as a file and are imported into the same customer record.</p></section>`;
 
@@ -77,18 +81,20 @@ ${flow}
 <div class="card rule blue"><h3>Findings and trend</h3><p>Every finding with a stable reference, its priority, and what changed since the last review and since the agreed baseline.</p></div>
 <div class="card rule"><h3>Licensing review</h3><p>Purchased versus assigned licences and whether the configuration found matches what is licensed, per user.</p></div>
 <div class="card rule lime"><h3>Request packs</h3><p>Read-only packages for administrators who hold roles the consultant does not.</p></div>
+<div class="card rule mauve"><h3>Portfolio overview</h3><p>All customers with a baseline in one view: alignment score then and now, open findings by priority, and what has been resolved.</p></div>
+<div class="card rule blue"><h3>Account team view</h3><p>A read-only view for the account team: it opens on each customer\u2019s baseline assessment, with findings, reports and licensing, plus a welcome page that explains the baseline levels and how to request a customer.</p></div>
 </div>
 <div class="note"><b>Consistent by design.</b> The Executive report and the Environment Review use the same High, Medium and Low findings, so the two never disagree.</div></section>`;
 
   const t4 = `<section><h2>Safety and licensing</h2>
 <div class="cols"><div class="card rule"><h3>Read-only against customer tenants</h3><ul><li>Collection only reads configuration. Only a fixed list of read commands is permitted; anything else is blocked.</li><li>Request packs are read-only and can pseudonymise user names, with the lookup kept on the administrator\u2019s machine.</li><li>Collected data is stored in ECI\u2019s Azure subscription and never committed to source control.</li></ul></div>
-<div class="card rule lime"><h3>Controlled access</h3><ul><li>ECI consultants sign in with their Entra account; access is limited to a named group.</li><li>Secrets are held in Azure Key Vault.</li><li>Packages that contain secret-like values are rejected on import.</li></ul></div></div>
+<div class="card rule lime"><h3>Controlled access</h3><ul><li>ECI consultants sign in with their Entra account; access is limited to a named group.</li><li>The account team has a separate read-only group. Anything that collects, imports, changes settings or removes a customer is blocked for them by the server, not just hidden.</li><li>Collection uses a certificate held in Key Vault, not a person\u2019s credentials.</li><li>Secrets are held in Azure Key Vault.</li><li>Packages that contain secret-like values are rejected on import.</li></ul></div></div>
 <div class="card rule mauve"><h3>Licensing and cost</h3><p>Microsoft Purview capabilities are licensed per user by Microsoft, and some features are billed by Microsoft pay-as-you-go through Azure. The app shows, per user, which protection features a customer\u2019s licences cover, and flags where a recommendation needs a capability that is not yet licensed. The app does not include pricing; Microsoft charges apply.</p></div></section>`;
 
   const t5 = `<section><h2>Where it stands</h2>
-<div class="grid"><div class="card rule"><h3>Working today</h3><ul><li>Customer projects, imports, snapshot and trend</li><li>Tiered baseline assessment and findings</li><li>Executive report, Environment Review and catalogue in HTML and Word</li><li>Request packs, including a combined full-collection pack</li><li>Hosted in Azure as a proof of concept with Entra sign-in</li></ul></div>
-<div class="card rule lime"><h3>Next</h3><ul><li>A customer-friendly \u201cwhich label do I use\u201d help page</li><li>Separate \u201cdo now\u201d from \u201cneeds Compliance and Legal\u201d actions</li><li>Customer inputs and decisions captured in the app</li><li>Vertical packages for the Advanced level</li><li>Fleet view across customers</li></ul></div>
-<div class="card rule mauve"><h3>Planned hardening</h3><ul><li>Durable background jobs for collection</li><li>Audit trail of who did what</li><li>Automated build and release checks</li><li>Validation against more live tenants</li></ul></div></div>
+<div class="grid"><div class="card rule"><h3>Working today</h3><ul><li>Customer projects, imports, snapshot and trend</li><li>Tiered baseline assessment and findings</li><li>Executive report, Environment Review and catalogue in HTML and Word</li><li>Request packs, including a combined full-collection pack</li><li>Hosted in Azure with Entra sign-in; unattended read-only collection as a background job, proven on a first customer</li><li>Account team read-only view, customer requests and a portfolio overview</li><li>Employee-facing \u201cwhich label do I use\u201d help page</li></ul></div>
+<div class="card rule lime"><h3>Next</h3><ul><li>Move the collector to ECI\u2019s own tenant with publisher verification before wider customer use</li><li>Read Purview role group membership and compliance security filters unattended</li><li>Separate \u201cdo now\u201d from \u201cneeds Compliance and Legal\u201d actions</li><li>Vertical packages for the Advanced level</li></ul></div>
+<div class="card rule mauve"><h3>Planned hardening</h3><ul><li>Audit trail of who did what</li><li>Automated build and release checks</li><li>Certificate rotation before expiry</li><li>Validation against more live tenants</li></ul></div></div>
 <p>For the full architecture, see the companion <b>Technical design</b> document.</p></section>`;
 
   const body = [t0, t1, t2, t3, t4, t5].map((t, i) => `<div class="panel" id="t${i}"${i ? ' hidden' : ''}>${t}</div>`).join('');

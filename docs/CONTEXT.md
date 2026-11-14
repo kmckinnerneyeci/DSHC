@@ -113,3 +113,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Account team: opening a customer lands on Baseline assessment; Welcome shows the baseline levels table (same rows as the baseline report, from /api/tiers tierRows). Image 0.66.
 
 - Azure store reads retry (job status poll raced the job's rewrite and returned a transient 500 'Unexpected error'). Image 0.67.
+
+- Toolkit 2.15: role group members now come from the Get-RoleGroup member list (Get-RoleGroupMember only called for groups that have members, and falls back to the listed names). The member cmdlet returned nothing app-only and took ~3.5 min across 85 groups. Image 0.68. Verify on next K2EM collection.

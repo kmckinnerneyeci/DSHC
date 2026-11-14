@@ -1,4 +1,4 @@
-# ToolkitVersion: 2.14
+﻿# ToolkitVersion: 2.15
 <#
   Phase: Purview  -  Purview role groups and their members, compliance security filters.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-IPPSSession.
@@ -9,15 +9,19 @@ $roleGroups = @(Invoke-ReviewCollection -Area $area -Name 'PurviewRoleGroups' -C
 
 if ($roleGroups.Count -gt 0) {
     $memberRows = foreach ($rg in $roleGroups) {
+        # Get-RoleGroup already lists member names. Only call Get-RoleGroupMember for groups that have members
+        # (it is slow, and returns nothing for some app-only sessions); fall back to the listed names if it does.
+        $listed = @($rg.Members | Where-Object { $_ })
+        if ($listed.Count -eq 0) { continue }
         $members = $null
         $lastErr = ''
         foreach ($id in @("$($rg.Name)", "$($rg.Identity)", "$($rg.Guid)", "$($rg.ExchangeObjectId)") | Where-Object { $_ } | Select-Object -Unique) {
-            try { $members = @(Invoke-ReadOnlyCommand -Command 'Get-RoleGroupMember' -Parameters @{ Identity = $id }); break }
+            try { $members = @(Invoke-ReadOnlyCommand -Command 'Get-RoleGroupMember' -Parameters @{ Identity = $id }); if ($members.Count -gt 0) { break } }
             catch { $lastErr = $_.Exception.Message }
         }
-        if ($null -eq $members) {
-            Write-ReviewLog "Members of role group '$($rg.Name)' not readable: $lastErr" -Level Warning
-            continue
+        if (-not $members -or $members.Count -eq 0) {
+            if ($lastErr) { Write-ReviewLog "Members of role group '$($rg.Name)' read from the group listing (member cmdlet: $lastErr)" -Level Warning }
+            $members = @($listed | ForEach-Object { [pscustomobject]@{ Name = "$_"; DisplayName = "$_"; Identity = "$_"; RecipientTypeDetails = '' } })
         }
         foreach ($m in $members) {
             [pscustomobject]@{

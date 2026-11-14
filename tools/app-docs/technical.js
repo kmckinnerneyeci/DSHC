@@ -27,10 +27,10 @@ function build() {
       { id: 'eng', x: 30, y: 390, w: 165, h: 80, t: ['Customer engineer', 'Holds the admin role', 'Runs a request pack'] },
       { id: 'app', x: 300, y: 215, w: 230, h: 100, t: ['Container App', 'Node.js server + web app', 'Python report tools'], k: 'blue' },
       { id: 'acr', x: 270, y: 50, w: 200, h: 60, t: ['Container Registry', 'App image'] },
-      { id: 'stor', x: 510, y: 50, w: 195, h: 60, t: ['Blob Storage', 'Customer data'], k: 'lime' },
-      { id: 'kv', x: 560, y: 150, w: 145, h: 55, t: ['Key Vault', 'Secrets'], k: 'lime' },
+      { id: 'stor', x: 510, y: 50, w: 195, h: 60, t: ['Blob Storage', 'Customer data, job records'], k: 'lime' },
+      { id: 'kv', x: 560, y: 150, w: 145, h: 55, t: ['Key Vault', 'Secrets, collector cert'], k: 'lime' },
       { id: 'logs', x: 560, y: 335, w: 145, h: 60, t: ['Log Analytics', 'App Insights'], k: 'lime' },
-      { id: 'ps', x: 290, y: 400, w: 250, h: 70, t: ['PowerShell 7 + modules', 'Read-only collection'], k: 'teal' },
+      { id: 'ps', x: 290, y: 400, w: 250, h: 70, t: ['Container Apps Job', 'PowerShell 7, app-only, read-only'], k: 'teal' },
       { id: 'graph', x: 770, y: 80, w: 195, h: 70, t: ['Microsoft Graph', 'GET only'], k: 'teal' },
       { id: 'exo', x: 770, y: 215, w: 195, h: 70, t: ['Exchange Online', 'Get-* only'], k: 'teal' },
       { id: 'scc', x: 770, y: 350, w: 195, h: 70, t: ['Security and Compliance', 'Get-*, audit search'], k: 'teal' },
@@ -38,7 +38,7 @@ function build() {
     edges: [
       { a: 'cons', b: 'app', l: 'HTTPS', both: true }, { a: 'entra', b: 'app', l: 'sign-in' }, { a: 'acr', b: 'app', l: 'image pull' },
       { a: 'app', b: 'stor', l: 'blobs' }, { a: 'app', b: 'kv' }, { a: 'app', b: 'logs', d: true },
-      { a: 'app', b: 'ps', l: 'spawns' }, { a: 'ps', b: 'graph' }, { a: 'ps', b: 'exo' }, { a: 'ps', b: 'scc' },
+      { a: 'app', b: 'ps', l: 'starts job' }, { a: 'ps', b: 'graph' }, { a: 'ps', b: 'exo' }, { a: 'ps', b: 'scc' },
       { a: 'eng', b: 'cons', l: 'zip', d: true, both: true },
     ],
   });
@@ -156,17 +156,18 @@ function build() {
   S.purpose = `<p class="lead">The platform is a zero-runtime-dependency Node.js web application that holds customer projects, stores tenant configuration snapshots, assesses them against the ECI tiered baseline and produces customer reports. It supersedes the earlier single-tenant <code>ui/</code> app and is built on the read-only PowerShell review toolkit in <code>scripts/</code> and the offline Python report tools in <code>tools/</code>.</p>
 <div class="grid"><div class="card rule"><h3>Design goals</h3><ul><li>Read-only against every customer tenant</li><li>One consistent set of findings across all outputs</li><li>Missing data is \u201cnot assessed\u201d, never a pass</li><li>Same business rules on local files and Azure</li></ul></div>
 <div class="card rule lime"><h3>Out of scope</h3><ul><li>Writing or deploying configuration to a tenant</li><li>Per-customer access control (all consultants see all customers)</li><li>Tenant-specific classifiers</li></ul></div></div>`;
-  S.context = `<p>The consultant uses a browser. The Container App runs the web app, the PowerShell collection and the Python report tools. Customer data sits in Blob Storage; secrets in Key Vault. The only things that reach a customer tenant are the read-only calls shown on the right.</p>${context}
-<div class="note">Conditional Access in some customer tenants blocks hosted sign-in from the POC container. The working path today is a request pack run by an administrator on a managed machine.</div>`;
+  S.context = `<p>The consultant and the account team use a browser. The Container App runs the web app and the Python report tools; collections run as separate Container Apps Job executions of the same image. Customer data and job records sit in Blob Storage; secrets and the collector certificate in Key Vault. The only things that reach a customer tenant are the read-only calls shown on the right, made by the <b>ECI Purview Collector</b> multi-tenant Entra app using certificate sign-in (no user, so Conditional Access policies that target users do not apply).</p>${context}
+<div class="note">The collector app must be approved once per customer (admin consent link) and given Global Reader, Compliance Administrator and Security Reader by a script that pins the customer tenant ID. In the POC the app lives in the Brownbear tenant; it moves to ECI\u2019s tenant, with publisher verification, before wider use. Request packs remain the path for roles the collector cannot hold.</div>`;
   S.pipeline = `<p>Every output is derived from the stored snapshot, so a re-import re-runs the whole chain.</p>${pipeline}`;
   S.layers = `<p>The browser app talks to a single REST server. Business logic lives in <code>platform/lib</code>; storage is behind four primitives (<code>_get</code>, <code>_put</code>, <code>_names</code>, <code>_del</code>) so the same rules run on local files or Azure Blob, selected by <code>PLATFORM_BACKEND=local|azure</code>.</p>${layers}`;
   S.collection = `<p>Four ways to get data in, all producing the same package format (<code>purview-collection-package/1</code>: schema, area, tenant ID, collected time, collector, data sets with Success, Failed or Skipped status).</p>
 ${table(['Method', 'When', 'Notes'], [
-  ['Live collection', 'Consultant can sign in to the tenant', 'Runs <code>Start-PurviewReview.ps1</code> from the server; hosted mode forces device-code sign-in; output streams to the page; result is converted and imported automatically.'],
-  ['Access-scoped collection', 'Consultant has only some roles', 'Preflight (<code>Test-ReviewAccess.ps1</code>) predicts what can be read; collects only that.'],
+  ['Hosted app-only collection (default)', 'Customer has approved the collector and the role script has run', '<code>POST …/run</code> with <code>appOnly</code> writes a job record to <code>jobs/&lt;id&gt;.json</code> and starts a Container Apps Job execution (<code>PRV_JOB</code> env override). <code>platform/jobrunner.js</code> runs <code>Start-PurviewReview.ps1</code> with certificate sign-in for Graph, Exchange, SharePoint (REST, JWT client assertion) and Purview, imports the result and rewrites the record every few seconds. The web app reads status and log from storage, cancels via the job <code>stop</code> API and marks a silent job failed after 5 minutes. Takes about 15 minutes. Extras (mailbox and site inventory, Activity Explorer, security filters) are on by default.'],
+  ['Run status', 'Every run', 'Succeeded, failed, cancelled, or <b>partial</b> (exit 0 but the manifest shows Failed or Skipped items, or an area failed to import; shown amber as completed with gaps).'],
+  ['Local collection', 'Developer or consultant machine', 'Same scripts run as a child process with the consultant\u2019s own sign-in (browser, device code) or a certificate in the local store. Access checks, scoped runs and request packs still run in-process.'],
   ['Request pack', 'Another administrator holds the role', 'Built by role, checks, gaps or everything; optional UPN and SharePoint admin URL are written into a copy-paste README; combined packs return one zip.'],
   ['Zip import', 'Results returned by an engineer', 'Validated for tenant match; pseudonym lookup stays local.'],
-])}${seq}`;
+])}<h3>Onboarding a customer tenant</h3><p><code>lib/onboard.js</code> builds the consent link and the role script. The script starts with <code>Disconnect-MgGraph</code>, sets the customer\u2019s tenant ID, signs in with <code>-TenantId</code>, reads <code>/organization</code> and stops if the connected tenant differs, then assigns the three directory roles through <code>roleManagement/directory/roleAssignments</code>. The consent callback records the consent on the customer. Not covered by consent: membership of the Purview eDiscovery Administrator and Exchange Organization Management role groups, which compliance security filters need.</p><h3>Request pack sequence</h3>${seq}`;
   S.snapshot = `<p>Imports are kept as history. The snapshot merges per data set: the newest successful data set wins, and a newer failed one never erases older good data.</p>${snapshot}
 <pre>customers/&lt;id&gt;/customer.json
 customers/&lt;id&gt;/packages/&lt;area&gt;/&lt;stamp&gt;-&lt;rand&gt;.json   (every import kept)
@@ -199,14 +200,15 @@ ${table(['Output', 'Built by', 'Contents and format'], [
 <ul><li>HTML downloads are served with a sandboxing Content Security Policy; the embedded data is escaped and rendered with <code>textContent</code> only.</li><li>Logo and fonts are embedded as data URIs so each file stands alone; Word uses Arial.</li><li>Word output needs Python 3 on the server; if it is missing the HTML is still available.</li><li>An assessment point is saved automatically after each import or run, so Changes and trend always has a comparison.</li></ul>`;
   S.azure = `<p>Bicep creates its own resource group and touches nothing else in the subscription.</p>${deploy}${table(['Resource', 'Purpose'], [
     ['Container Apps environment + app', 'Runs <code>server.js</code>, 1 vCPU, 2 GiB, a single replica. Entra authentication via Container Apps auth.'],
-    ['Storage account + container', 'Customer data. Shared-key access off; versioning and soft delete on.'],
-    ['Key Vault (RBAC, purge protection)', 'Secrets, including the auth client secret.'],
+    ['Container Apps Job (<code>caj-purview-collect-dev</code>)', 'Same image, entrypoint <code>platform/jobrunner.js</code>; one execution per collection. The web identity holds Container Apps Jobs Operator on it.'],
+    ['Storage account + container', 'Customer data and job records. Shared-key access off; versioning and soft delete on. Reads retry because the job rewrites its record while the app polls it.'],
+    ['Key Vault (RBAC, purge protection)', 'Auth client secret and the collector certificate (<code>collector-pfx</code>, <code>collector-pfx-password</code>).'],
     ['Container Registry (Basic)', 'App image, pulled with managed identity.'],
     ['Log Analytics + Application Insights', 'Logs and telemetry.'],
     ['User-assigned managed identity', 'Blob Data Contributor, Key Vault Secrets User, AcrPull.'],
   ])}<p>The image bundles Node 22, Python 3, PowerShell 7 and the ExchangeOnlineManagement and Microsoft.Graph.Authentication modules.</p>`;
-  S.security = `<div class="grid"><div class="card rule"><h3>Tenant access</h3><p>Read-only allow list and GET-only Graph, enforced in the toolkit. Dataset packages containing secret-like keys are rejected.</p></div>
-<div class="card rule lime"><h3>User access</h3><p>Entra sign-in restricted to a named group. Hosted mode enforces a host allow-list. Local mode binds to 127.0.0.1 with a per-launch token.</p></div>
+  S.security = `<div class="grid"><div class="card rule"><h3>Tenant access</h3><p>Read-only allow list and GET-only Graph, enforced in the toolkit. The collector holds read roles only (Global Reader, Compliance Administrator, Security Reader) plus read application permissions; SharePoint tenant settings need a write-capable SharePoint application role that the toolkit never uses. Dataset packages containing secret-like keys are rejected.</p></div>
+<div class="card rule lime"><h3>User access</h3><p>Entra sign-in restricted to the consultants group. A second group, Account Team (Read-only), gets a <b>viewer</b> role: the server allows only an allow-list of GET routes plus <code>POST /api/customer-requests</code>; collection, imports, settings, requests, jobs, consent and removal return 403. The consultant role wins if a user is in both. Hosted mode enforces a host allow-list; local mode binds to 127.0.0.1 with a per-launch token and always acts as consultant.</p></div>
 <div class="card rule mauve"><h3>Data handling</h3><p>Tenant exports never enter source control. Request packs pseudonymise users; the lookup folder is never offered for download.</p></div>
 <div class="card rule blue"><h3>Identity of the app</h3><p>Managed identity with least-privilege roles; no admin user on the registry; secrets in Key Vault.</p></div></div>`;
   S.stack = table(['Layer', 'Technology'], [
@@ -222,12 +224,17 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['<code>GET/POST /api/customers</code>, <code>GET/PATCH /api/customers/:id</code>', 'Customer projects and settings'],
     ['<code>POST …/import</code>, <code>GET …/imports</code>', 'Import packages and zips; import history'],
     ['<code>GET …/licensing</code>, <code>…/assessment</code>, <code>…/labels</code>', 'Licensing review, baseline assessment, tenant labels'],
-    ['<code>GET …/findings</code>, <code>POST …/findings/record</code>', 'Findings and trend; save an assessment point'],
+    ['<code>GET …/findings</code>', 'Findings and trend (assessment points are saved automatically after each import or run)'],
     ['<code>GET …/(catalog|env-review).(html|docx)</code>, <code>…/exec-report.(html|docx)</code>', 'Report downloads'],
     ['<code>GET …/tool/(analysis|baseline)</code>', 'Offline Python tools'],
     ['<code>GET …/access</code>, <code>…/requests</code>, <code>…/requests/RR-*.zip</code>', 'Access check results and request packs'],
-    ['<code>POST …/run</code>, <code>GET /api/jobs/:id</code>, <code>POST /api/jobs/:id/cancel</code>', 'Collection runs'],
-    ['<code>POST …/baseline</code>, <code>GET /api/tiers</code>, <code>/api/areas</code>', 'Baseline and reference data'],
+    ['<code>POST …/run</code>, <code>GET /api/jobs/:id</code>, <code>POST /api/jobs/:id/cancel</code>', 'Collection runs (hosted app-only runs are Container Apps Job executions)'],
+    ['<code>GET …/onboarding</code>, <code>GET /onboard/consented</code>', 'Consent link, tenant-pinned role script, consent callback'],
+    ['<code>POST /api/customer-requests</code>, <code>GET/PUT /api/request-recipients</code>', 'Account team customer request (viewer-allowed); notification recipients (PUT admin only)'],
+    ['<code>GET /api/portfolio</code>, <code>GET /api/customers?brief=1</code>', 'Portfolio overview and the sidebar customer list'],
+    ['<code>DELETE /api/customers/:id</code>', 'Remove a customer (body <code>{confirm:"REMOVE"}</code>)'],
+    ['<code>GET …/label-help.html</code>', 'Employee-facing label finder built from the customer\u2019s label set'],
+    ['<code>POST …/baseline</code>, <code>GET /api/tiers</code>, <code>/api/areas</code>', 'Baseline and reference data (tiers includes the level comparison table)'],
   ]);
   S.config = table(['File (platform/config)', 'Content'], [
     ['<code>tiers.json</code>', 'Tiers, maturity stages and customer input definitions'],
@@ -238,14 +245,14 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['<code>license-map.json</code>', 'Licence plans mapped to capabilities'],
     ['<code>requirement-profiles.json</code>, <code>dlp-detection.json</code>', 'Requirement coverage and DLP detection rules'],
   ]);
-  S.quality = `<ul><li>62 platform tests cover the store contract (local and Azure), package import, checks, findings, report alignment, request packs, branding and hosted mode.</li><li>The PowerShell toolkit has an offline suite and a version stamp checked by both runners.</li><li>Delivery is manual today: build the image, update the image tag in Bicep, deploy, commit to main.</li></ul>`;
+  S.quality = `<ul><li>68 platform tests cover the store contract (local and Azure), package import, checks, findings, report alignment, request packs, onboarding, branding, hosted mode and the viewer role.</li><li>The PowerShell toolkit (version 2.15) has an offline suite and a version stamp checked by both runners.</li><li>Delivery is manual today: stage a clean context, <code>az acr build</code>, update the image tag in Bicep, deploy, commit to main.</li></ul>`;
   S.limits = table(['Item', 'State'], [
-    ['Collection runner and job state', 'In-process on a single replica; move to Container Apps Jobs with durable state'],
-    ['Hosted sign-in to customer tenants', 'Blocked by Conditional Access in some tenants; request packs are the working path'],
+    ['Access checks, scoped runs, request packs', 'Still run in-process on the single web replica; only app-only collections use Container Apps Jobs'],
+    ['Collector app', 'POC app lives in the Brownbear tenant; move to ECI\u2019s tenant with publisher verification before real customers. Certificate expires Nov 2027'],
+    ['Role group members and security filters', 'Role group members are read from the group listing; security filters need role-group memberships that consent cannot grant'],
     ['Audit trail and CI', 'Not yet built'],
     ['Client secret', 'One-year lifetime; rotation needed'],
-    ['Live-tenant validation', 'Activity explorer, DLP and Copilot, combined and search-only packages'],
-    ['Exchange organisation configuration', 'Some cmdlets return a Microsoft server-side error; collectors should fail fast'],
+    ['Licence-dependent cmdlets', 'PAM approval policies and Information Barriers are skipped where not licensed or not readable; the run shows as completed with gaps'],
   ]);
 
   const body = SECTIONS.map(([id, t], i) => `<div class="panel" id="${id}"${i ? ' hidden' : ''}><section><h2>${i + 1}. ${t}</h2>${S[id]}</section></div>`).join('');
