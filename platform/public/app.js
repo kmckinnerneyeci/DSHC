@@ -280,7 +280,7 @@
   const SEG = [['pass', 'ok', 'In place'], ['warn', 'partial', 'To improve'], ['fail', 'gap', 'Gaps'], ['unknown', 'na', 'Not assessed']];
 
   async function overview(id) {
-    const [{ customer: c, snapshot: s }, F, P] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/findings`).catch(() => null), api('GET', '/api/portfolio').catch(() => [])]);
+    const [{ customer: c, snapshot: s }, F, P] = await Promise.all([api('GET', `/api/customers/${id}`), api('GET', `/api/customers/${id}/findings`).catch(() => null), api('GET', `/api/portfolio?customer=${encodeURIComponent(id)}`).catch(() => [])]);
     custNav(id, 'overview', c.name);
     const areas = Object.values(s.areas);
     const mine = (P || []).find((x) => x.id === id);
@@ -472,8 +472,21 @@
   async function reports(id) {
     const { customer: c } = await api('GET', `/api/customers/${id}`);
     custNav(id, 'reports', c.name);
-    const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}?token=${encodeURIComponent(token())}`, download: '' }, text);
-    setView(h('h2', null, 'Reports'),
+    const dlMsg = h('div', { role: 'status' });
+    const link = (file, text) => h('a', { class: 'btn', href: `/api/customers/${id}/${file}`, onclick: async (ev) => {
+      ev.preventDefault();
+      dlMsg.replaceChildren(h('div', { class: 'msg' }, `Preparing ${file}...`));
+      try {
+        const r = await fetch(`/api/customers/${id}/${file}`, { headers: { 'x-platform-token': token() } });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `The report could not be built (${r.status}).`); }
+        const name = (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || file;
+        const url = URL.createObjectURL(await r.blob());
+        const a = h('a', { href: url, download: name }); document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        dlMsg.replaceChildren();
+      } catch (e) { dlMsg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+    } }, text);
+    setView(h('h2', null, 'Reports'), dlMsg,
       h('div', { class: 'card' }, h('h3', null, 'Executive report'),
         h('p', { class: 'small' }, 'A short, business-language summary for leadership: overall alignment to the agreed baseline, strengths, the main gaps and priorities. Two pages or fewer.'),
         h('div', { class: 'row' }, link('exec-report.html', 'Download HTML (interactive)'), ' ', link('exec-report.docx', 'Download Word'))),

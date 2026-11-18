@@ -44,10 +44,19 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
   const store = createStore(dataDir);
   const runner = new Runner(store);
 
-  const view = async (id) => {
-    const customer = await store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
-    const packages = await store.allPackages(id);
-    return { customer, packages, snap: snapshot.build(packages) };
+  const inflight = new Map();
+  // Concurrent requests for the same customer share one read of the stored packages.
+  const view = (id) => {
+    if (inflight.has(id)) return inflight.get(id);
+    const p = (async () => {
+      const customer = await store.getCustomer(id); if (!customer) throw httpError(404, 'Customer not found.');
+      const packages = await store.allPackages(id);
+      return { customer, packages, snap: snapshot.build(packages) };
+    })();
+    inflight.set(id, p);
+    const done = () => inflight.delete(id);
+    p.then(done, done);
+    return p;
   };
   // Writes the snapshot to a temporary export folder for the offline Python tools, then removes it.
   const withExport = async (id, fn) => {
@@ -85,21 +94,21 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     const sev = (n) => open.filter((f) => f.severity === n).length;
     return { score: s.score, pass: s.pass, warn: s.warn, fail: s.fail, unknown: s.unknown, High: sev('High'), Medium: sev('Medium'), Low: sev('Low'), open: open.length };
   };
-  const portfolio = async () => {
-    const out = [];
-    for (const c of await store.listCustomers()) {
-      if (!c.baseline) continue;
+  const portfolio = async (only) => {
+    const one = async (c) => {
+      if (!c.baseline) return null;
       try {
         const v = await view(c.id);
         const bl = baselineListOf(v);
-        if (!bl) continue;
+        if (!bl) return null;
         const cur = findingsLib.fromModel(catalogLib.build(v.customer, getter(v), licensing.review(getter(v))));
         const was = new Map(bl.map((f) => [f.id, f.status]));
         const resolved = cur.filter((f) => f.status === 'pass' && (was.get(f.id) === 'fail' || was.get(f.id) === 'warn')).length;
-        out.push({ id: c.id, name: c.name, tier: c.tier, baselineAt: c.baseline.setAt, baseline: point(bl), current: point(cur), resolved, trend: history.trend(await store.listAssessments(c.id)).filter((t) => t.score != null && t.at >= c.baseline.setAt) });
-      } catch { /* a customer with unreadable data is left out of the overview */ }
-    }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+        return { id: c.id, name: c.name, tier: c.tier, baselineAt: c.baseline.setAt, baseline: point(bl), current: point(cur), resolved, trend: history.trend(await store.listAssessments(c.id)).filter((t) => t.score != null && t.at >= c.baseline.setAt) };
+      } catch { return null; /* a customer with unreadable data is left out of the overview */ }
+    };
+    const list = (await store.listCustomers()).filter((c) => !only || c.id === only);
+    return (await Promise.all(list.map(one))).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   };
   const recordPoint = async (id) => {
     const v = await view(id);
@@ -119,7 +128,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if (req.method === 'GET' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.getRecipients() });
     if (req.method === 'PUT' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.setRecipients((await body(req)).recipients) });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
-    if (req.method === 'GET' && url.pathname === '/api/portfolio') return send(res, 200, await portfolio());
+    if (req.method === 'GET' && url.pathname === '/api/portfolio') return send(res, 200, await portfolio(url.searchParams.get('customer') || ''));
     if (req.method === 'GET' && url.pathname === '/api/customers') {
       if (url.searchParams.get('brief')) return send(res, 200, (await store.listCustomers()).map((c) => ({ id: c.id, name: c.name })));
       return send(res, 200, await Promise.all((await store.listCustomers()).map(async (c) => {

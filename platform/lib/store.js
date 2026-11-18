@@ -40,12 +40,12 @@ class Store {
     if (!(await this.getCustomer(id))) throw httpError(404, 'Customer not found.');
     await this._delTree(this.key(id));
     fs.rmSync(this.dir(id), { recursive: true, force: true });
+    for (const m of [this._pkgCache, this._asmCache]) if (m) for (const k of [...m.keys()]) if (k.startsWith(this.key(id) + '/')) m.delete(k);
   }
 
   async listCustomers() {
-    const out = [];
-    for (const n of await this._names('customers')) if (ID.test(n)) { const c = await this.getCustomer(n); if (c) out.push(c); }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    const names = (await this._names('customers')).filter((n) => ID.test(n));
+    return (await Promise.all(names.map((n) => this.getCustomer(n)))).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   }
   // Collection job records (status and log) written by Container Apps Job executions and read by the web app.
   async putJob(job) { if (!/^[a-f0-9]{12}$/.test(job.id)) throw httpError(400, 'Invalid job id.'); await this._put(`jobs/${job.id}.json`, job); }
@@ -117,20 +117,35 @@ class Store {
   }
   async readPackage(id, area, file) {
     if (!isArea(area) || !FILE.test(file)) throw httpError(400, 'Invalid package reference.');
-    return this._get(this.key(id, 'packages', area, file));
+    // Package files are never rewritten once imported, so they are cached in memory.
+    const key = this.key(id, 'packages', area, file);
+    if (!this._pkgCache) this._pkgCache = new Map();
+    if (this._pkgCache.has(key)) return this._pkgCache.get(key);
+    const p = await this._get(key);
+    if (p) { this._pkgCache.set(key, p); if (this._pkgCache.size > 400) this._pkgCache.delete(this._pkgCache.keys().next().value); }
+    return p;
   }
   async allPackages(id) {
-    const out = [];
-    for (const { id: area } of AREAS) for (const file of await this.packageFiles(id, area)) { const p = await this.readPackage(id, area, file); if (p) out.push({ ...p, _file: file }); }
-    return out;
+    const perArea = await Promise.all(AREAS.map(async ({ id: area }) => {
+      const files = await this.packageFiles(id, area);
+      const pkgs = await Promise.all(files.map((file) => this.readPackage(id, area, file)));
+      return pkgs.map((p, i) => (p ? { ...p, _file: files[i] } : null)).filter(Boolean);
+    }));
+    return perArea.flat();
   }
 
   // Assessment history: one small record per distinct assessed state, oldest first.
   async listAssessments(id) {
     const names = (await this._names(this.key(id, 'assessments'))).filter((n) => FILE.test(n)).sort().slice(-KEEP_ASSESSMENTS);
-    const out = [];
-    for (const n of names) { const r = await this._get(this.key(id, 'assessments', n)); if (r) out.push(r); }
-    return out;
+    if (!this._asmCache) this._asmCache = new Map();
+    const recs = await Promise.all(names.map(async (n) => {
+      const key = this.key(id, 'assessments', n);
+      if (this._asmCache.has(key)) return this._asmCache.get(key);
+      const r = await this._get(key);
+      if (r) { this._asmCache.set(key, r); if (this._asmCache.size > 2000) this._asmCache.delete(this._asmCache.keys().next().value); }
+      return r;
+    }));
+    return recs.filter(Boolean);
   }
   async addAssessment(id, record) {
     if (!(await this.getCustomer(id))) throw httpError(404, 'Customer not found.');

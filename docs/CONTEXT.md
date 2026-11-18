@@ -122,3 +122,7 @@ Read this section first when picking the work up in a new Copilot session or on 
 - New customers with no consent yet: the Connect tenant card opens by default and shows a pre-engagement consent checklist (who approves, what is read, what is granted, what is stored, written confirmation, SharePoint admin URL) before the consent link (13 Nov 2026, not yet deployed).
 
 - Fix (18 Nov 2026, image 0.72): the Environment Review / Baseline Catalog Word export only tried python and py, so it failed in the hosted image where the binary is python3; it now uses lib/pyrun.js like the other report builders.
+
+- Reports downloads (image 0.73) fetch the file with the token header and save it as a blob, so a failure shows the real error message on the page instead of a failed 'env-review.json' browser download; the token no longer appears in the URL.
+
+- Performance (image 0.74): the store reads packages, assessments and customers in parallel and caches immutable package and assessment files in memory; concurrent requests for one customer share a single read; the customer Overview asks /api/portfolio?customer=<id> for just that customer instead of every customer (switching customers took about 10s on the Azure store).
