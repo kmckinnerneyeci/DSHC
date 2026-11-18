@@ -145,9 +145,35 @@ const pkgOf = (t, area, datasets, at, version) => ({
   datasets: datasets.map((d) => ({ name: d.name, status: 'Success', itemCount: Array.isArray(d.data) ? d.data.length : 1, data: d.data })),
 });
 
+const ACCEPT = [
+  ['Accepted until the next licence renewal; the business owner signed off.', 'Head of IT'],
+  ['Low business impact; compensating controls are in place.', 'Chief Information Security Officer'],
+  ['Planned for a later phase; the risk is accepted in the meantime.', 'IT Director'],
+  ['Affects a small pilot group only; reviewed with the risk committee.', 'Compliance Manager'],
+];
+
+// Accepts a few open findings so the demo shows the Accepted risks section.
+async function acceptSome(store, customer, items, ti) {
+  if (ti % 3 === 2 || customer.acceptedRisks) return;
+  const open = Object.keys(items || {}).filter((k) => items[k] === 'fail' || items[k] === 'warn').sort();
+  const n = Math.min(open.length, 2 + (ti % 3));
+  for (let i = 0; i < n; i++) {
+    const [reason, by] = ACCEPT[(ti + i) % ACCEPT.length];
+    await store.setAcceptance(customer.id, open[(i * 3 + ti) % open.length], { reason, by });
+  }
+}
+
 async function seed(store, { now = Date.now(), reset = false, log = () => {} } = {}) {
   if (reset) for (const c of await store.listCustomers()) await store.deleteCustomer(c.id);
-  else if ((await store.listCustomers()).length) { log('Data already present; nothing seeded.'); return { seeded: false }; }
+  else if ((await store.listCustomers()).length) {
+    // Add accepted risks to an already seeded demo without a reseed.
+    const cs = await store.listCustomers();
+    for (let i = 0; i < cs.length; i++) {
+      const recs = await store.listAssessments(cs[i].id);
+      if (recs.length) await acceptSome(store, await store.getCustomer(cs[i].id), recs[recs.length - 1].items, i);
+    }
+    log('Data already present; nothing seeded.'); return { seeded: false };
+  }
   const out = [];
   for (let ti = 0; ti < TENANTS.length; ti++) {
     const base = TENANTS[ti];
@@ -199,6 +225,7 @@ async function seed(store, { now = Date.now(), reset = false, log = () => {} } =
     }
     customer.baseline = { setAt: new Date(times[0] + 4500000).toISOString(), refs: baseRefs };
     await store._put(store.key(id, 'customer.json'), customer);
+    await acceptSome(store, customer, last.items, ti);
     out.push({ name: t.name, id, runs: n, score: last.summary.score, stage: last.stage });
     log(`${t.name}: ${n} runs, latest score ${last.summary.score}, stage ${last.stage}`);
   }

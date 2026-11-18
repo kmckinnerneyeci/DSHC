@@ -104,7 +104,9 @@ class Store {
     if (entry) {
       const reason = str(entry.reason, 1000).trim();
       if (!reason) throw httpError(400, 'A reason is required to accept a risk.');
-      map[findingId] = { reason, by: str(entry.by, 120).trim(), at: new Date().toISOString() };
+      const by = str(entry.by, 120).trim();
+      if (!by) throw httpError(400, 'Who accepted the risk is required.');
+      map[findingId] = { reason, by, at: new Date().toISOString() };
     } else delete map[findingId];
     c.acceptedRisks = map;
     await this._put(this.key(id, 'customer.json'), c);

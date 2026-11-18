@@ -129,7 +129,8 @@ test('api: findings, auto-recorded points and environment review exports', async
     const open = f.findings.find((x) => x.status === 'fail' || x.status === 'warn');
     const post = (a, b) => fetch(u(`/api/customers/${c.id}/findings/${a}`), { method: 'POST', headers: H, body: JSON.stringify(b) });
     assert.strictEqual((await post('accept', { id: open.id })).status, 400);
-    assert.strictEqual((await post('accept', { id: open.id, reason: 'Risk owner agreed' })).status, 200);
+    assert.strictEqual((await post('accept', { id: open.id, reason: 'Risk owner agreed' })).status, 400);
+    assert.strictEqual((await post('accept', { id: open.id, reason: 'Risk owner agreed', by: 'IT Director' })).status, 200);
     const acc = await (await fetch(u(`/api/customers/${c.id}/findings`), { headers: H })).json();
     assert.strictEqual(acc.findings.find((x) => x.id === open.id).status, 'accepted');
     assert.strictEqual(acc.open, f.open - 1);

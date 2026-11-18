@@ -449,7 +449,9 @@
     const act = async (path, body) => { try { await api('POST', `/api/customers/${id}/findings/${path}`, body); } catch (e) { alert(e.message); return; } route(); };
     const acceptBtn = (f) => h('button', { type: 'button', class: 'alt', onclick: () => {
       const reason = prompt(`Accept the risk for "${f.title}"?\nIt leaves the roadmap and is reported as an accepted risk.\n\nWhy is the customer accepting it? (required)`);
-      if (reason && reason.trim()) act('accept', { id: f.id, reason: reason.trim() });
+      if (!reason || !reason.trim()) return;
+      const by = prompt('Who accepted the risk? (name and role, required)');
+      if (by && by.trim()) act('accept', { id: f.id, reason: reason.trim(), by: by.trim() });
     } }, 'Accept risk');
     const reopenBtn = (f) => h('button', { type: 'button', class: 'alt', onclick: () => { if (confirm('Return this finding to the open list and the roadmap?')) act('reopen', { id: f.id }); } }, 'Reopen');
     const draw = () => {
