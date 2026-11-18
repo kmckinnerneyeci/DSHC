@@ -120,3 +120,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - **Demo instance (live, 13 Nov 2026).** `PLATFORM_DEMO=1`: account team (viewer) view only, no sign-in, no writes, no collection/onboarding/customer-request UI. Seeder `tools/demo/seed.js` (10 fictitious tenants, 3-6 back-dated runs each, baseline at first run) seeds on start when empty. Own resource group `rg-purview-platform-demo` (`platform/infra/demo.bicepparam`), image 0.69, URL in docs/PLAN-DEMO.md. Reseed before Ignite (data goes stale after 30 days). Guide: docs/DEMO-GUIDE.md and the HTML in docs/deliverables. Docs rebuild: node tools/app-docs/build.js.
 
 - New customers with no consent yet: the Connect tenant card opens by default and shows a pre-engagement consent checklist (who approves, what is read, what is granted, what is stored, written confirmation, SharePoint admin URL) before the consent link (13 Nov 2026, not yet deployed).
+
+- Fix (18 Nov 2026, image 0.72): the Environment Review / Baseline Catalog Word export only tried python and py, so it failed in the hosted image where the binary is python3; it now uses lib/pyrun.js like the other report builders.

@@ -28,7 +28,6 @@ const envReport = require('./lib/envreport');
 const labelHelp = require('./lib/labelhelp');
 const findingsLib = require('./lib/findings');
 const history = require('./lib/history');
-const { execFile } = require('child_process');
 const { Runner, listRequests, accessSummary, primaryDomain } = require('./lib/runner');
 const { makeZip } = require('./lib/zip');
 const requestPack = require('./lib/requestpack');
@@ -222,14 +221,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
       try {
         fs.writeFileSync(path.join(tmp, 'model.json'), JSON.stringify(model));
-        await new Promise((ok, fail) => {
-          const tryPy = (cmds) => execFile(cmds[0], [path.join(__dirname, '..', 'tools', 'build_catalog_docx.py'), path.join(tmp, 'model.json'), path.join(tmp, 'out.docx')], { timeout: 60000, windowsHide: true }, (err) => {
-            if (!err) return ok();
-            if (err.code === 'ENOENT' && cmds.length > 1) return tryPy(cmds.slice(1));
-            fail(httpError(500, err.code === 'ENOENT' ? 'Python 3 was not found, so the Word report cannot be built. The HTML report is still available.' : 'The Word report could not be built.'));
-          });
-          tryPy(['python', 'py']);
-        });
+        await pyrun.run('build_catalog_docx.py', [path.join(tmp, 'model.json'), path.join(tmp, 'out.docx')], { timeout: 60000 });
         const b = fs.readFileSync(path.join(tmp, 'out.docx'));
         res.writeHead(200, { 'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-${stem}.docx"` });
         return res.end(b);
