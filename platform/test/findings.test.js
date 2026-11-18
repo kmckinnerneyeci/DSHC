@@ -62,7 +62,7 @@ test('unmet findings state the problem, met ones keep the goal wording', () => {
   const bad = f.find((x) => x.kind === 'check' && (x.status === 'fail' || x.status === 'warn'));
   assert.ok(bad && bad.title !== bad.requirement);
   const pub = findingsLib.build(model(dataset({ 'InfoProtection/LabelPolicies': [] }))).findings.find((x) => x.id === 'LBL-PUBLISHED');
-  assert.strictEqual(pub.requirement, 'Labels are published to users');
+  assert.strictEqual(pub.requirement, 'Label publishing to users');
   assert.match(pub.title, /^No sensitivity labels are published/);
   assert.match(f.find((x) => x.id.startsWith('CAP-LBL-') && x.status === 'fail').title, /^Recommended label is missing: /);
   const ok = f.find((x) => x.status === 'pass' && x.kind === 'check');

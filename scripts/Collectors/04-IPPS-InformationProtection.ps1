@@ -1,4 +1,4 @@
-﻿# ToolkitVersion: 2.16
+﻿# ToolkitVersion: 2.17
 <#
   Phase: Purview  -  Information Protection: sensitivity labels, label policies, auto-labeling, tenant policy config.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-IPPSSession.

@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7.2
-# ToolkitVersion: 2.16
+# ToolkitVersion: 2.17
 <#
 .SYNOPSIS
     ECI Microsoft Purview review - ACCESS-SCOPED, READ-ONLY collection.
@@ -51,7 +51,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.16'
+$expectedVersion = '2.17'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -91,8 +91,8 @@ $runInfo = [ordered]@{
     PowerShell         = $PSVersionTable.PSVersion.ToString()
     Phases             = $phases
     ScopeNote          = 'Access-scoped run. Excluded by design: Microsoft Graph (licensing, Entra roles), SharePoint Online settings, Exchange org/audit/encryption/mail-flow settings, and compliance security filters.'
-    OutOfScopePrefixes = @('Tenant-', 'SharePoint-', 'Exchange-OrganizationConfig', 'Exchange-AdminAuditLogConfig',
-                           'Exchange-UALIngestionSample', 'Exchange-IRMConfiguration', 'Exchange-OMEConfiguration',
+    OutOfScopePrefixes = @('Tenant-', 'SharePoint-',     'Exchange-AdminAuditLogConfig',
+                               'Exchange-UALIngestionSample', 'Exchange-IRMConfiguration',
                            'Exchange-TransportRules', 'Exchange-CustomerKey', 'Exchange-MailboxComplianceInventory',
                            'Exchange-InactiveMailboxes', 'RBAC-ComplianceSecurityFilters')
     Options            = [ordered]@{ IncludeActivityExplorer = [bool]$IncludeActivityExplorer; ActivityExplorerDays = $ActivityExplorerDays }

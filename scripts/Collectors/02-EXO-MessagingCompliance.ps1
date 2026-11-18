@@ -1,4 +1,4 @@
-﻿# ToolkitVersion: 2.16
+﻿# ToolkitVersion: 2.17
 <#
   Phase: Exchange  -  audit config, encryption (IRM/OME/Customer Key), mail flow rules, journaling,
   MRM, Privileged Access, audit ingestion sample, optional mailbox hold/archive inventory.
@@ -6,14 +6,12 @@
 #>
 $area = 'Exchange'
 
-# ---- Org-level settings (AuditDisabled, AutoExpandingArchiveEnabled, CustomerLockBoxEnabled, etc.)
-Invoke-ReviewCollection -Area $area -Name 'OrganizationConfig'   -Command 'Get-OrganizationConfig'
+# ---- Org-level audit configuration
 Invoke-ReviewCollection -Area $area -Name 'AdminAuditLogConfig'  -Command 'Get-AdminAuditLogConfig'
 Invoke-ReviewCollection -Area $area -Name 'AcceptedDomains'      -Command 'Get-AcceptedDomain'
 
 # ---- Encryption / rights management
 Invoke-ReviewCollection -Area $area -Name 'IRMConfiguration'     -Command 'Get-IRMConfiguration'
-Invoke-ReviewCollection -Area $area -Name 'OMEConfiguration'     -Command 'Get-OMEConfiguration'
 Invoke-ReviewCollection -Area $area -Name 'RMSTemplates'         -Command 'Get-RMSTemplate'
 Invoke-ReviewCollection -Area $area -Name 'CustomerKeyMailboxPolicies'      -Command 'Get-DataEncryptionPolicy'
 Invoke-ReviewCollection -Area $area -Name 'CustomerKeyMultiWorkloadPolicies' -Command 'Get-M365DataAtRestEncryptionPolicy'

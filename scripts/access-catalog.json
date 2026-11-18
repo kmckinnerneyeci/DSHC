@@ -127,12 +127,6 @@
       "why": "Counts guests, pending invitations and partner domains. Guest addresses keep only the domain."
     },
     {
-      "id": "Exchange-OrganizationConfig", "area": "Exchange", "title": "Exchange organization settings", "workload": "Exchange",
-      "command": "Get-OrganizationConfig", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
-      "usedBy": { "eci": [ "audit", "encryption" ], "phcSection": "inventory.audit.config", "phcFindings": [ "AUD-02" ] },
-      "why": "Mailbox auditing default and organization-wide compliance switches."
-    },
-    {
       "id": "Exchange-AdminAuditLogConfig", "area": "Exchange", "title": "Unified audit log ingestion", "workload": "Exchange",
       "command": "Get-AdminAuditLogConfig", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
       "usedBy": { "eci": [ "audit" ], "phcSection": "inventory.audit.config", "phcFindings": [ "AUD-01" ] },
@@ -149,12 +143,6 @@
       "command": "Get-IRMConfiguration", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
       "usedBy": { "eci": [ "encryption" ], "phcSection": "inventory.exchange.irmConfiguration", "phcFindings": [ "IP-07" ] },
       "why": "Confirms encryption with sensitivity labels and Microsoft Purview Message Encryption can work in Outlook."
-    },
-    {
-      "id": "Exchange-OMEConfiguration", "area": "Exchange", "title": "Message encryption branding", "workload": "Exchange",
-      "command": "Get-OMEConfiguration", "bundle": "global-reader", "dataClass": "Configuration", "requestable": true,
-      "usedBy": { "eci": [ "encryption" ], "phcSection": "inventory.exchange.omeConfigurations", "phcFindings": [] },
-      "why": "Message encryption templates and branding."
     },
     {
       "id": "Exchange-RMSTemplates", "area": "Exchange", "title": "Rights management templates", "workload": "Exchange",

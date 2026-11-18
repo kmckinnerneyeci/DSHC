@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7.2
-# ToolkitVersion: 2.16
+# ToolkitVersion: 2.17
 <#
 .SYNOPSIS
     Builds a first-pass findings summary from a Purview review output folder (offline - no tenant calls).
@@ -136,11 +136,6 @@ if ($null -ne $ual) {
     Add-Finding 'Audit' 'Audit records returned for last 48 hours' $ual.Count $(if ($ual.Count -gt 0) { 'OK' } else { 'Review' }) `
         (J ($ual | Select-Object -ExpandProperty RecordType -Unique))
 }
-$org = Get-Data 'Exchange-OrganizationConfig'
-if ($null -ne $org -and $org.Count) {
-    $ad = V $org[0] 'AuditDisabled'
-    Add-Finding 'Audit' 'Mailbox auditing on by default (AuditDisabled = False)' $ad $(if ($ad -eq $false) { 'OK' } else { 'Gap' })
-}
 $arp = Get-Data 'Audit-AuditRetentionPolicies'
 if ($null -ne $arp) {
     Add-Finding 'Audit' 'Custom audit log retention policies' $arp.Count 'Info' (J ($arp | ForEach-Object { "$($_.Name) [$($_.RetentionDuration)]" }))
@@ -271,10 +266,6 @@ $scopes = Get-Data 'Lifecycle-AdaptiveScopes'
 if ($null -ne $scopes) { Add-Finding 'Lifecycle' 'Adaptive scopes' $scopes.Count 'Info' (J ($scopes | ForEach-Object { "$(V $_ 'Name') [$(V $_ 'LocationType')]" })) }
 $mrm = Get-Data 'Exchange-MRMRetentionPolicies'
 if ($null -ne $mrm) { Add-Finding 'Lifecycle' 'Exchange MRM retention policies (legacy)' $mrm.Count 'Info' (J ($mrm | ForEach-Object { V $_ 'Name' })) }
-if ($null -ne $org -and $org.Count) {
-    $aea = V $org[0] 'AutoExpandingArchiveEnabled'
-    Add-Finding 'Lifecycle' 'Auto-expanding archiving enabled org-wide' $aea 'Info'
-}
 $mbx = Get-Data 'Exchange-MailboxComplianceInventory'
 if ($null -ne $mbx) {
     $emptyGuid = '00000000-0000-0000-0000-000000000000'
@@ -335,10 +326,8 @@ if ($null -ne $irm -and $irm.Count) {
     Add-Finding 'Encryption' 'Azure RMS licensing enabled in Exchange (AzureRMSLicensingEnabled)' $lic $(if ($lic -eq $true) { 'OK' } else { 'Gap' })
     Add-Finding 'Encryption' 'Decrypt attachments for encrypt-only (DecryptAttachmentForEncryptOnly)' (V $irm[0] 'DecryptAttachmentForEncryptOnly') 'Info'
 }
-$ome = Get-Data 'Exchange-OMEConfiguration';                 if ($null -ne $ome) { Add-Finding 'Encryption' 'OME branding configurations' $ome.Count 'Info' (J ($ome | ForEach-Object { V $_ 'Identity' })) }
 $ck1 = Get-Data 'Exchange-CustomerKeyMailboxPolicies';       if ($null -ne $ck1) { Add-Finding 'Encryption' 'Customer Key mailbox DEPs' $ck1.Count 'Info' }
 $ck2 = Get-Data 'Exchange-CustomerKeyMultiWorkloadPolicies'; if ($null -ne $ck2) { Add-Finding 'Encryption' 'Customer Key multi-workload DEPs' $ck2.Count 'Info' }
-if ($null -ne $org -and $org.Count) { Add-Finding 'Encryption' 'Customer Lockbox enabled' (V $org[0] 'CustomerLockBoxEnabled') 'Info' }
 $tr = Get-Data 'Exchange-TransportRules'
 if ($null -ne $tr) {
     $encRules = @($tr | Where-Object { HasValue (V $_ 'ApplyRightsProtectionTemplate') -or (V $_ 'ApplyOME') -eq $true })
