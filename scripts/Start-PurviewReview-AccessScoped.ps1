@@ -1,5 +1,5 @@
 ﻿#Requires -Version 7.2
-# ToolkitVersion: 2.15
+# ToolkitVersion: 2.16
 <#
 .SYNOPSIS
     ECI Microsoft Purview review - ACCESS-SCOPED, READ-ONLY collection.
@@ -51,7 +51,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.15'
+$expectedVersion = '2.16'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -74,7 +74,6 @@ Import-Module ExchangeOnlineManagement -ErrorAction Stop
 # Variables read by the shared Purview collectors
 $IncludeMailboxInventory = $false
 $IncludeSiteInventory    = $false
-$SkipComplianceSecurityFilters = $true   # needs Organization Management + eDiscovery Admin and a search-only session
 
 $outPath = Initialize-PurviewReview -OutputRoot $OutputRoot -TenantLabel "$TenantLabel-Scoped"
 Start-Transcript -Path (Join-Path (Join-Path $outPath 'logs') 'transcript.txt') -Force | Out-Null

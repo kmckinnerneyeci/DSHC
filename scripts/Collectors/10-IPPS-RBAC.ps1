@@ -1,4 +1,4 @@
-﻿# ToolkitVersion: 2.15
+﻿# ToolkitVersion: 2.16
 <#
   Phase: Purview  -  Purview role groups and their members, compliance security filters.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-IPPSSession.
@@ -39,4 +39,4 @@ if ($roleGroups.Count -gt 0) {
 }
 
 Invoke-ReviewCollection -Area $area -Name 'PurviewManagementRoles'    -Command 'Get-ManagementRole'
-# Compliance security filters need a search-only session; Start-PurviewReview.ps1 collects them last (-IncludeSecurityFilters).
+# Compliance security filters are no longer collected.

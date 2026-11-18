@@ -126,3 +126,5 @@ Read this section first when picking the work up in a new Copilot session or on 
 - Reports downloads (image 0.73) fetch the file with the token header and save it as a blob, so a failure shows the real error message on the page instead of a failed 'env-review.json' browser download; the token no longer appears in the URL.
 
 - Performance (image 0.74): the store reads packages, assessments and customers in parallel and caches immutable package and assessment files in memory; concurrent requests for one customer share a single read; the customer Overview asks /api/portfolio?customer=<id> for just that customer instead of every customer (switching customers took about 10s on the Azure store).
+
+- Toolkit 2.16 (image 0.75): InfoBarrierAppStatus (Information Barrier application status) and ComplianceSecurityFilters are no longer collected (the first fails with IBNotEnabledForTenant on tenants without Information Barriers, the second needs a second sign-in and extra role groups). Removed from the collector, the summary, the access catalog and the runner (-IncludeSecurityFilters is gone). Demo environment brought up to the same image.

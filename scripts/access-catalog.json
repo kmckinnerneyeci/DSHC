@@ -492,12 +492,6 @@
       "bundle": "global-reader", "dataClass": "ConfigurationWithIdentities", "requestable": true,
       "usedBy": { "eci": [ "Purview RBAC" ], "phcSection": "inventory.access.purviewRoleGroups", "phcFindings": [ "PRIV-08" ] },
       "why": "How many people hold each Purview role group. Names and addresses are pseudonymised."
-    },
-    {
-      "id": "RBAC-ComplianceSecurityFilters-REMOVED", "removed": true, "title": "Compliance security filters", "workload": "Purview",
-      "command": "Get-ComplianceSecurityFilter", "bundle": "ediscovery-manager", "dataClass": "Configuration", "requestable": true, "searchOnlySession": true,
-      "usedBy": { "eci": [ "eDiscovery boundaries" ], "phcSection": "", "phcFindings": [] },
-      "why": "Whether eDiscovery is restricted by region or department. Needs Organization Management as well as eDiscovery Administrator, and a second sign-in in search-only mode."
     }
   ]
 }
