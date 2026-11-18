@@ -537,9 +537,10 @@
         added: [...addedBox.children].map((r) => Object.fromEntries([...r.querySelectorAll('input[data-k]')].map((x) => [x.dataset.k, x.value]))),
         existing: Object.fromEntries([...tenantBox.querySelectorAll('tr[data-label]')].map((r) => [r.dataset.label, Object.fromEntries([...r.querySelectorAll('[data-e]')].map((x) => [x.dataset.e, x.value]))])),
       };
-      try { await api('PATCH', `/api/customers/${id}`, { tier: f.tier, primaryDomain: f.primaryDomain, spoAdminUrl: f.spoAdminUrl, inputs, labelPlan }); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
+      try { await api('PATCH', `/api/customers/${id}`, { name: f.name, tier: f.tier, primaryDomain: f.primaryDomain, spoAdminUrl: f.spoAdminUrl, inputs, labelPlan }); custNav(id, 'settings', f.name.trim()); msg.replaceChildren(h('div', { class: 'msg ok' }, 'Saved.')); } catch (e) { msg.replaceChildren(h('div', { class: 'msg bad' }, e.message)); }
     } },
       h('h3', null, 'Tenant'),
+      h('label', { for: 's-name' }, 'Customer display name'), h('input', { id: 's-name', name: 'name', type: 'text', required: '', maxlength: '120', value: c.name || '' }),
       h('label', { for: 's-dom' }, 'Primary domain'), h('input', { id: 's-dom', name: 'primaryDomain', type: 'text', value: c.primaryDomain || '', placeholder: 'contoso.com' }),
       h('label', { for: 's-spo' }, 'SharePoint admin URL (filled from the domain when blank)'), h('input', { id: 's-spo', name: 'spoAdminUrl', type: 'url', value: c.spoAdminUrl || '', placeholder: 'https://contoso-admin.sharepoint.com' }),
       h('label', { for: 's-tier' }, 'Baseline tier'),
