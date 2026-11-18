@@ -96,6 +96,20 @@ class Store {
     await this._put(this.key(id, 'customer.json'), c);
     return c;
   }
+  // Accept (or reopen, with entry = null) the risk of one finding.
+  async setAcceptance(id, findingId, entry) {
+    const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+    if (!/^[A-Za-z0-9-]{1,120}$/.test(String(findingId || ''))) throw httpError(400, 'Invalid finding.');
+    const map = { ...(c.acceptedRisks || {}) };
+    if (entry) {
+      const reason = str(entry.reason, 1000).trim();
+      if (!reason) throw httpError(400, 'A reason is required to accept a risk.');
+      map[findingId] = { reason, by: str(entry.by, 120).trim(), at: new Date().toISOString() };
+    } else delete map[findingId];
+    c.acceptedRisks = map;
+    await this._put(this.key(id, 'customer.json'), c);
+    return c;
+  }
   async recordConsent(id, consent) {
     const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
     c.collector = consent;

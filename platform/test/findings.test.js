@@ -126,6 +126,18 @@ test('api: findings, auto-recorded points and environment review exports', async
     assert.ok(f.findings.some((x) => x.change === 'resolved' || x.change === 'improved'));
     const again = await (await fetch(u(`/api/customers/${c.id}/findings/record`), { method: 'POST', headers: H, body: '{}' })).json();
     assert.strictEqual(again.saved, false);
+    const open = f.findings.find((x) => x.status === 'fail' || x.status === 'warn');
+    const post = (a, b) => fetch(u(`/api/customers/${c.id}/findings/${a}`), { method: 'POST', headers: H, body: JSON.stringify(b) });
+    assert.strictEqual((await post('accept', { id: open.id })).status, 400);
+    assert.strictEqual((await post('accept', { id: open.id, reason: 'Risk owner agreed' })).status, 200);
+    const acc = await (await fetch(u(`/api/customers/${c.id}/findings`), { headers: H })).json();
+    assert.strictEqual(acc.findings.find((x) => x.id === open.id).status, 'accepted');
+    assert.strictEqual(acc.open, f.open - 1);
+    assert.ok(!hasPython || (await fetch(u(`/api/customers/${c.id}/env-review.docx`, `?token=${app.token}`))).status === 200);
+    assert.ok(!hasPython || ((await fetch(u(`/api/customers/${c.id}/exec-report.docx`, `?token=${app.token}`))).status === 200 && (await fetch(u(`/api/customers/${c.id}/exec-report.html`, `?token=${app.token}`))).status === 200));
+    await post('reopen', { id: open.id });
+    const re = await (await fetch(u(`/api/customers/${c.id}/findings`), { headers: H })).json();
+    assert.notStrictEqual(re.findings.find((x) => x.id === open.id).status, 'accepted');
     const html = await fetch(u(`/api/customers/${c.id}/env-review.html`, `?token=${app.token}`));
     assert.strictEqual(html.status, 200);
     assert.match(await html.text(), /Environment Review/);
@@ -135,4 +147,17 @@ test('api: findings, auto-recorded points and environment review exports', async
       assert.strictEqual(Buffer.from(await docx.arrayBuffer()).subarray(0, 2).toString(), 'PK');
     }
   } finally { app.server.close(); }
+});
+
+test('accepted risks leave the open list and roadmap counts, and only apply to open findings', () => {
+  const list = [
+    { id: 'A', status: 'fail', severity: 'High' }, { id: 'B', status: 'warn', severity: 'Low' }, { id: 'C', status: 'pass', severity: 'None' },
+  ];
+  const out = findingsLib.applyAccepted(list, { A: { reason: 'Business decision', at: '2026-01-01T00:00:00Z' }, C: { reason: 'ignored', at: 'x' } });
+  assert.strictEqual(out[0].status, 'accepted');
+  assert.strictEqual(out[0].acceptedRisk.wasStatus, 'fail');
+  assert.strictEqual(out[0].acceptedRisk.reason, 'Business decision');
+  assert.strictEqual(out[1].status, 'warn');
+  assert.strictEqual(out[2].status, 'pass');
+  assert.strictEqual(findingsLib.applyAccepted(list, null), list);
 });

@@ -84,13 +84,13 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     const model = catalogLib.build(v.customer, get, lic);
     const bl = baselineListOf(v);
     const baselineItems = bl ? findingsLib.itemsOf(bl) : null;
-    const findings = findingsLib.build(model, { records: await store.listAssessments(id), baselineItems });
+    const findings = findingsLib.build(model, { records: await store.listAssessments(id), baselineItems, accepted: v.customer.acceptedRisks });
     return { v, model: { ...model, findings } };
   };
   // Portfolio overview: only customers with a baseline, comparing the baseline snapshot with the current one.
-  const point = (list) => {
+  const point = (list, accepted) => {
     const s = history.summarise(findingsLib.itemsOf(list));
-    const open = list.filter((f) => f.status === 'fail' || f.status === 'warn');
+    const open = findingsLib.applyAccepted(list, accepted).filter((f) => f.status === 'fail' || f.status === 'warn');
     const sev = (n) => open.filter((f) => f.severity === n).length;
     return { score: s.score, pass: s.pass, warn: s.warn, fail: s.fail, unknown: s.unknown, High: sev('High'), Medium: sev('Medium'), Low: sev('Low'), open: open.length };
   };
@@ -104,7 +104,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
         const cur = findingsLib.fromModel(catalogLib.build(v.customer, getter(v), licensing.review(getter(v))));
         const was = new Map(bl.map((f) => [f.id, f.status]));
         const resolved = cur.filter((f) => f.status === 'pass' && (was.get(f.id) === 'fail' || was.get(f.id) === 'warn')).length;
-        return { id: c.id, name: c.name, tier: c.tier, baselineAt: c.baseline.setAt, baseline: point(bl), current: point(cur), resolved, trend: history.trend(await store.listAssessments(c.id)).filter((t) => t.score != null && t.at >= c.baseline.setAt) };
+        return { id: c.id, name: c.name, tier: c.tier, baselineAt: c.baseline.setAt, baseline: point(bl, v.customer.acceptedRisks), current: point(cur, v.customer.acceptedRisks), resolved, trend: history.trend(await store.listAssessments(c.id)).filter((t) => t.score != null && t.at >= c.baseline.setAt) };
       } catch { return null; /* a customer with unreadable data is left out of the overview */ }
     };
     const list = (await store.listCustomers()).filter((c) => !only || c.id === only);
@@ -197,6 +197,11 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings$/)) && req.method === 'GET') {
       const { model } = await envModel(r[1]);
       return send(res, 200, { tier: model.tier, stage: model.stage, ...model.findings });
+    }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings\/(accept|reopen)$/)) && req.method === 'POST') {
+      const b = await body(req);
+      await store.setAcceptance(r[1], b.id, r[2] === 'accept' ? { reason: b.reason, by: b.by } : null);
+      return send(res, 200, { ok: true });
     }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/findings\/record$/)) && req.method === 'POST') {
       const out = await recordPoint(r[1]);

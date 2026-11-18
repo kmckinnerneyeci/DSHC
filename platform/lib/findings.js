@@ -63,6 +63,16 @@ function fromModel(m) {
   return out;
 }
 
+// A customer can accept the risk of an open finding. It then leaves the open list and the roadmap and is reported separately.
+function applyAccepted(list, accepted) {
+  if (!accepted) return list;
+  return list.map((f) => {
+    const a = accepted[f.id];
+    if (!a || (f.status !== 'fail' && f.status !== 'warn')) return f;
+    return { ...f, status: 'accepted', acceptedRisk: { reason: a.reason, by: a.by || '', at: a.at, wasStatus: f.status } };
+  });
+}
+
 const itemsOf = (list) => Object.fromEntries(list.map((f) => [f.id, f.status]));
 
 // previous / baseline: item maps ({id: status}) or null.
@@ -74,12 +84,12 @@ function annotate(list, previous, baseline) {
   }));
 }
 
-function build(m, { records = [], baselineItems = null } = {}) {
+function build(m, { records = [], baselineItems = null, accepted = null } = {}) {
   const base = fromModel(m);
   const items = itemsOf(base);
   const live = history.makeRecord({ at: new Date().toISOString(), tier: m.tierId, stage: m.stage, items });
   const prev = history.previousRecord(records, live.signature);
-  const list = annotate(base, prev ? prev.items : null, baselineItems)
+  const list = applyAccepted(annotate(base, prev ? prev.items : null, baselineItems), accepted)
     .sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity] || a.topic.localeCompare(b.topic) || a.id.localeCompare(b.id));
   const open = list.filter((f) => f.status === 'fail' || f.status === 'warn');
   const count = (fn) => list.filter(fn).length;
@@ -93,10 +103,11 @@ function build(m, { records = [], baselineItems = null } = {}) {
       resolved: count((f) => f.change === 'resolved'), improved: count((f) => f.change === 'improved'),
       regressed: count((f) => f.change === 'regressed'), new: count((f) => f.change === 'new'),
     },
-    bySeverity: { High: count((f) => f.severity === 'High'), Medium: count((f) => f.severity === 'Medium'), Low: count((f) => f.severity === 'Low') },
+    bySeverity: { High: count((f) => f.severity === 'High' && f.status !== 'accepted'), Medium: count((f) => f.severity === 'Medium' && f.status !== 'accepted'), Low: count((f) => f.severity === 'Low' && f.status !== 'accepted') },
     open: open.length,
+    acceptedCount: count((f) => f.status === 'accepted'),
     findings: list,
   };
 }
 
-module.exports = { build, fromModel, itemsOf, severity };
+module.exports = { build, fromModel, itemsOf, severity, applyAccepted };

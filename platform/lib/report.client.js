@@ -16,7 +16,7 @@
   function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
   function minRank(t) { return /all/i.test(t) ? 1 : /standard/i.test(t) ? 2 : /advanced/i.test(t) ? 3 : 4; }
 
-  var LABEL = { pass: 'Aligned', fail: 'Gap', warn: 'Improve', unknown: 'Not assessed', beyond: 'Higher level', resolved: 'Resolved', improved: 'Improved', regressed: 'Regressed', 'new': 'New', open: 'Still open', stable: 'No change', unassessed: 'Not assessed' };
+  var LABEL = { pass: 'Aligned', fail: 'Gap', warn: 'Improve', unknown: 'Not assessed', accepted: 'Risk accepted', beyond: 'Higher level', resolved: 'Resolved', improved: 'Improved', regressed: 'Regressed', 'new': 'New', open: 'Still open', stable: 'No change', unassessed: 'Not assessed' };
   var TONE = { 'In place': 'ok', Active: 'ok', pass: 'ok', resolved: 'ok', improved: 'ok', Missing: 'bad', 'Not found': 'bad', fail: 'bad', Disabled: 'bad', regressed: 'bad', High: 'bad', 'Simulation only': 'warn', warn: 'warn', Medium: 'warn', 'new': 'warn' };
   function chip(s, text) { return el('span', { 'class': 'chip ' + (TONE[s] || '') }, text || LABEL[s] || s); }
 
@@ -95,6 +95,7 @@
       one: f.status === 'pass' ? f.detail : (f.recommendation || f.detail),
       chips: [chip(f.severity, f.severity + ' priority'), chip(f.status), f.change ? chip(f.change) : null, el('span', { 'class': 'chip' }, f.topic)],
       rows: [['What was found', f.detail], ['Why it matters', f.why], ['Recommendation', f.recommendation], ['Where to act', f.where],
+        ['Risk accepted', f.acceptedRisk ? f.acceptedRisk.reason + ' (' + f.acceptedRisk.at.slice(0, 10) + (f.acceptedRisk.by ? ', ' + f.acceptedRisk.by : '') + ')' : null],
         ['Since the last assessment', f.change ? LABEL[f.change] : null], ['Since the agreed baseline', f.sinceBaseline && f.sinceBaseline !== 'unassessed' ? LABEL[f.sinceBaseline] : null],
         ['Baseline level', f.tier]].concat(extra || []),
       links: f.learn,
@@ -156,7 +157,7 @@
     var delta = F.previous && F.previous.score != null && F.summary.score != null ? F.summary.score - F.previous.score : null;
     add(s, el('h2', null, 'Summary'));
     add(s, p('This review assesses ' + M.customer + "'s Microsoft Purview configuration at the " + M.tier + ' level of the ECI Purview Baseline Catalog. ' +
-      (F.open ? F.open + ' findings need attention, ' + F.bySeverity.High + ' of them high priority.' : 'No gaps were found in the data collected.') +
+      (F.open ? F.open + ' findings need attention, ' + F.bySeverity.High + ' of them high priority.' : 'No gaps were found in the data collected.') + (F.acceptedCount ? ' ' + F.acceptedCount + ' further ' + (F.acceptedCount === 1 ? 'risk has' : 'risks have') + ' been accepted by the customer and ' + (F.acceptedCount === 1 ? 'is' : 'are') + ' listed separately under Remediation plan.' : '') +
       ' Findings cover the checks and the catalog capabilities (labels and the protections that do not depend on a label). Anything that could not be checked is shown as Not assessed rather than assumed.', 'lead'));
     var k = el('div', { 'class': 'kpis' });
     add(k, kpi(F.summary.score == null ? 'n/a' : F.summary.score + '%', 'Alignment score', delta == null ? 'No earlier assessment to compare' : (delta >= 0 ? '+' : '') + delta + ' points since ' + F.previous.at.slice(0, 10), delta != null && delta < 0 ? 'bad' : 'good'),
@@ -223,7 +224,7 @@
       seg.appendChild(b);
     });
     add(tools, q, seg,
-      sel('Status', 'st', [['open', 'Open (gaps and improve)'], ['fail', 'Gaps'], ['warn', 'Improve'], ['pass', 'In place'], ['unknown', 'Not assessed'], ['All', 'Everything']], draw),
+      sel('Status', 'st', [['open', 'Open (gaps and improve)'], ['fail', 'Gaps'], ['warn', 'Improve'], ['pass', 'In place'], ['unknown', 'Not assessed'], ['accepted', 'Risk accepted'], ['All', 'Everything']], draw),
       sel('Area', 'area', areas, draw),
       sel('Change', 'chg', [['All', 'Any change'], ['new', 'New'], ['regressed', 'Regressed'], ['improved', 'Improved'], ['resolved', 'Resolved'], ['open', 'Still open']], draw));
     s.appendChild(tools);
@@ -288,7 +289,8 @@
     var s = clear(byId('p-plan'));
     add(s, el('h2', null, 'Remediation plan'), p('A suggested order of work. Each policy change follows the rollout stages in this report, with customer approval at each move. Microsoft licensing or usage charges apply to the capabilities involved; see the Licensing page.', 'lead'));
     var open = F.findings.filter(function (f) { return f.status === 'fail' || f.status === 'warn'; });
-    if (!open.length) { s.appendChild(p('No actions are needed from the collected data.')); return; }
+    var accepted = F.findings.filter(function (f) { return f.status === 'accepted'; });
+    if (!open.length) s.appendChild(p('No actions are needed from the collected data.'));
     s.appendChild(expandBar(s));
     var cols = el('div', { 'class': 'cols' });
     [['Now', 'High', 'Address first. These leave a core protection or evidence source missing.'], ['Next', 'Medium', 'Plan into the next phase of work.'], ['Later', 'Low', 'Refinements to controls that already exist.']].forEach(function (g) {
@@ -302,7 +304,11 @@
       if (!rows.length) l.appendChild(p('Nothing in this group.', 'empty'));
       c.appendChild(l); cols.appendChild(c);
     });
-    s.appendChild(cols);
+    if (open.length) s.appendChild(cols);
+    if (accepted.length) {
+      add(s, el('h3', null, 'Accepted risks (' + accepted.length + ')'), p('The customer has reviewed these findings and decided to accept the risk. They are not part of the roadmap above and should be revisited at the next review.', 'sub'));
+      var al = el('div', { 'class': 'flist' }); accepted.forEach(function (f) { al.appendChild(findingCard(f)); }); s.appendChild(al);
+    }
   }
 
   // ---------- Baseline levels ----------

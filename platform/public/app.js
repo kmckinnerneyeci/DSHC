@@ -385,7 +385,7 @@
       list.length ? h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['Area', 'Collected', 'By', 'Toolkit', 'Data sets', 'Failed', 'Imported'].map((x) => h('th', null, x)))), h('tbody', null, list.map((p) => h('tr', null, h('td', null, p.area), h('td', null, when(p.collectedAt)), h('td', null, p.collector), h('td', null, p.toolkitVersion), h('td', null, p.datasets), h('td', null, p.failed), h('td', null, when(p.importedAt))))))) : h('p', { class: 'muted' }, 'Nothing imported yet.'));
   }
 
-  const ST = { pass: ['ok', 'Meets recommendation'], warn: ['partial', 'Needs attention'], fail: ['gap', 'Gap'], unknown: ['', 'Not assessed'], beyond: ['', 'Higher tier'] };
+  const ST = { pass: ['ok', 'Meets recommendation'], warn: ['partial', 'Needs attention'], fail: ['gap', 'Gap'], unknown: ['', 'Not assessed'], accepted: ['', 'Risk accepted'], beyond: ['', 'Higher tier'] };
   const RT = { Aligned: 'ok', Partly: 'partial', Gap: 'gap' };
   const RC = { Covered: 'ok', Partly: 'partial', Gap: 'gap' };
 
@@ -446,16 +446,24 @@
     custNav(id, 'findings', c.name);
     const list = h('div');
     let status = 'open'; let sev = 'all';
+    const act = async (path, body) => { try { await api('POST', `/api/customers/${id}/findings/${path}`, body); } catch (e) { alert(e.message); return; } route(); };
+    const acceptBtn = (f) => h('button', { type: 'button', class: 'alt', onclick: () => {
+      const reason = prompt(`Accept the risk for "${f.title}"?\nIt leaves the roadmap and is reported as an accepted risk.\n\nWhy is the customer accepting it? (required)`);
+      if (reason && reason.trim()) act('accept', { id: f.id, reason: reason.trim() });
+    } }, 'Accept risk');
+    const reopenBtn = (f) => h('button', { type: 'button', class: 'alt', onclick: () => { if (confirm('Return this finding to the open list and the roadmap?')) act('reopen', { id: f.id }); } }, 'Reopen');
     const draw = () => {
       const rows = F.findings.filter((f) => (status === 'open' ? f.status === 'fail' || f.status === 'warn' : status === 'all' ? true : f.status === status) && (sev === 'all' || f.severity === sev));
       list.replaceChildren(...(rows.length ? rows.map((f) => h('div', { class: 'card' },
         pill(SEVP[f.severity] || '', f.severity === 'None' ? 'OK' : f.severity), ' ', pill(ST[f.status][0], ST[f.status][1]), ' ', f.change ? pill(CHG[f.change][0], CHG[f.change][1]) : null, ' ', h('b', null, f.title), h('span', { class: 'muted small' }, `  ${f.id} - ${f.topic}`),
         h('div', { class: 'small' }, f.detail),
         f.recommendation && f.status !== 'pass' ? h('div', { class: 'small muted' }, f.recommendation) : null,
+        f.acceptedRisk ? h('div', { class: 'small' }, h('b', null, 'Risk accepted: '), `${f.acceptedRisk.reason} (${when(f.acceptedRisk.at)})`) : null,
+        ROLE === 'viewer' ? null : (f.status === 'accepted' ? reopenBtn(f) : (f.status === 'fail' || f.status === 'warn') ? acceptBtn(f) : null),
         f.learn && f.learn.length ? h('div', { class: 'small' }, f.learn.map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, `${l.title} `))) : null)) : [h('p', { class: 'muted' }, 'Nothing in this view.')]));
     };
     const opts = (pairs) => pairs.map(([v, t]) => h('option', { value: v }, t));
-    const selStatus = h('select', { onchange: (e) => { status = e.target.value; draw(); } }, opts([['open', 'Gaps and improvements'], ['all', 'Everything'], ['pass', 'In place'], ['unknown', 'Not assessed']]));
+    const selStatus = h('select', { onchange: (e) => { status = e.target.value; draw(); } }, opts([['open', 'Gaps and improvements'], ['all', 'Everything'], ['pass', 'In place'], ['accepted', 'Risk accepted'], ['unknown', 'Not assessed']]));
     const selSev = h('select', { onchange: (e) => { sev = e.target.value; draw(); } }, opts([['all', 'Any priority'], ['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low']]));
     const pts = F.trend.filter((t) => t.score != null);
     const spark = pts.length > 1 ? h('div', { class: 'small muted' }, 'Score history: ', pts.map((t) => `${t.score}%`).join(' > ')) : h('div', { class: 'small muted' }, 'A trend appears once two assessment points are saved. Points are saved automatically after each import.');

@@ -224,6 +224,8 @@ $('#roadmap').innerHTML = `<h2>Roadmap</h2><p class="muted small">Recommendation
  <div class="road">${M.horizons.map(h => { const rs = M.recs.filter(r => r.horizon === h); return `<div class="col"><h3>${esc(h)} <span class="muted small">(${rs.length})</span></h3>
   ${rs.map(r => `<a class="ritem" href="#${r.id}" data-rec="${r.id}"><span class="rid">${r.id}</span> <span class="pri p-${r.priority}">${r.priority}</span><div class="rt">${esc(r.title)}</div><div class="rm">${esc(areaName[r.area])} · Effort: ${esc(r.effort)}</div></a>`).join('') || '<p class="muted small">Nothing in this timeframe.</p>'}</div>`; }).join('')}</div>`;
 
+if ((M.accepted || []).length) $('#roadmap').innerHTML += `<h3>Accepted risks <span class="muted small">(${M.accepted.length})</span></h3><p class="muted small">The customer has reviewed these findings and decided to accept the risk. They are not part of the roadmap and should be revisited at the next review.</p><table class="t"><thead><tr><th>Finding</th><th>Area</th><th>Reason for accepting</th><th>Accepted</th></tr></thead><tbody>${M.accepted.map(x => `<tr><td>${esc(x.title)}</td><td>${esc(x.topic)}</td><td>${esc(x.reason)}</td><td>${esc(x.at)}${x.by ? ', ' + esc(x.by) : ''}</td></tr>`).join('')}</tbody></table>`;
+
 // ---------------------------------------------------------------- scope
 const S = M.scope;
 $('#scope').innerHTML = `<h2>Scope &amp; method</h2>
@@ -306,6 +308,10 @@ def render_docx(m, path):
             rows.append([h, [(r['id'], {'b': True})], r['title'], AREA_NAME[r['area']], r['effort']])
             fills.append(PRI_COLOR[r['priority']][1])
     d.table(rows, widths=[1.3, 0.5, 2.9, 1.6, 0.7], fills=fills)
+    if m.get('accepted'):
+        d.heading('Accepted risks', 2)
+        d.para('The customer has reviewed these findings and decided to accept the risk. They are not part of the roadmap and should be revisited at the next review.')
+        d.table([['Finding', 'Area', 'Reason for accepting', 'Accepted']] + [[x['title'], x['topic'], x['reason'], (x['at'] + (', ' + x['by'] if x['by'] else '')).strip()] for x in m['accepted']], widths=[2.4, 1.3, 2.4, 0.9], font_size=8)
 
     d.heading('Recommendations', page_break=True)
     for r in m['recs']:

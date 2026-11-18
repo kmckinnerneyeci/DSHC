@@ -637,6 +637,12 @@ def align(m, asm):
                     'Many Microsoft Purview features are already configured; the gaps are where the configuration does not yet match the agreed design for this level. '
                     'The Environment Review lists every requirement with its evidence.')
     _reprioritise(m, f)
+    m['accepted'] = [{'topic': x['topic'], 'title': x['title'], 'detail': x.get('detail') or '', 'reason': (x.get('acceptedRisk') or {}).get('reason', ''),
+                      'at': ((x.get('acceptedRisk') or {}).get('at') or '')[:10], 'by': (x.get('acceptedRisk') or {}).get('by', '')}
+                     for x in f.get('findings', []) if x['status'] == 'accepted']
+    if m['accepted']:
+        n_acc = len(m['accepted'])
+        m['summary'] += f' {n_acc} further finding{"s have" if n_acc != 1 else " has"} been accepted by the customer and {"are" if n_acc != 1 else "is"} listed separately from the roadmap.'
     sev = f.get('bySeverity') or {}
     at_risk = sum(1 for a in m['areas'] if a['status'] == 'At risk')
     assessed_areas = sum(1 for a in m['areas'] if a['status'] != 'Not assessed')

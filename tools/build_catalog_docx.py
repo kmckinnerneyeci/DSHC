@@ -78,6 +78,15 @@ def findings_sections(d, m):
             d.table([['Action', 'Where', 'Finding']] + [[f['recommendation'], f['where'], f['id'] + '\n' + f['title']] for f in rows], widths=[3.4, 2.0, 1.6], font_size=8)
 
 
+def accepted_section(d, F):
+    acc = [f for f in F['findings'] if f['status'] == 'accepted']
+    if not acc:
+        return
+    d.heading(f'Accepted risks ({len(acc)})', 2)
+    d.para('The customer has reviewed these findings and decided to accept the risk. They are not part of the remediation plan above and should be revisited at the next review.')
+    d.table([['Finding', 'Area', 'Reason for accepting', 'Accepted']] + [[f['id'] + '\n' + f['title'], f['topic'], f['acceptedRisk']['reason'], f['acceptedRisk']['at'][:10] + (', ' + f['acceptedRisk']['by'] if f['acceptedRisk'].get('by') else '')] for f in acc], widths=[2.4, 1.3, 2.4, 0.9], font_size=8)
+
+
 def render(m, path):
     d = Docx()
     env = bool(m.get('findings'))
@@ -89,6 +98,7 @@ def render(m, path):
 
     if env:
         findings_sections(d, m)
+        accepted_section(d, m['findings'])
     d.heading('Baseline catalog overview' if env else 'Overview', page_break=env)
     k = m['kpis']
     d.table([[[(x['value'], {'b': True, 'size': 14, 'color': ECI_BLUE}), ('\n' + x['label'], {'b': True}), ('\n' + x['sub'], {'color': '5B6470', 'size': 8})] for x in k]],
