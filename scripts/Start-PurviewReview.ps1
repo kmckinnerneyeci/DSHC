@@ -69,9 +69,6 @@ param(
     [switch]$UseDeviceCode,
 
     [switch]$SkipSummary,
-    # Collects compliance security filters. Needs Organization Management + eDiscovery Administrator and a second
-    # (search-only) Purview sign-in, so it is off by default.
-    [switch]$IncludeSecurityFilters,
 
     # Only check access (Test-ReviewAccess.ps1): which checks this account can run, and what to request
     [switch]$PreflightOnly
@@ -301,15 +298,6 @@ if ('Purview' -in $runPhases) {
         Invoke-Collector '08-IPPS-AuditAndAlerts.ps1'
         Invoke-Collector '09-IPPS-RiskAndCommCompliance.ps1'
         Invoke-Collector '10-IPPS-RBAC.ps1'
-        if ($IncludeSecurityFilters) {
-            try {
-                Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
-                $sp = Get-ReviewSignInParameters -Command 'Connect-IPPSSession' -Parameters $exoParams
-                Connect-IPPSSession @sp -EnableSearchOnlySession
-                Invoke-ReviewCollection -Area 'RBAC' -Name 'ComplianceSecurityFilters' -Command 'Get-ComplianceSecurityFilter'
-            }
-            catch { Add-ReviewManifestEntry -Area 'RBAC' -Name 'ComplianceSecurityFilters' -Status 'Failed' -Note $_.Exception.Message }
-        }
     }
     catch {
         Write-ReviewLog "Purview phase failed: $(Get-ReviewErrorDetail $_)" -Level Error

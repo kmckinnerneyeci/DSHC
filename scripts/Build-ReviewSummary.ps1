@@ -324,11 +324,6 @@ foreach ($k in $riskSets.Keys) {
     if ($null -eq $d) { Add-NotCollected 'Risk & Compliance' $k $riskSets[$k] }
     else { Add-Finding 'Risk & Compliance' $k $d.Count 'Info' $(if ($d.Count) { J ($d | ForEach-Object { V $_ 'Name' }) } else { 'None returned - confirm role group membership before concluding none exist' }) }
 }
-
-if ($manifest) {
-    $ibOff = $manifest | Where-Object { $_.Name -eq 'InfoBarrierAppStatus' -and $_.Note -match 'IBNotEnabledForTenant' }
-    if ($ibOff) { Add-Finding 'Risk & Compliance' 'Information Barriers feature enabled for tenant' 'Not enabled' 'Info' 'Tenant reports IBNotEnabledForTenantException - Information Barriers are not in use' }
-}
 if ($null -ne $std -and $null -ne $prem -and ($std.Count + $prem.Count) -eq 0 -and $null -ne $srch -and $srch.Count -gt 0) {
     Add-Finding 'eDiscovery' 'Content searches exist but no cases are visible' "$($srch.Count) searches / 0 cases" 'Review' 'Cases are only listed for members; confirm case inventory with an eDiscovery Administrator'
 }
@@ -392,8 +387,6 @@ if ($null -ne $rgm) {
     $orgMgmt = @($rgm | Where-Object { $_.RoleGroupName -match 'OrganizationManagement' })
     Add-Finding 'Access' 'Purview Organization Management members' $orgMgmt.Count 'Review' (J ($orgMgmt | ForEach-Object { $_.MemberIdentity }))
 }
-$csf = Get-Data 'RBAC-ComplianceSecurityFilters'
-if ($null -ne $csf) { Add-Finding 'Access' 'Compliance security filters (eDiscovery boundaries)' $csf.Count 'Info' }
 
 # ----------------------------------------------------------------- Output
 $findings | Export-Csv -Path (Join-Path $ReviewPath 'Findings.csv') -NoTypeInformation -Encoding utf8

@@ -15,8 +15,6 @@ Invoke-ReviewCollection -Area $area -Name 'CommComplianceRules'       -Command '
 
 Invoke-ReviewCollection -Area $area -Name 'InfoBarrierPolicies'       -Command 'Get-InformationBarrierPolicy'
 Invoke-ReviewCollection -Area $area -Name 'OrgSegments'               -Command 'Get-OrganizationSegment'
-Invoke-ReviewCollection -Area $area -Name 'InfoBarrierAppStatus'      -Command 'Get-InformationBarrierPoliciesApplicationStatus' `
-    -Parameters @{ All = $true }
 
 # DSPM for AI collection policies (Copilot / AI app interaction capture)
 Invoke-ReviewCollection -Area $area -Name 'DSPMforAICollectionPolicies' -Command 'Get-FeatureConfiguration' -JsonDepth 8 `
