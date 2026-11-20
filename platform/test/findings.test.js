@@ -162,3 +162,17 @@ test('accepted risks leave the open list and roadmap counts, and only apply to o
   assert.strictEqual(out[2].status, 'pass');
   assert.strictEqual(findingsLib.applyAccepted(list, null), list);
 });
+
+test('ai review export is valid JSON with findings, collection and data', () => {
+  const doc = require('../lib/aicontext').build({
+    customer: { name: 'Acme', tenantId: T, tier: 'standard' }, model: { tier: 'Standard', findings: { summary: { score: 50 }, findings: [{ id: 'A', status: 'fail', severity: 'High', topic: 'DLP', title: 'T', detail: 'd', empty: '' }] } },
+    snap: { areas: { DLP: { id: 'DLP', label: 'DLP', state: 'current', datasets: { Policies: { name: 'Policies', status: 'Success', itemCount: 300, collectedAt: 'x' }, Bad: { name: 'Bad', status: 'Failed', note: 'RBAC' } }, gaps: [{ name: 'Bad', status: 'Failed', reason: 'RBAC' }] } } },
+    getData: () => Array.from({ length: 300 }, (_, i) => ({ n: i, blank: '' })), licensing: {}, records: [],
+  });
+  const parsed = JSON.parse(require('../lib/aicontext').text(doc));
+  assert.strictEqual(parsed.findings[0].id, 'A');
+  assert.strictEqual(parsed.collection.gaps[0].reason, 'RBAC');
+  const ds = parsed.data['DLP/Policies'];
+  assert.strictEqual(ds.rows.length, 200);
+  assert.ok(ds.truncated && !('blank' in ds.rows[0]));
+});

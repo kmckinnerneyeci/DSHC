@@ -503,6 +503,9 @@
       h('div', { class: 'card' }, h('h3', null, 'Environment Review'),
         h('p', { class: 'small' }, 'The full review for the technical team, as an interactive report with a tab for each area: findings and priorities, change since the last assessment, the Baseline catalog, label and DLP detail, rollout and licensing. It expands on the Executive report.'),
         h('div', { class: 'row' }, link('env-review.html', 'Download HTML (interactive)'), ' ', link('env-review.docx', 'Download Word'))),
+      ROLE === 'viewer' ? null : h('div', { class: 'card' }, h('h3', null, 'AI review data'),
+        h('p', { class: 'small' }, 'One JSON file with the findings, collection status, licensing, trend and the collected data for this customer, laid out for Copilot to reason over when you need context or are troubleshooting. Large datasets are limited to the first 200 rows; the full version includes every row. Contains customer tenant data: keep it internal and do not commit it.'),
+        h('div', { class: 'row' }, link('ai-review.json', 'Download JSON'), ' ', link('ai-review.json?full=1', 'Download JSON (all rows)'))),
       ROLE === 'viewer' ? null : h('div', { class: 'card' }, h('h3', null, 'Label help page (sample)'),
         h('p', { class: 'small' }, 'A sample employee guide, "Find the right sensitivity label", with a question-by-question wizard and a list of all labels, built from this customer\'s label set in Settings (recommended labels less any removed, plus customer-specific labels). Review the wording with the customer before publishing it on their intranet.'),
         h('div', { class: 'row' }, link('label-help.html', 'Download HTML'))));

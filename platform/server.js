@@ -26,6 +26,7 @@ const requirements = require('./lib/requirements');
 const catalogLib = require('./lib/catalog');
 const envReport = require('./lib/envreport');
 const labelHelp = require('./lib/labelhelp');
+const aiContext = require('./lib/aicontext');
 const findingsLib = require('./lib/findings');
 const history = require('./lib/history');
 const { Runner, listRequests, accessSummary, primaryDomain } = require('./lib/runner');
@@ -219,6 +220,15 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       const c = await store.setCollectorApp(r[1], b.appId || null);
       return send(res, 200, { collectorApp: c.collectorApp || null });
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/ai-review\.json$/)) && req.method === 'GET') {
+      const { v, model } = await envModel(r[1]);
+      const get = getter(v);
+      const doc = aiContext.build({ customer: v.customer, snap: v.snap, getData: get, model, licensing: licensing.review(get), records: await store.listAssessments(r[1]), full: url.searchParams.get('full') === '1' });
+      const b = Buffer.from(aiContext.text(doc));
+      const safe = String(v.customer.name).replace(/[^\w.-]+/g, '-');
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${safe}-AIReview.json"` });
+      return res.end(b);
+    }
     if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/label-help\.html$/)) && req.method === 'GET') {
       const vv = await view(r[1]); const get = getter(vv);
       const model = catalogLib.build(vv.customer, get, licensing.review(get));
@@ -322,7 +332,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (role === 'viewer' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/onboard/')) && !viewerAllowed(req, url.pathname, demo)) return send(res, 403, { error: 'Read-only access.' });
       req.role = role;
       if (url.pathname.startsWith('/api/')) {
-        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
+        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|ai-review\.json|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
         if (!(hosted && !isLocal) && !demo && (given.length !== want.length || !crypto.timingSafeEqual(given, want))) return send(res, 401, { error: 'Missing or invalid token.' });
