@@ -110,7 +110,7 @@ function build(kind, customer, p, outRoot) {
   const mode = process.env.PLATFORM_HOSTED === '1' ? 'devicecode' : ['browser', 'wam', 'devicecode'].includes(p.signIn) ? p.signIn : 'browser';
   const env = mode === 'wam' ? {} : { PURVIEW_REVIEW_SIGNIN: mode === 'devicecode' ? 'DeviceCode' : 'Browser' };
   if (p.appOnly === true) {
-    const appId = process.env.PLATFORM_COLLECTOR_APP_ID, thumb = process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT;
+    const appId = (customer.collectorApp && customer.collectorApp.appId) || process.env.PLATFORM_COLLECTOR_APP_ID, thumb = process.env.PLATFORM_COLLECTOR_CERT_THUMBPRINT;
     const pfx = process.env.PLATFORM_COLLECTOR_PFX_B64, pfxPw = process.env.PLATFORM_COLLECTOR_PFX_PASSWORD;
     if (!appId || !(thumb || (pfx && pfxPw))) throw httpError(409, 'App-only collection is not configured on this server (collector app ID and certificate).');
     if (!customer.collector) throw httpError(409, 'Connect the tenant first: consent has not been recorded for this customer.');

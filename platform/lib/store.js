@@ -112,6 +112,21 @@ class Store {
     await this._put(this.key(id, 'customer.json'), c);
     return c;
   }
+  // Connect (or, with appId = null, disconnect) an app registration the customer created in their own tenant.
+  async setCollectorApp(id, appId) {
+    const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
+    if (appId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(appId))) throw httpError(400, 'Application (client) ID must be a GUID.');
+      const now = new Date().toISOString();
+      c.collectorApp = { appId: String(appId).toLowerCase(), connectedAt: now };
+      c.collector = { tenant: c.tenantId, consentedAt: now, via: 'customer-app' };
+    } else {
+      if (c.collector && c.collector.via === 'customer-app') c.collector = null;
+      delete c.collectorApp;
+    }
+    await this._put(this.key(id, 'customer.json'), c);
+    return c;
+  }
   async recordConsent(id, consent) {
     const c = await this.getCustomer(id); if (!c) throw httpError(404, 'Customer not found.');
     c.collector = consent;

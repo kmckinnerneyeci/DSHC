@@ -607,6 +607,19 @@
             setTimeout(() => { b.textContent = 'Copy script'; }, 2500);
           } }, 'Copy script')),
           h('pre', { class: 'log', tabindex: '0' }, o.roleScript))));
+      const copy = (txt, label) => h('button', { type: 'button', class: 'alt', onclick: async (ev) => {
+        const b = ev.target;
+        try { await navigator.clipboard.writeText(txt); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed: select the text instead'; }
+        setTimeout(() => { b.textContent = label; }, 2500);
+      } }, label);
+      const idIn = h('input', { type: 'text', placeholder: 'Application (client) ID from the customer', value: o.ownApp.appId || '', size: 40 });
+      const save = async (appId) => { try { await api('POST', `/api/customers/${id}/collector-app`, { appId }); } catch (e) { alert(e.message); return; } route(); };
+      body.push(h('details', { class: 'card', open: o.ownApp.appId ? '' : null }, h('summary', null, h('b', null, 'Alternative: the customer creates their own app registration'), o.ownApp.appId ? ' - connected' : ''),
+        h('p', null, 'Use this when the customer prefers to own the app registration instead of approving the shared ECI app. Their Global Administrator runs a script that creates the app with the same read-only permissions and uploads the ECI public certificate (no secret is exchanged). They send back the tenant ID, application (client) ID, primary domain and SharePoint admin URL. Enter the client ID below and set the domain and SharePoint admin URL in Settings.'),
+        o.ownApp.available ? h('div', { class: 'row' }, copy(o.ownApp.email, 'Copy email to customer'), copy(o.ownApp.script, 'Copy script only')) : h('p', { class: 'muted' }, 'The ECI public certificate is not available on this server, so the script cannot be generated.'),
+        h('div', { class: 'row' }, idIn, h('button', { type: 'button', onclick: () => save(idIn.value.trim()) }, o.ownApp.appId ? 'Update client ID' : 'Connect customer app'),
+          o.ownApp.appId ? h('button', { type: 'button', class: 'alt', onclick: () => { if (confirm('Go back to the shared ECI app for this customer?')) save(null); } }, 'Disconnect') : null),
+        o.ownApp.appId ? h('p', { class: 'small' }, `Collections for this customer sign in with the customer's own app (${o.ownApp.appId}), connected ${when(o.ownApp.connectedAt)}.`) : null));
     }
     return h('details', { class: 'card', open: (err || !o.consent) ? '' : null }, h('summary', null, h('b', null, 'Connect tenant (no repeated sign-ins)'), o.consent ? ' - consent recorded' : ''), ...body);
   }
