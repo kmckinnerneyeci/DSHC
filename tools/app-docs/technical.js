@@ -232,7 +232,7 @@ ${table(['Output', 'Built by', 'Contents and format'], [
     ['<code>GET …/onboarding</code>, <code>GET /onboard/consented</code>', 'Consent link, tenant-pinned role script, consent callback'],
     ['<code>POST /api/customer-requests</code>, <code>GET/PUT /api/request-recipients</code>', 'Account team customer request (viewer-allowed); notification recipients (PUT admin only)'],
     ['<code>GET /api/portfolio</code>, <code>GET /api/customers?brief=1</code>', 'Portfolio overview and the sidebar customer list'],
-    ['<code>POST …/findings/:id/accept</code>, <code>…/reopen</code>', 'Accept a risk (accepted by and reason are required) or reopen it. Accepted findings are removed from the roadmap and score and listed in their own report section; history keeps the original status'],
+    ['<code>POST …/findings/accept</code>, <code>…/findings/reopen</code>', 'Accept a risk (body: finding id, reason and accepted by, both required) or reopen it. Accepted findings are removed from the roadmap and score and listed in their own report section; history keeps the original status'],
     ['<code>POST …/collector-app</code>', 'Connect or disconnect a customer-owned app registration (client ID); the onboarding response carries the generated email and script'],
     ['<code>GET …/ai-review.json[?full=1]</code>', 'Consultant-only AI review export: guide, findings, collection gaps, licensing, trend and the newest good rows of each data set (200-row cap unless full=1). Contains tenant data'],
     ['<code>DELETE /api/customers/:id</code>', 'Remove a customer (body <code>{confirm:"REMOVE"}</code>)'],
