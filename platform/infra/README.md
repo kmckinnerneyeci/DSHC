@@ -27,5 +27,5 @@ az acr build --registry <registry> --image purview-platform:<tag> --file platfor
 ```
 
 ## Open items
-- The collector Entra app lives in the Brownbear tenant for the POC; move it to ECI's tenant (with publisher verification) before real customers. Its certificate expires Nov 2027; rotate the Key Vault secrets before then.
+- The collector Entra app lives in the Brownbear tenant for the POC; move it to ECI's tenant (with publisher verification) before real customers. Plan, IT requirements, steps and cost estimate: `docs/MIGRATION-ECI-TENANT.md`. Its certificate expires Nov 2027; rotate the Key Vault secrets before then.
 - Access checks, scoped runs and request packs still run inside the web app process (single replica); only app-only collections run as Jobs.
