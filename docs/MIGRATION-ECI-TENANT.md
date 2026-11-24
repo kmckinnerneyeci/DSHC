@@ -25,7 +25,7 @@ The app reads customer tenants through one multi-tenant Entra app registration (
 | 9 | Name / URL | Either accept the generated `*.azurecontainerapps.io` address or provide a custom domain (recommended: `purviewreview.eci.com`, a CNAME to the Container App plus a managed or uploaded certificate) and certificate. A custom domain avoids changing the redirect URIs and the customer consent link if the app is ever rebuilt. |
 | 10 | Data approval | The app stores customer tenant configuration (user principal names, site names, policy settings; no mail or file content). IT or security sign-off on storage, retention (blob versioning, 14-day soft delete) and who can read it. |
 | 11 | Operations | Cost centre and tags, a budget alert, who owns certificate rotation (collector certificate expires Nov 2027) and who gets alerts. |
-| 12 | Optional demo | A second, read-only demo environment for events (separate resource group, no customer data, no sign-in). Say whether it goes in the same subscription. |
+| 12 | Demo environment (required) | A second, read-only demo environment for showing the product to customers without exposing any customer data: separate resource group, its own storage, synthetic data only, no connection to any tenant, no collector certificate. Same subscription is fine. Decide whether it is open to anyone with the link or restricted (for example by the consultants group or an IP allow list). |
 
 ## 3. Resources to be created and estimated monthly cost
 
@@ -42,7 +42,7 @@ Everything is defined in `platform/infra` (Bicep). Estimates assume one producti
 | Log Analytics + Application Insights | Pay-as-you-go, 30-day retention | $0 to $5 | First 5 GB per month free; then about $2.30 per GB. |
 | Managed identity, Entra app registrations, groups | n/a | $0 | |
 | **Production total** | | **about $30 to $90 (planning figure $60)** | About $360 to $1,100 per year. |
-| Demo environment (optional) | Same app in demo mode, own registry | $25 to $55 | Share one registry between the two environments to save about $5. |
+| Demo environment (required) | Same app in demo mode, no job, no secrets | $20 to $50 | Share the production registry to save about $5. Holds synthetic data only. |
 
 Optional, only if ECI policy requires them (all add cost):
 - **Front Door Standard + WAF** in front of the app: about $35 per month base plus usage.
@@ -50,6 +50,8 @@ Optional, only if ECI policy requires them (all add cost):
 - **Defender for Cloud** plans on the subscription, per ECI standard.
 
 Not required: any Microsoft 365 or Purview licence for the app itself. The tenants being assessed carry their own licences. No SQL, no VM, no Premium SKU.
+
+**Production plus demo: about $50 to $140 per month (planning figure $90).**
 
 Costs not included: engineering time for the migration and ongoing patching of the container image (Node, PowerShell and Python base layers).
 
@@ -97,7 +99,8 @@ Commands are the intended path and have not been run end to end in ECI's tenant;
 3. Put the secrets in the new Key Vault (the deploying user needs Key Vault Secrets Officer; the app identity already has Secrets User): `auth-client-secret`, `collector-pfx` (base64 of the PFX), `collector-pfx-password`.
 4. Build the image in the new registry from a clean staging folder (see `platform/infra/README.md`): `az acr build --registry <acr> --image purview-platform:<tag> --file platform/Dockerfile <staging>`.
 5. Set `appImage` to the new tag and redeploy the Bicep. Check `/healthz` returns 200 and that sign-in works for a consultant and for an account team member.
-6. Replace `platform/config/collector-cert.b64` with the new public certificate (base64 DER), rebuild and redeploy (this is what the customer-owned app script uploads).
+6. Deploy the demo environment: `platform/infra/demo.bicepparam` (set `demo = true`, the image tag and region). It seeds synthetic customers on first start and forces the read-only role, so it never touches a customer tenant or a collector secret. Confirm it loads and that no download offers real data.
+7. Replace `platform/config/collector-cert.b64` with the new public certificate (base64 DER), rebuild and redeploy (this is what the customer-owned app script uploads).
 
 **D. Data (only if real data exists in the POC)**
 1. Give the migrating engineer Storage Blob Data Contributor on both storage accounts.
@@ -121,7 +124,7 @@ Commands are the intended path and have not been run end to end in ECI's tenant;
 
 - Certificate lifecycle: 2-year collector certificate with a calendar reminder 60 days before expiry; sign-in client secret 1 year (or move to a federated credential later).
 - Run the Bicep from a pipeline (GitHub Actions with OIDC) instead of by hand; the delivery process is manual today.
-- Decide whether the demo environment lives in ECI's tenant or stays separate.
+- Demo access: the demo needs no customer data and no sign-in by design, but IT may prefer to restrict who can reach it.
 - `groupMembershipClaims = SecurityGroup` is limited to about 200 groups per token; if consultants are in more, switch to "groups assigned to the application".
 - Add budget and availability alerts (Container App restarts, failed job executions).
 
