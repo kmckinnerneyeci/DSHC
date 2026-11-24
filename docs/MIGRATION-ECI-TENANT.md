@@ -128,3 +128,21 @@ Commands are the intended path and have not been run end to end in ECI's tenant;
 ## 8. Information to send back to the platform owner
 
 Tenant ID, subscription ID, region, resource group naming, the two group object IDs, sign-in app client ID, collector app ID, final URL, and confirmation that publisher verification is complete.
+
+## 9. Removing the Brownbear collector from customer tenants
+
+Every customer that approved the POC collector has an enterprise application (service principal) in their tenant whose **Application (client) ID is `d642a046-13b7-4408-9585-953e957db764`**. That ID is the same in every tenant, so it is the identifier to look for. Which customers are affected: each customer in the app whose Access check and collection page shows a connected tenant (consent recorded, not "customer app"). Customers that use their own app registration are not affected.
+
+Do this after the new collector is approved and a collection has succeeded, so there is no gap. A Global Administrator or Application Administrator in the customer tenant (or ECI's delegated admin) runs it:
+
+```powershell
+Connect-MgGraph -TenantId <customer tenant ID> -Scopes 'Application.ReadWrite.All','RoleManagement.ReadWrite.Directory'
+$sp = Get-MgServicePrincipal -Filter "appId eq 'd642a046-13b7-4408-9585-953e957db764'"
+$sp | Select-Object DisplayName, Id, AppId
+Get-MgServicePrincipalAppRoleAssignment -ServicePrincipalId $sp.Id | Select-Object ResourceDisplayName, AppRoleId   # what it held
+Remove-MgServicePrincipal -ServicePrincipalId $sp.Id
+```
+
+Deleting the service principal also removes its application permissions and its Global Reader, Compliance Administrator and Security Reader role assignments. Portal alternative: Entra admin centre, Enterprise applications, filter on the application ID, Properties, Delete. Check Purview and Exchange role groups afterward in case the principal was added there by hand. Deleted service principals can be restored for 30 days, so wait that long before treating the clean-up as final.
+
+Last step on the ECI side: delete the Brownbear "ECI Purview Collector (POC)" app registration (step F2); until then the tenant-side removal is the only thing that cuts off access.
