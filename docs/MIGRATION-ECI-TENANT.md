@@ -20,9 +20,9 @@ The app reads customer tenants through one multi-tenant Entra app registration (
 | 4 | Region | East US today. Choose the region ECI prefers for data residency; Container Apps Jobs and the other services are available in all main regions. |
 | 5 | Entra rights | An account with **Application Administrator** or Cloud Application Administrator to create two app registrations (section 5), and a Global Administrator once to grant admin consent on the sign-in app if ECI blocks user consent. |
 | 6 | Two security groups | Consultants (full access) and Account Team (read-only). Send the object IDs. |
-| 7 | Publisher verification | ECI's verified Cloud Partner Program (MPN) ID, a verified custom domain on the tenant, and an MPN account admin who is also Application Administrator to complete verification on the collector app. This is the longest lead item, so start it first. |
+| 7 | Publisher verification | ECI's verified Cloud Partner Program (MPN) ID, the domain `eci.com` verified on the tenant (confirm it shows as Verified under Entra, Custom domain names, and that the collector app's publisher domain is `eci.com`), and an MPN account admin who is also Application Administrator to complete verification on the collector app. This is the longest lead item, so start it first. |
 | 8 | Network and policy | Outbound internet from the Container Apps environment to: login.microsoftonline.com, graph.microsoft.com, outlook.office365.com and ps.compliance.protection.outlook.com (Exchange and Purview), *.sharepoint.com, and for image builds mcr.microsoft.com, github.com, powershellgallery.com and registry.npmjs.org. Confirm Azure Policy does not block public ingress on Container Apps, or agree the alternative (section 3). |
-| 9 | Name / URL | Either accept the generated `*.azurecontainerapps.io` address or provide a custom domain (for example purview.<eci domain>) and certificate. A custom domain avoids changing the redirect URIs and the customer consent link if the app is ever rebuilt. |
+| 9 | Name / URL | Either accept the generated `*.azurecontainerapps.io` address or provide a custom domain (recommended: `purview.eci.com`, a CNAME to the Container App plus a managed or uploaded certificate) and certificate. A custom domain avoids changing the redirect URIs and the customer consent link if the app is ever rebuilt. |
 | 10 | Data approval | The app stores customer tenant configuration (user principal names, site names, policy settings; no mail or file content). IT or security sign-off on storage, retention (blob versioning, 14-day soft delete) and who can read it. |
 | 11 | Operations | Cost centre and tags, a budget alert, who owns certificate rotation (collector certificate expires Nov 2027) and who gets alerts. |
 | 12 | Optional demo | A second, read-only demo environment for events (separate resource group, no customer data, no sign-in). Say whether it goes in the same subscription. |
@@ -78,7 +78,7 @@ Commands are the intended path and have not been run end to end in ECI's tenant;
 
 **A. Prepare (ECI IT plus platform owner)**
 1. IT supplies the items in section 2; register the resource providers.
-2. Start publisher verification (MPN ID, verified domain) in parallel; it can take days.
+2. Start publisher verification (MPN ID, `eci.com` verified) in parallel; it can take days.
 3. Create the two security groups; note their object IDs.
 
 **B. Entra app registrations (in ECI's tenant)**
