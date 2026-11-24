@@ -25,7 +25,7 @@ The app reads customer tenants through one multi-tenant Entra app registration (
 | 9 | Name / URL | Either accept the generated `*.azurecontainerapps.io` address or provide a custom domain (recommended: `purviewreview.eci.com`, a CNAME to the Container App plus a managed or uploaded certificate) and certificate. A custom domain avoids changing the redirect URIs and the customer consent link if the app is ever rebuilt. |
 | 10 | Data approval | The app stores customer tenant configuration (user principal names, site names, policy settings; no mail or file content). IT or security sign-off on storage, retention (blob versioning, 14-day soft delete) and who can read it. |
 | 11 | Operations | Cost centre and tags, a budget alert, who owns certificate rotation (collector certificate expires Nov 2027) and who gets alerts. |
-| 12 | Demo environment (required) | A second environment that shows the account team (read-only) experience, for showing the product to customers without exposing any customer data. It has no collector, no collection job, no Key Vault secrets and no sign-in app: separate resource group, its own storage, synthetic data only, no connection to any tenant, no collector certificate. Same subscription is fine. Decide whether it is open to anyone with the link or restricted (for example by the consultants group or an IP allow list). |
+| 12 | Demo environment (required) | A second environment that shows the account team (read-only) experience, for showing the product to customers without exposing any customer data. It has no collector, no collection job, no collector secrets: separate resource group, its own storage, synthetic data only, no connection to any tenant, no collector certificate. Same subscription is fine. **Locked down in production:** Entra sign-in is required, limited to the same two groups as the main app, the consultants (admin) group and the account team (viewer) group, using the same sign-in app registration (add the demo URL as a second redirect). Nobody outside those groups can open it. |
 
 ## 3. Resources to be created and estimated monthly cost
 
@@ -99,7 +99,7 @@ Commands are the intended path and have not been run end to end in ECI's tenant;
 3. Put the secrets in the new Key Vault (the deploying user needs Key Vault Secrets Officer; the app identity already has Secrets User): `auth-client-secret`, `collector-pfx` (base64 of the PFX), `collector-pfx-password`.
 4. Build the image in the new registry from a clean staging folder (see `platform/infra/README.md`): `az acr build --registry <acr> --image purview-platform:<tag> --file platform/Dockerfile <staging>`.
 5. Set `appImage` to the new tag and redeploy the Bicep. Check `/healthz` returns 200 and that sign-in works for a consultant and for an account team member.
-6. Deploy the demo environment: `platform/infra/demo.bicepparam` (set `demo = true`, the image tag and region). It seeds synthetic customers on first start and forces the read-only account team role, so it has no collector app, job or certificate and never touches a customer tenant. Confirm it loads and that no download offers real data.
+6. Deploy the demo environment: `platform/infra/demo.bicepparam` (set `demo = true`, the image tag and region, plus `authClientId`, `allowedGroupId` and `viewerGroupId` so sign-in is on; add the demo callback URL to the sign-in app and its client secret to the demo Key Vault as `auth-client-secret`). It seeds synthetic customers on first start and forces the read-only account team role, so it has no collector app, job or certificate and never touches a customer tenant. Confirm it loads and that no download offers real data.
 7. Replace `platform/config/collector-cert.b64` with the new public certificate (base64 DER), rebuild and redeploy (this is what the customer-owned app script uploads).
 
 **D. Data (only if real data exists in the POC)**
@@ -124,7 +124,7 @@ Commands are the intended path and have not been run end to end in ECI's tenant;
 
 - Certificate lifecycle: 2-year collector certificate with a calendar reminder 60 days before expiry; sign-in client secret 1 year (or move to a federated credential later).
 - Run the Bicep from a pipeline (GitHub Actions with OIDC) instead of by hand; the delivery process is manual today.
-- Demo access: the demo needs no customer data and no sign-in by design, but IT may prefer to restrict who can reach it.
+- Demo access: in production the demo requires sign-in and is limited to the consultants and account team groups. It holds synthetic data only, so the lock is about keeping the product walkthrough internal, not protecting customer data.
 - `groupMembershipClaims = SecurityGroup` is limited to about 200 groups per token; if consultants are in more, switch to "groups assigned to the application".
 - Add budget and availability alerts (Container App restarts, failed job executions).
 
