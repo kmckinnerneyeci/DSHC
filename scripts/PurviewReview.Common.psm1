@@ -1,5 +1,5 @@
-﻿#Requires -Version 7.2
-# ToolkitVersion: 2.17
+#Requires -Version 7.2
+# ToolkitVersion: 2.18
 <#
 .SYNOPSIS
     Shared helpers for the ECI Microsoft Purview environment review (READ-ONLY).
@@ -17,7 +17,7 @@
 $script:ReviewOutputPath   = $null
 $script:ReviewLogFile      = $null
 $script:ReviewManifest     = [System.Collections.Generic.List[object]]::new()
-$script:ReadOnlyExceptions = @('Search-UnifiedAuditLog', 'Export-ActivityExplorerData')
+$script:ReadOnlyExceptions = @('Search-UnifiedAuditLog', 'Export-ActivityExplorerData', 'Export-SPODataAccessGovernanceInsight')
 # Errors from Microsoft's service (not permissions): worth retrying, and not a reason to request another role.
 $script:TransientErrorPattern = 'server side error|try again|temporarily|timed? ?out|throttl|\b50[0234]\b|ServiceUnavailable|InternalServerError'
 

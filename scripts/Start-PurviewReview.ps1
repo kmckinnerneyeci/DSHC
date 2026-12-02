@@ -1,5 +1,5 @@
-﻿#Requires -Version 7.2
-# ToolkitVersion: 2.17
+#Requires -Version 7.2
+# ToolkitVersion: 2.18
 <#
 .SYNOPSIS
     ECI Microsoft Purview environment review - READ-ONLY data collection runner.
@@ -12,7 +12,7 @@
       Graph       Tenant, licensing (Purview service plans), Entra admin roles, PIM eligibility
       Exchange    Audit config, IRM/OME, mail flow rules, journaling, MRM, Customer Key, PAM,
                   audit ingestion sample, optional mailbox hold/archive inventory
-      SharePoint  Tenant label/sharing settings, optional site label inventory
+      SharePoint  Tenant label/sharing settings, optional site label inventory, broken permission inheritance (Data access governance report)
       Purview     Sensitivity labels, auto-labeling, DLP, SITs/EDM, retention & records,
                   eDiscovery, audit retention, alert policies, Insider Risk, Communication
                   Compliance, Information Barriers, DSPM for AI, Purview RBAC,
@@ -56,6 +56,11 @@ param(
     # Per-site sensitivity label / sharing inventory (excludes OneDrive)
     [switch]$IncludeSiteInventory,
 
+    # Broken permission inheritance: by default the latest Data access governance Site permissions report in the tenant is read.
+    # Optional: a Site permissions CSV from SharePoint admin center, and the CSV from Invoke-SharePointFullScan.ps1 (folder/file detail).
+    [string]$DagReportCsv,
+    [string]$SharePointItemScanCsv,
+
     # Summarise Activity explorer label/DLP activity for the last N days
     [switch]$IncludeActivityExplorer,
     [ValidateRange(1, 30)][int]$ActivityExplorerDays = 7,
@@ -77,7 +82,7 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # ---- Make sure every toolkit file is from the same release (mixed old/new files cause export and summary errors)
-$expectedVersion = '2.17'
+$expectedVersion = '2.18'
 $toolkitFiles = @(Get-ChildItem -Path $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1', '.psm1' }) +
                 @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Collectors') -Filter '*.ps1' -File)
 $stale = foreach ($f in $toolkitFiles) {
@@ -276,6 +281,7 @@ if ('SharePoint' -in $runPhases) {
             }
             Connect-ReviewSharePoint -Url $SharePointAdminUrl
             Invoke-Collector '03-SPO-TenantSettings.ps1'
+            Invoke-Collector '11-SPO-PermissionInheritance.ps1'
         }
         catch {
             Write-ReviewLog "SharePoint phase failed: $($_.Exception.Message)" -Level Error

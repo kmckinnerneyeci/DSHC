@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SharePoint Broken Inheritance Report</title>
+<style>
+__FONTS__
+:root{
+  --display:"Darker Grotesque",Arial,sans-serif;--body:"Poppins",Arial,sans-serif;--bg:#f9f9fb;--card:#fff;--fg:#1d1d28;--muted:#55556a;--line:#e0e2ec;--accent:#2b2867;--accent-soft:#f4f4f7;--brand:#2b2867;--brand2:#00929e;
+  --crit:#a4262c;--high:#d83b01;--med:#c19c00;--low:#2b2867;--info:#6b6995;
+  --c1:#2b2867;--c2:#00929e;--c3:#858caa;--c4:#96c038;--c5:#6b6995;--c6:#4db3bb;--c7:#aaaeca;--c8:#b6d374;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#14141c;--card:#1e1e2a;--fg:#ececf3;--muted:#b3b3c6;--line:#34344a;--accent:#858cb4;--accent-soft:#25244a;
+  --crit:#f1707b;--high:#ff8c5a;--med:#f2c94c;--low:#858cb4;--info:#b3b3c6;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--body)}
+h1,h2,h3,.kpi .v{font-family:var(--display);font-weight:500}
+.wrap{max-width:1280px;margin:0 auto;padding:24px}
+header.hero{background:var(--brand);border-block-end:4px solid var(--brand2);color:#fff;padding:24px;border-radius:12px;margin-block-end:20px}
+header.hero img{height:34px;width:auto;display:block;margin-block-end:14px}
+header.hero h1{margin:0 0 6px;font-size:2.2rem}
+header.hero .meta{opacity:.9;font-size:13px}
+.summary{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-block-end:20px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-block-end:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;border-block-start:4px solid var(--accent)}
+.kpi .v{font-size:28px;font-weight:700}
+.kpi .l{color:var(--muted);font-size:12px}
+.kpi.crit{border-block-start-color:var(--crit)} .kpi.high{border-block-start-color:var(--high)} .kpi.med{border-block-start-color:var(--med)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-block-end:20px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-block-end:20px}
+.grid2 .card{margin:0}
+h2{font-size:1.7rem;color:var(--accent);margin:0 0 12px;font-weight:600}
+h3{font-size:1.3rem;margin:0 0 8px}
+.muted{color:var(--muted)}
+.bar-row{display:grid;grid-template-columns:minmax(120px,34%) 1fr 48px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.bar-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-track{background:var(--accent-soft);border-radius:4px;height:14px;overflow:hidden;display:flex}
+.bar-fill{height:100%}
+.bar-row .num{text-align:end;font-variant-numeric:tabular-nums}
+.donut-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.legend{list-style:none;margin:0;padding:0;font-size:13px}
+.legend li{display:flex;align-items:center;gap:8px;margin:4px 0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 8px;border-block-end:1px solid var(--line);text-align:start;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+.sev{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+.sev4{background:var(--crit)}.sev3{background:var(--high)}.sev2{background:var(--med);color:#1b2430}.sev1{background:var(--low)}.sev0{background:var(--info)}
+.tag{display:inline-block;padding:0 6px;margin:1px 2px;border:1px solid var(--line);border-radius:4px;font-size:11px;color:var(--muted)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-block-end:12px}
+.filters input,.filters select,.filters button{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.filters input{flex:1;min-width:220px}
+.filters button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent)}
+details.site{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--card)}
+details.site>summary{padding:10px 14px;cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.site>summary .cnt{margin-inline-start:auto;font-weight:400;color:var(--muted);font-size:12px}
+.lib{padding:4px 14px 12px}
+.lib h3{margin:10px 0 6px;color:var(--accent)}
+details.obj{border-inline-start:2px solid var(--line);margin:3px 0}
+details.obj>summary{cursor:pointer;padding:4px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+details.obj>summary .p{font-family:Consolas,monospace;font-size:12.5px;word-break:break-all}
+.objbody{padding:4px 8px 10px 22px}
+.icon{font-size:13px}
+.note{font-size:12px;color:var(--muted);margin-block-start:4px}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:16px}
+@media print{
+  body{background:#fff}.filters,#exportBtn{display:none}
+  .card,.kpi,details.site{break-inside:avoid}
+  header.hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img src="__LOGO__" alt="ECI">
+    <h1>SharePoint Permission Inheritance Review</h1>
+    <div class="meta" id="heroMeta"></div>
+  </header>
+
+  <div class="summary" id="execSummary"></div>
+  <div id="siteLevel"></div>
+  <div id="itemLevel">
+  <div class="card" style="border-inline-start:4px solid var(--accent)"><h2 style="margin:0">Folder and file detail</h2><div class="muted">Each library, folder and file with broken inheritance, from the item-level scan.</div></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h2>Unique-permission scopes by site</h2><div id="chartSites"></div></div>
+    <div class="card"><h2>Where inheritance is broken</h2><div id="chartTypes"></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Who has access on broken scopes</h2><div class="muted" style="font-size:12px;margin-block-end:6px">Number of unique-permission objects each kind of principal appears on</div><div id="chartPrincipals"></div></div>
+    <div class="card"><h2>Risk distribution</h2><div id="chartRisk"></div></div>
+  </div>
+
+  <div class="card"><h2>Key findings and recommendations</h2><div id="findings"></div></div>
+
+  <div class="card">
+    <h2>Explore every broken-inheritance location</h2>
+    <div class="filters">
+      <input id="fSearch" type="search" placeholder="Search path, folder or person...">
+      <select id="fSite"><option value="">All sites</option></select>
+      <select id="fSev"><option value="-1">All risk levels</option><option value="4">Critical</option><option value="3">High and above</option><option value="2">Medium and above</option><option value="1">Low and above</option></select>
+      <select id="fType"><option value="">All object types</option><option>Library</option><option>Folder</option><option>File</option></select>
+      <button id="exportBtn" type="button">Export filtered list (CSV)</button>
+    </div>
+    <div class="muted" id="exploreCount"></div>
+    <div id="explorer"></div>
+  </div>
+
+  <div class="card" id="failedCard"><h2>Sites that could not be scanned</h2><div id="failed"></div></div>
+  </div>
+  <div class="card" id="nextSteps" style="display:none"><h2>Next step: folder and file detail</h2><p>This report shows how much broken inheritance each site has. To show exactly <em>which</em> libraries, folders and files are affected and who has access to each, ECI runs an item-level scan of the sites listed above with broken inheritance. That detail is added to this same report.</p></div>
+
+  <div class="card" id="howItem">
+    <h2>How to read this report</h2>
+    <p>Each entry is a document library, folder or file that no longer inherits permissions from its parent, so access is managed separately from the site. Risk levels are assigned from who has access on that object:</p>
+    <table><tbody>
+      <tr><td><span class="sev sev4">Critical</span></td><td>"Anyone" (anonymous) sharing links or the <em>Everyone</em> claim, which includes external users.</td></tr>
+      <tr><td><span class="sev sev3">High</span></td><td>Guest or external users, or <em>Everyone except external users</em> (the whole organization).</td></tr>
+      <tr><td><span class="sev sev2">Medium</span></td><td>Organization-wide sharing links, or individual users granted Full Control directly.</td></tr>
+      <tr><td><span class="sev sev1">Low</span></td><td>Individual users granted directly, or specific-people sharing links. Access is limited but hard to govern.</td></tr>
+      <tr><td><span class="sev sev0">Info</span></td><td>Only groups are granted. Access is structured, but the break still adds management overhead.</td></tr>
+    </tbody></table>
+    <p class="note">"Matches parent" means the object's permissions are identical to its parent's unique permissions, so restoring inheritance there would change nothing for users. These are the easiest cleanup wins. "Limited Access" entries are system-generated and are excluded unless the scan was run with them included.</p>
+  </div>
+  <footer id="foot"></footer>
+</div>
+
+<script type="application/json" id="reportData">__REPORT_DATA__</script>
+<script>
+(function(){
+'use strict';
+var DATA = JSON.parse(document.getElementById('reportData').textContent);
+var META = DATA.meta || {};
+var RAW = DATA.rows || [];
+var SEV_NAMES = ['Info','Low','Medium','High','Critical'];
+var COLORS = ['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c8)'];
+var SEV_COLORS = ['var(--info)','var(--low)','var(--med)','var(--high)','var(--crit)'];
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function $(id){return document.getElementById(id);}
+function fmt(n){return Number(n).toLocaleString();}
+function isTrue(v){return v===true||String(v).toLowerCase()==='true';}
+
+function classify(r){
+  var n=String(r.PrincipalName||''), l=String(r.PrincipalLoginName||'').toLowerCase(), t=String(r.PrincipalType||'');
+  var lv=String(r.PermissionLevels||'');
+  var m=/sharinglinks\.[^.]+\.([a-z]+)/i.exec(n)||/sharinglinks\.[^.]+\.([a-z]+)/i.exec(l);
+  if(m){var k=m[1].toLowerCase();
+    if(k.indexOf('anonymous')===0) return {cat:'Anyone link (anonymous)',sev:4};
+    if(k.indexOf('organization')===0) return {cat:'Organization sharing link',sev:2};
+    return {cat:'Specific-people sharing link',sev:1};}
+  if(l.indexOf('c:0(.s|true')>=0||n.toLowerCase()==='everyone') return {cat:'Everyone',sev:4};
+  if(l.indexOf('spo-grid-all-users')>=0||/everyone except external/i.test(n)) return {cat:'Everyone except external users',sev:3};
+  if(l.indexOf('#ext#')>=0||l.indexOf('urn:spo:guest')>=0) return {cat:'Guest / external user',sev:3};
+  if(l.indexOf('federateddirectoryclaimprovider')>=0) return {cat:'Microsoft 365 group',sev:0};
+  if(l.indexOf('c:0t.c|tenant|')===0||/securitygroup/i.test(t)) return {cat:'Security group',sev:0};
+  if(/sharepointgroup/i.test(t)) return {cat:'SharePoint group',sev:0};
+  if(/user/i.test(t)) return {cat:'Individual user',sev:/full control/i.test(lv)?2:1};
+  return {cat:'Other principal',sev:0};
+}
+
+// ---- Build object model ----
+var failed=[], objMap={}, objs=[];
+RAW.forEach(function(r){
+  if(String(r.Status||'')==='Failed'){failed.push(r);return;}
+  if(!r.ObjectPath) return;
+  var key=(r.SiteUrl||'')+'|'+r.ObjectPath;
+  var o=objMap[key];
+  if(!o){
+    o={site:r.SiteUrl||'',siteTitle:r.SiteTitle||r.SiteUrl||'',library:r.Library||'',type:r.ObjectType||'',name:r.ObjectName||'',
+       path:r.ObjectPath,parent:r.ParentPath||'',principals:[],sev:0,flags:{}};
+    objMap[key]=o; objs.push(o);
+  }
+  if(r.PrincipalName||r.PrincipalLoginName){
+    var c=classify(r);
+    o.principals.push({name:r.PrincipalName||r.PrincipalLoginName,login:r.PrincipalLoginName||'',type:r.PrincipalType||'',levels:r.PermissionLevels||'',cat:c.cat,sev:c.sev});
+    if(c.sev>o.sev) o.sev=c.sev;
+  }
+});
+objs.forEach(function(o){
+  var sitePath='';try{sitePath=new URL(o.site).pathname.replace(/\/$/,'');}catch(e){}
+  var rel=o.path.indexOf(sitePath)===0?o.path.substring(sitePath.length):o.path;
+  o.depth=Math.max(0,rel.split('/').filter(Boolean).length-1);
+  o.sig=o.principals.map(function(p){return (p.login||p.name)+'='+p.levels;}).sort().join('|');
+  if(o.principals.length===0) o.flags.empty=true;
+  if(o.principals.some(function(p){return p.cat==='Individual user';})) o.flags.direct=true;
+  if(o.principals.some(function(p){return /sharing link/i.test(p.cat)||/^Anyone link/.test(p.cat);})) o.flags.link=true;
+});
+objs.forEach(function(o){
+  var p=objMap[o.site+'|'+o.parent];
+  if(p&&p.sig&&p.sig===o.sig) o.flags.matchesParent=true;
+});
+objs.sort(function(a,b){return a.siteTitle.localeCompare(b.siteTitle)||a.library.localeCompare(b.library)||a.path.localeCompare(b.path);});
+
+// ---- Aggregates ----
+function countBy(arr,fn){var m={};arr.forEach(function(x){var k=fn(x);if(k==null)return;m[k]=(m[k]||0)+1;});return m;}
+function sortedEntries(m){return Object.keys(m).map(function(k){return [k,m[k]];}).sort(function(a,b){return b[1]-a[1];});}
+var sites={};objs.forEach(function(o){sites[o.site]=o.siteTitle;});
+var siteCount=Object.keys(sites).length;
+var libCount=Object.keys(countBy(objs,function(o){return o.site+'|'+o.library;})).length;
+var byType=countBy(objs,function(o){return o.type;});
+var bySev=countBy(objs,function(o){return o.sev;});
+var catObj={};objs.forEach(function(o){var seen={};o.principals.forEach(function(p){if(!seen[p.cat]){seen[p.cat]=1;catObj[p.cat]=(catObj[p.cat]||0)+1;}});});
+var guestObjs=objs.filter(function(o){return o.principals.some(function(p){return p.cat==='Guest / external user';});}).length;
+var everyoneObjs=objs.filter(function(o){return o.principals.some(function(p){return /^Everyone/.test(p.cat);});}).length;
+var anonObjs=objs.filter(function(o){return o.principals.some(function(p){return /^Anyone link/.test(p.cat);});}).length;
+var linkObjs=objs.filter(function(o){return o.flags.link;}).length;
+var directObjs=objs.filter(function(o){return o.flags.direct;}).length;
+var matchObjs=objs.filter(function(o){return o.flags.matchesParent;}).length;
+var emptyObjs=objs.filter(function(o){return o.flags.empty;}).length;
+var guestNames={};objs.forEach(function(o){o.principals.forEach(function(p){if(p.cat==='Guest / external user')guestNames[p.login||p.name]=1;});});
+var highPlus=(bySev[4]||0)+(bySev[3]||0);
+
+// ---- Header & summary ----
+$('heroMeta').innerHTML=esc(META.customer?('Prepared for '+META.customer):'')+(META.customer?' &middot; ':'')+'Generated '+esc(META.generated||'')+(META.preparedBy?' &middot; Prepared by '+esc(META.preparedBy):'')+(META.illustrative?' &middot; <strong>Illustrative sample data</strong>':'');
+document.title=(META.customer?META.customer+' - ':'')+'SharePoint Broken Inheritance Report';
+$('execSummary').innerHTML='We found <strong>'+fmt(objs.length)+'</strong> locations where permission inheritance is broken across <strong>'+fmt(libCount)+'</strong> document libraries in <strong>'+fmt(siteCount)+'</strong> sites'+
+  (META.totalSites?' (of '+fmt(META.totalSites)+' sites in the tenant)':'')+'. '+
+  (highPlus?'<strong>'+fmt(highPlus)+'</strong> of them carry high or critical risk because they grant access to guests, anonymous links or the whole organization. ':'None grant access to guests, anonymous links or the whole organization. ')+
+  (matchObjs?fmt(matchObjs)+(matchObjs===1?' location has':' locations have')+' permissions identical to the parent and could have inheritance restored with no change in access.':'');
+
+var kpis=[
+  [objs.length,'Broken-inheritance locations',''],[siteCount,'Sites affected',''],[libCount,'Libraries affected',''],
+  [byType.Folder||0,'Folders',''],[byType.File||0,'Files',''],[byType.Library||0,'Whole libraries',''],
+  [anonObjs+everyoneObjs,'Anyone link / Everyone access','crit'],[guestObjs,'Locations with guest access','high'],[Object.keys(guestNames).length,'Distinct guests','high'],
+  [directObjs,'Direct user grants','med'],[linkObjs,'Created by sharing links','med'],[matchObjs,'Quick wins (match parent)','']
+];
+if(failed.length) kpis.push([failed.length,'Sites not scanned','high']);
+$('kpis').innerHTML=kpis.map(function(k){return '<div class="kpi '+k[2]+'"><div class="v">'+fmt(k[0])+'</div><div class="l">'+esc(k[1])+'</div></div>';}).join('');
+
+// ---- Charts ----
+function bars(entries,max,colorFn,limit){
+  limit=limit||12;var shown=entries.slice(0,limit);var top=max||Math.max.apply(null,shown.map(function(e){return e[1];}).concat([1]));
+  var h=shown.map(function(e,i){return '<div class="bar-row"><div class="name" title="'+esc(e[0])+'">'+esc(e[0])+'</div><div class="bar-track"><div class="bar-fill" style="width:'+(e[1]/top*100).toFixed(1)+'%;background:'+colorFn(e,i)+'"></div></div><div class="num">'+fmt(e[1])+'</div></div>';}).join('');
+  if(entries.length>limit) h+='<div class="note">+ '+(entries.length-limit)+' more (see explorer below)</div>';
+  return h||'<div class="muted">No data</div>';
+}
+// stacked by severity per site
+var siteSev={};objs.forEach(function(o){var s=siteSev[o.siteTitle]||(siteSev[o.siteTitle]=[0,0,0,0,0,0]);s[o.sev]++;s[5]++;});
+var siteEntries=Object.keys(siteSev).map(function(k){return [k,siteSev[k]];}).sort(function(a,b){return b[1][5]-a[1][5];});
+var siteTop=Math.max.apply(null,siteEntries.map(function(e){return e[1][5];}).concat([1]));
+$('chartSites').innerHTML=siteEntries.slice(0,12).map(function(e){
+  var segs='';for(var s=4;s>=0;s--){if(e[1][s])segs+='<div class="bar-fill" title="'+SEV_NAMES[s]+': '+e[1][s]+'" style="width:'+(e[1][s]/siteTop*100).toFixed(2)+'%;background:'+SEV_COLORS[s]+'"></div>';}
+  return '<div class="bar-row"><div class="name" title="'+esc(e[0])+'">'+esc(e[0])+'</div><div class="bar-track">'+segs+'</div><div class="num">'+fmt(e[1][5])+'</div></div>';
+}).join('')+(siteEntries.length>12?'<div class="note">+ '+(siteEntries.length-12)+' more sites</div>':'')+
+'<ul class="legend" style="display:flex;gap:12px;flex-wrap:wrap;margin-block-start:8px">'+[4,3,2,1,0].map(function(s){return '<li><span class="sw" style="background:'+SEV_COLORS[s]+'"></span>'+SEV_NAMES[s]+'</li>';}).join('')+'</ul>';
+
+function donut(entries,colors,unit){
+  var total=entries.reduce(function(a,e){return a+e[1];},0)||1, r=60, C=2*Math.PI*r, off=0;
+  var arcs=entries.map(function(e,i){var len=e[1]/total*C;var s='<circle r="'+r+'" cx="80" cy="80" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="28" stroke-dasharray="'+len.toFixed(2)+' '+(C-len).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 80 80)"></circle>';off+=len;return s;}).join('');
+  var svg='<svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Breakdown">'+arcs+'<text x="80" y="78" text-anchor="middle" font-size="24" font-weight="700" fill="currentColor">'+fmt(total)+'</text><text x="80" y="98" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+(unit||'locations')+'</text></svg>';
+  var leg='<ul class="legend">'+entries.map(function(e,i){return '<li><span class="sw" style="background:'+colors[i%colors.length]+'"></span>'+esc(e[0])+': <strong>'+fmt(e[1])+'</strong> ('+Math.round(e[1]/total*100)+'%)</li>';}).join('')+'</ul>';
+  return '<div class="donut-wrap">'+svg+leg+'</div>';
+}
+var typeEntries=sortedEntries(byType).map(function(e){return [e[0]==='Library'?'Whole library':e[0],e[1]];});
+var depthM=countBy(objs.filter(function(o){return o.type!=='Library';}),function(o){var d=o.depth;return d<=1?'Top-level (directly in library)':d===2?'1 level deep':d===3?'2 levels deep':'3+ levels deep';});
+$('chartTypes').innerHTML=donut(typeEntries,COLORS)+'<h3 style="margin-block-start:14px">Folder / file depth</h3>'+bars(['Top-level (directly in library)','1 level deep','2 levels deep','3+ levels deep'].filter(function(k){return depthM[k];}).map(function(k){return [k,depthM[k]];}),0,function(){return 'var(--c2)';});
+$('chartPrincipals').innerHTML=bars(sortedEntries(catObj),0,function(e){var m={'Anyone link (anonymous)':4,'Everyone':4,'Everyone except external users':3,'Guest / external user':3,'Organization sharing link':2,'Individual user':1,'Specific-people sharing link':1};return SEV_COLORS[m[e[0]]||0];},10);
+$('chartRisk').innerHTML=donut([4,3,2,1,0].filter(function(s){return bySev[s];}).map(function(s){return [SEV_NAMES[s],bySev[s]];}),[4,3,2,1,0].filter(function(s){return bySev[s];}).map(function(s){return SEV_COLORS[s];}))+
+  (emptyObjs?'<div class="note">'+fmt(emptyObjs)+' locations have unique permissions but no one other than Limited Access holders; these can usually be reset.</div>':'');
+
+// ---- Findings ----
+var F=[];
+if(anonObjs) F.push([4,fmt(anonObjs)+' locations shared with "Anyone" links','Anyone with the link can open these items without signing in.','Remove the links or set link expiry; consider restricting Anyone links at the site or tenant level.']);
+if(everyoneObjs) F.push([3,fmt(everyoneObjs)+' locations granted to Everyone / Everyone except external users','The whole organization (and with "Everyone", guests too) can reach content that was deliberately separated from the site.','Replace with a targeted group; check for sensitive content and apply sensitivity labels.']);
+if(guestObjs) F.push([3,fmt(guestObjs)+' locations grant access to '+fmt(Object.keys(guestNames).length)+' guest users','External people have access set outside the site membership, which owners often cannot see.','Confirm each guest still needs access; use access reviews for guests.']);
+if(directObjs) F.push([1,fmt(directObjs)+' locations grant access directly to individual users','Direct grants do not follow people as they change roles and are invisible from the site membership.','Move direct grants into SharePoint or Microsoft 365 groups.']);
+if(linkObjs) F.push([2,fmt(linkObjs)+' locations broke inheritance because of sharing links','Every sharing link silently breaks inheritance on the shared item.','Set the default link type to "Specific people" and add link expiration.']);
+if(matchObjs) F.push([0,fmt(matchObjs)+' locations match their parent exactly','Inheritance can be restored with no change to who has access.','Restore inheritance in bulk as a quick win.']);
+var deep=objs.filter(function(o){return o.depth>=4;}).length;
+if(deep) F.push([1,fmt(deep)+' unique-permission folders or files sit 3 or more levels deep','Deeply nested exceptions are hard to find and maintain.','Restructure into separate libraries or sites with their own membership.']);
+if(failed.length) F.push([2,fmt(failed.length)+' sites could not be scanned','Results for these sites are missing from this report.','Re-run the scan with site collection admin or app-only access.']);
+$('findings').innerHTML=F.length?'<table><thead><tr><th>Risk</th><th>Finding</th><th>Why it matters</th><th>Recommendation</th></tr></thead><tbody>'+F.sort(function(a,b){return b[0]-a[0];}).map(function(f){return '<tr><td><span class="sev sev'+f[0]+'">'+SEV_NAMES[f[0]]+'</span></td><td><strong>'+f[1]+'</strong></td><td>'+esc(f[2])+'</td><td>'+esc(f[3])+'</td></tr>';}).join('')+'</tbody></table>':'<div class="muted">No findings.</div>';
+
+// ---- Explorer ----
+var fSite=$('fSite');
+Object.keys(sites).sort(function(a,b){return sites[a].localeCompare(sites[b]);}).forEach(function(u){var op=document.createElement('option');op.value=u;op.textContent=sites[u];fSite.appendChild(op);});
+function current(){
+  var q=$('fSearch').value.trim().toLowerCase(), s=fSite.value, sev=+$('fSev').value, t=$('fType').value;
+  return objs.filter(function(o){
+    if(s&&o.site!==s) return false; if(t&&o.type!==t) return false;
+    if(sev===4&&o.sev<4) return false; if(sev>=0&&sev<4&&o.sev<sev) return false;
+    if(q){var hay=(o.path+' '+o.siteTitle+' '+o.library+' '+o.principals.map(function(p){return p.name+' '+p.login;}).join(' ')).toLowerCase(); if(hay.indexOf(q)<0) return false;}
+    return true;});
+}
+var ICON={Library:'&#128218;',Folder:'&#128193;',File:'&#128196;'};
+function objHtml(o){
+  var flags='';
+  if(o.flags.matchesParent) flags+='<span class="tag">Matches parent</span>';
+  if(o.flags.link) flags+='<span class="tag">Sharing link</span>';
+  if(o.flags.direct) flags+='<span class="tag">Direct user grant</span>';
+  if(o.flags.empty) flags+='<span class="tag">No effective permissions</span>';
+  var rows=o.principals.slice().sort(function(a,b){return b.sev-a.sev;}).map(function(p){return '<tr><td><span class="sev sev'+p.sev+'">'+SEV_NAMES[p.sev]+'</span></td><td>'+esc(p.name)+'</td><td>'+esc(p.cat)+'</td><td>'+esc(p.levels)+'</td></tr>';}).join('');
+  var indent=Math.min(o.type==='Library'?0:Math.max(0,o.depth-1),8)*18;
+  return '<details class="obj" style="margin-inline-start:'+indent+'px"><summary><span class="sev sev'+o.sev+'">'+SEV_NAMES[o.sev]+'</span><span class="icon">'+(ICON[o.type]||'')+'</span><span class="p">'+esc(o.path)+'</span><span class="muted" style="font-size:12px">'+o.principals.length+' principal'+(o.principals.length===1?'':'s')+'</span>'+flags+'</summary><div class="objbody">'+
+    (rows?'<table><thead><tr><th>Risk</th><th>Principal</th><th>Kind</th><th>Permission level</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="muted">Only Limited Access or no role assignments.</div>')+'</div></details>';
+}
+function render(){
+  var list=current(), groups={}, order=[];
+  list.forEach(function(o){if(!groups[o.site]){groups[o.site]=[];order.push(o.site);}groups[o.site].push(o);});
+  $('exploreCount').textContent='Showing '+fmt(list.length)+' of '+fmt(objs.length)+' locations in '+fmt(order.length)+' sites.';
+  var c=$('explorer'); c.innerHTML='';
+  order.forEach(function(su){
+    var items=groups[su], max=Math.max.apply(null,items.map(function(o){return o.sev;}));
+    var d=document.createElement('details'); d.className='site';
+    d.innerHTML='<summary><span class="sev sev'+max+'">'+SEV_NAMES[max]+'</span>'+esc(sites[su])+' <span class="muted" style="font-weight:400;font-size:12px">'+esc(su)+'</span><span class="cnt">'+fmt(items.length)+' locations</span></summary>';
+    d.addEventListener('toggle',function(){
+      if(!d.open||d.dataset.loaded) return; d.dataset.loaded='1';
+      var libs={},lo=[];items.forEach(function(o){if(!libs[o.library]){libs[o.library]=[];lo.push(o.library);}libs[o.library].push(o);});
+      var body=document.createElement('div');body.className='lib';
+      body.innerHTML=lo.map(function(l){return '<h3>'+esc(l)+' <span class="muted" style="font-weight:400">('+libs[l].length+')</span></h3>'+libs[l].map(objHtml).join('');}).join('');
+      d.appendChild(body);
+    });
+    c.appendChild(d);
+  });
+  if(!order.length) c.innerHTML='<div class="muted" style="padding:12px">No locations match these filters.</div>';
+}
+['fSearch','fSite','fSev','fType'].forEach(function(id){$(id).addEventListener(id==='fSearch'?'input':'change',render);});
+$('exportBtn').addEventListener('click',function(){
+  var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
+  var lines=[['Risk','Site','SiteUrl','Library','Type','Path','Principal','Kind','PermissionLevels','MatchesParent'].join(',')];
+  current().forEach(function(o){(o.principals.length?o.principals:[{}]).forEach(function(p){lines.push([SEV_NAMES[o.sev],o.siteTitle,o.site,o.library,o.type,o.path,p.name,p.cat,p.levels,o.flags.matchesParent?'Yes':''].map(q).join(','));});});
+  var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='broken-inheritance-filtered.csv';document.body.appendChild(a);a.click();a.remove();
+});
+window.addEventListener('beforeprint',function(){document.querySelectorAll('details.site').forEach(function(d){d.open=true;d.dispatchEvent(new Event('toggle'));});});
+render();
+
+// ---- Failed ----
+if(failed.length){$('failed').innerHTML='<table><thead><tr><th>Site</th><th>Reason</th></tr></thead><tbody>'+failed.map(function(f){return '<tr><td>'+esc(f.SiteUrl)+'</td><td>'+esc(f.Error)+'</td></tr>';}).join('')+'</tbody></table>';}
+else $('failedCard').style.display='none';
+
+// ================= Site-level overview (SharePoint Advanced Management DAG report) =================
+var DAG=DATA.sites||[];
+function nv(r,k){var v=r[k];if(v==null)return 0;var n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n;}
+function sv(r,k){return r[k]==null?'':String(r[k]);}
+var K={name:'Site name',url:'Site URL',tpl:'Site template',priv:'Site privacy',ext:'External sharing',users:'Number of users having access',guest:'Guest user permissions',files:'File count',uniq:'Items with unique permissions count',org:'PeopleInYourOrg link count',anyone:'Anyone link count',eeeu:'EEEU permission count',every:'Everyone permission count',sens:'Site sensitivity'};
+function siteLabel(r){var n=sv(r,K.name).trim();if(n)return n;try{var u=new URL(sv(r,K.url));if(/-my\.sharepoint\.com$/i.test(u.hostname)&&u.pathname.length<=1)return 'OneDrive root (my site host)';return u.pathname.length>1?'(unnamed) '+u.pathname:'Root site ('+u.hostname+')';}catch(e){return sv(r,K.url)||'(unnamed site)';}}
+function siteExpo(r){if(nv(r,K.anyone)>0||nv(r,K.every)>0)return 4;if(nv(r,K.eeeu)>0||nv(r,K.guest)>0)return 3;if(nv(r,K.org)>0)return 2;if(nv(r,K.uniq)>0)return 1;return 0;}
+var EXPO=['None','Low','Medium','High','Critical'];
+function sum(arr,k){return arr.reduce(function(a,r){return a+nv(r,k);},0);}
+function plural(n,s,p){return fmt(n)+' '+(n===1?s:(p||s+'s'));}
+function nameList(arr,k,max){max=max||6;var a=arr.slice().sort(function(x,y){return nv(y,k)-nv(x,k);});var s=a.slice(0,max).map(function(r){return esc(siteLabel(r))+' ('+fmt(nv(r,k))+')';}).join(', ');if(a.length>max)s+=' and '+(a.length-max)+' more';return s;}
+
+var siteSummaryHtml='';
+if(DAG.length){
+  var withU=DAG.filter(function(r){return nv(r,K.uniq)>0;}).sort(function(a,b){return nv(b,K.uniq)-nv(a,K.uniq);});
+  var totU=sum(DAG,K.uniq), totOrg=sum(DAG,K.org), totAny=sum(DAG,K.anyone), totGuest=sum(DAG,K.guest);
+  var eeeuSites=DAG.filter(function(r){return nv(r,K.eeeu)>0;}), everySites=DAG.filter(function(r){return nv(r,K.every)>0;});
+  var guestSites=DAG.filter(function(r){return nv(r,K.guest)>0;}), anySites=DAG.filter(function(r){return nv(r,K.anyone)>0;});
+  var orgSites=DAG.filter(function(r){return nv(r,K.org)>0;});
+  var top3=withU.slice(0,3), top3U=sum(top3,K.uniq), top3Pct=totU?Math.round(top3U/totU*100):0;
+  var publicU=withU.filter(function(r){return /public/i.test(sv(r,K.priv));});
+  var cleanup=withU.filter(function(r){return /restore|test/i.test(siteLabel(r));});
+  var repDate=(sv(DAG[0],'Report date')||'').substring(0,10);
+  if(repDate&&!META.dagDate) META.dagDate=repDate;
+
+  siteSummaryHtml='The SharePoint Data access governance report'+(repDate?' dated <strong>'+esc(repDate)+'</strong>':'')+' covers <strong>'+fmt(DAG.length)+'</strong> sites. '+
+    '<strong>'+fmt(withU.length)+'</strong> of them ('+Math.round(withU.length/DAG.length*100)+'%) contain items with broken permission inheritance, <strong>'+fmt(totU)+'</strong> items in total. '+
+    (top3.length?'The issue is concentrated: '+top3.map(function(r){return '<strong>'+esc(siteLabel(r))+'</strong> ('+fmt(nv(r,K.uniq))+')';}).join(', ')+' account for <strong>'+top3Pct+'%</strong> of all unique-permission items. ':'')+
+    (totOrg&&totU&&totOrg/totU>=0.5?'Organization-wide sharing links appear to be the main cause. These sites report <strong>'+fmt(totOrg)+'</strong> "People in your organization" links against '+fmt(totU)+' unique-permission items, and every sharing link breaks inheritance on the item it shares. ':'')+
+    ((everySites.length||eeeuSites.length)?'Content is also granted to <em>Everyone</em> or <em>Everyone except external users</em> on '+plural(new Set(everySites.concat(eeeuSites)).size,'site')+'. ':'')+
+    (guestSites.length?plural(guestSites.length,'site')+' hold '+fmt(totGuest)+' guest permissions.':'');
+
+  var kp=[[DAG.length,'Sites reviewed',''],[withU.length,'Sites with broken inheritance',''],[totU,'Items with unique permissions',''],[top3Pct+'%','Share held by top 3 sites',''],
+    [totOrg,'Org-wide sharing links','med'],[totAny,'Anyone (anonymous) links',totAny?'crit':''],[everySites.length,'Sites granting "Everyone"',everySites.length?'crit':''],
+    [eeeuSites.length,'Sites granting "Everyone except external"',eeeuSites.length?'high':''],[totGuest,'Guest permissions',totGuest?'high':''],[guestSites.length,'Sites with guest access',guestSites.length?'high':'']];
+
+  // stacked bars: org links (capped at unique) vs other
+  var topN=withU.slice(0,15), mx=Math.max.apply(null,topN.map(function(r){return nv(r,K.uniq);}).concat([1]));
+  var barsHtml=topN.map(function(r){var u=nv(r,K.uniq),o=Math.min(nv(r,K.org),u),other=u-o;
+    return '<div class="bar-row"><div class="name" title="'+esc(sv(r,K.url))+'">'+esc(siteLabel(r))+'</div><div class="bar-track">'+
+    (o?'<div class="bar-fill" title="Org-wide sharing links: '+o+'" style="width:'+(o/mx*100).toFixed(2)+'%;background:var(--med)"></div>':'')+
+    (other?'<div class="bar-fill" title="Other unique permissions: '+other+'" style="width:'+(other/mx*100).toFixed(2)+'%;background:var(--c1)"></div>':'')+
+    '</div><div class="num">'+fmt(u)+'</div></div>';}).join('')+(withU.length>15?'<div class="note">+ '+(withU.length-15)+' more sites in the table below</div>':'')+
+    '<ul class="legend" style="display:flex;gap:12px;flex-wrap:wrap;margin-block-start:8px"><li><span class="sw" style="background:var(--med)"></span>Explained by org-wide sharing links</li><li><span class="sw" style="background:var(--c1)"></span>Other unique permissions</li></ul>';
+  var bands=[['None',function(u){return u===0;}],['1-5 items',function(u){return u>=1&&u<=5;}],['6-20 items',function(u){return u>=6&&u<=20;}],['21-100 items',function(u){return u>=21&&u<=100;}],['Over 100 items',function(u){return u>100;}]];
+  var bandEntries=bands.map(function(b){return [b[0],DAG.filter(function(r){return b[1](nv(r,K.uniq));}).length];}).filter(function(e){return e[1];});
+  var expoEntries=[4,3,2,1,0].map(function(s){return [EXPO[s],DAG.filter(function(r){return siteExpo(r)===s;}).length,s];}).filter(function(e){return e[1];});
+
+  var SF=[];
+  if(anySites.length) SF.push([4,plural(anySites.length,'site')+' have "Anyone" links','Anyone holding the link can open the content without signing in: '+nameList(anySites,K.anyone)+'.','Remove or expire Anyone links; restrict Anyone links tenant-wide or per site.']);
+  if(everySites.length) SF.push([4,plural(everySites.length,'site')+' grant permissions to "Everyone"','"Everyone" includes guests. Sites: '+nameList(everySites,K.every)+'.','Replace with a named group; confirm no sensitive content is exposed.']);
+  if(eeeuSites.length) SF.push([3,plural(eeeuSites.length,'site')+' grant permissions to "Everyone except external users"','Every employee can reach this content: '+nameList(eeeuSites,K.eeeu)+'.','Replace with a targeted group; review for sensitive content and apply sensitivity labels.']);
+  if(guestSites.length) SF.push([3,fmt(totGuest)+' guest permissions across '+plural(guestSites.length,'site'),'Guests by site: '+nameList(guestSites,K.guest)+'.','Confirm each guest still needs access; schedule access reviews for guests.']);
+  if(totOrg) SF.push([2,fmt(totOrg)+' organization-wide sharing links on '+plural(orgSites.length,'site'),'Each link breaks inheritance on the shared item. Largest: '+nameList(orgSites,K.org,4)+'.','Change the default link type to "Specific people", add link expiration, and clean up old links on the largest sites.']);
+  if(top3.length&&top3Pct>=50) SF.push([2,'Top 3 sites hold '+top3Pct+'% of all broken inheritance',top3.map(function(r){return esc(siteLabel(r))+' ('+fmt(nv(r,K.uniq))+')';}).join(', ')+'.','Start remediation here; a folder-level scan of these sites shows exactly which folders and files are affected.']);
+  if(publicU.length) SF.push([1,plural(publicU.length,'public site')+' have broken inheritance','Anyone in the organization can join a public site, so item-level exceptions are easy to overlook: '+nameList(publicU,K.uniq)+'.','Consider making sensitive sites private or moving restricted content to a private site.']);
+  if(cleanup.length) SF.push([0,plural(cleanup.length,'restore or test site')+' carry unique permissions','Likely leftovers: '+nameList(cleanup,K.uniq,8)+'.','Confirm with owners and archive or delete sites no longer needed.']);
+
+  var h='<div class="card"><h2>Site-level overview</h2><div class="muted" style="font-size:12px;margin-block-end:10px">Source: SharePoint Advanced Management Data access governance, Site permissions report'+(repDate?' ('+esc(repDate)+')':'')+'</div>'+
+    '<div class="kpis">'+kp.map(function(k){return '<div class="kpi '+k[2]+'"><div class="v">'+(typeof k[0]==='number'?fmt(k[0]):esc(k[0]))+'</div><div class="l">'+esc(k[1])+'</div></div>';}).join('')+'</div></div>'+
+    '<div class="grid2"><div class="card"><h2>Sites with the most broken inheritance</h2>'+barsHtml+'</div>'+
+    '<div class="card"><h2>How widespread it is</h2>'+donut(bandEntries,['var(--c6)','var(--c2)','var(--c1)','var(--c3)','var(--c4)'],'sites')+
+    '<h3 style="margin-block-start:16px">Site exposure rating</h3>'+bars(expoEntries,0,function(e){return SEV_COLORS[e[2]];})+'</div></div>'+
+    '<div class="card"><h2>Site-level findings and recommendations</h2>'+(SF.length?'<table><thead><tr><th>Risk</th><th>Finding</th><th>Detail</th><th>Recommendation</th></tr></thead><tbody>'+SF.sort(function(a,b){return b[0]-a[0];}).map(function(f){return '<tr><td><span class="sev sev'+f[0]+'">'+SEV_NAMES[f[0]]+'</span></td><td><strong>'+f[1]+'</strong></td><td>'+f[2]+'</td><td>'+esc(f[3])+'</td></tr>';}).join('')+'</tbody></table>':'<div class="muted">No findings.</div>')+'</div>'+
+    '<div class="card"><h2>All sites</h2><div class="filters"><input id="sSearch" type="search" placeholder="Search site name or URL..."><select id="sScope"><option value="u">Only sites with broken inheritance</option><option value="a">All sites</option></select><button id="sExport" type="button">Export (CSV)</button></div>'+
+    '<div class="muted" id="sCount" style="margin-block-end:6px"></div><div style="overflow-x:auto"><table id="sTable"><thead><tr>'+
+    [['Exposure','x'],['Site','n'],['Type','t'],['Privacy','p'],['Users with access','users'],['Files','files'],['Unique-permission items','uniq'],['% of files','pct'],['Org-wide links','org'],['Anyone links','anyone'],['EEEU','eeeu'],['Everyone','every'],['Guest permissions','guest']]
+      .map(function(c){return '<th data-k="'+c[1]+'" style="cursor:pointer">'+c[0]+'</th>';}).join('')+'</tr></thead><tbody></tbody></table></div>'+
+    '<p class="note">Exposure rating: Critical = Anyone links or "Everyone" granted; High = "Everyone except external users" or guest permissions; Medium = organization-wide sharing links; Low = other unique permissions only. "% of files" is unique-permission items divided by the site\'s file count. Click a column heading to sort.</p></div>';
+  $('siteLevel').innerHTML=h;
+
+  var sortK='uniq',sortDir=-1;
+  function keyVal(r,k){if(k==='x')return siteExpo(r);if(k==='n')return siteLabel(r).toLowerCase();if(k==='t')return sv(r,K.tpl);if(k==='p')return sv(r,K.priv);if(k==='pct'){var f=nv(r,K.files);return f?nv(r,K.uniq)/f:0;}return nv(r,K[k]);}
+  function siteRows(){var q=$('sSearch').value.trim().toLowerCase(),all=$('sScope').value==='a';
+    return DAG.filter(function(r){if(!all&&nv(r,K.uniq)<=0)return false;if(q&&(siteLabel(r)+' '+sv(r,K.url)).toLowerCase().indexOf(q)<0)return false;return true;})
+      .sort(function(a,b){var x=keyVal(a,sortK),y=keyVal(b,sortK);return (x<y?-1:x>y?1:0)*sortDir;});}
+  function cell(v,warn){return '<td style="text-align:end;font-variant-numeric:tabular-nums'+(warn&&v>0?';font-weight:700;color:var(--high)':'')+'">'+fmt(v)+'</td>';}
+  function renderSites(){var rs=siteRows();
+    $('sCount').textContent='Showing '+fmt(rs.length)+' of '+fmt(DAG.length)+' sites.';
+    $('sTable').tBodies[0].innerHTML=rs.map(function(r){var s=siteExpo(r),f=nv(r,K.files),u=nv(r,K.uniq);
+      return '<tr><td><span class="sev sev'+s+'">'+EXPO[s]+'</span></td><td><strong>'+esc(siteLabel(r))+'</strong><div class="muted" style="font-size:11px;word-break:break-all">'+esc(sv(r,K.url))+'</div></td><td>'+esc(sv(r,K.tpl))+'</td><td>'+esc(sv(r,K.priv)||'-')+'</td>'+
+      cell(nv(r,K.users))+cell(f)+'<td style="text-align:end;font-weight:700">'+fmt(u)+'</td><td style="text-align:end">'+(f?(u/f*100<0.1&&u>0?'&lt;0.1':(u/f*100).toFixed(1))+'%':'-')+'</td>'+
+      cell(nv(r,K.org))+cell(nv(r,K.anyone),1)+cell(nv(r,K.eeeu),1)+cell(nv(r,K.every),1)+cell(nv(r,K.guest),1)+'</tr>';}).join('');}
+  $('sSearch').addEventListener('input',renderSites);$('sScope').addEventListener('change',renderSites);
+  Array.prototype.forEach.call(document.querySelectorAll('#sTable th'),function(th){th.addEventListener('click',function(){var k=th.getAttribute('data-k');if(k===sortK)sortDir=-sortDir;else{sortK=k;sortDir=(k==='n'||k==='t'||k==='p')?1:-1;}renderSites();});});
+  $('sExport').addEventListener('click',function(){var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};
+    var lines=[['Exposure','Site','Site URL','Template','Privacy','Users with access','Files','Unique-permission items','Org-wide links','Anyone links','EEEU','Everyone','Guest permissions'].join(',')];
+    siteRows().forEach(function(r){lines.push([EXPO[siteExpo(r)],siteLabel(r),sv(r,K.url),sv(r,K.tpl),sv(r,K.priv),nv(r,K.users),nv(r,K.files),nv(r,K.uniq),nv(r,K.org),nv(r,K.anyone),nv(r,K.eeeu),nv(r,K.every),nv(r,K.guest)].map(q).join(','));});
+    var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sites-broken-inheritance.csv';document.body.appendChild(a);a.click();a.remove();});
+  renderSites();
+}
+if(!objs.length&&!failed.length){
+  $('itemLevel').style.display='none';$('howItem').style.display='none';
+  if(DAG.length){$('execSummary').innerHTML=siteSummaryHtml;$('nextSteps').style.display='';}
+}else if(DAG.length){
+  $('execSummary').innerHTML=siteSummaryHtml+'<br><br>'+$('execSummary').innerHTML;
+}
+$('foot').textContent='Source: '+(objs.length||failed.length?'SharePoint Online item-level permission scan'+(META.sourceFile?' ('+META.sourceFile+')':''):'')+(DAG.length?((objs.length||failed.length)?' and ':'')+'SharePoint Advanced Management Data access governance report'+(META.dagDate?' ('+META.dagDate+')':''):'')+'. '+(META.preparedBy?'Prepared by '+META.preparedBy+'. ':'')+'Generated '+(META.generated||'')+'.';
+})();
+</script>
+</body>
+</html>
