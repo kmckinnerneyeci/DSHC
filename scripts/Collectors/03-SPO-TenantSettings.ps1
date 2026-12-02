@@ -1,4 +1,4 @@
-﻿# ToolkitVersion: 2.17
+﻿# ToolkitVersion: 2.18
 <#
   Phase: SharePoint  -  tenant settings relevant to sensitivity labels and sharing, optional site label inventory.
   READ-ONLY. Dot-sourced by Start-PurviewReview.ps1 after Connect-SPOService.

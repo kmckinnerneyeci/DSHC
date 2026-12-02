@@ -1,4 +1,4 @@
-﻿# ToolkitVersion: 2.17
+﻿# ToolkitVersion: 2.18
 <#
   Phase: Purview  -  Insider Risk Management, Communication Compliance, Information Barriers,
   DSPM for AI collection policies.

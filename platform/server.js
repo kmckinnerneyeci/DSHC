@@ -299,6 +299,18 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       res.writeHead(200, { 'content-type': 'application/zip', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': `attachment; filename="${found.name}.zip"` });
       return res.end(b);
     }
+    if ((r = m(/^\/api\/customers\/([a-z0-9-]+)\/sharepoint-full-scan\.ps1$/)) && req.method === 'GET') {
+      const c = (await view(r[1])).customer;
+      const guid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      const adminUrl = /^https:\/\/[a-z0-9-]+-admin\.sharepoint\.(com|us|cn)\/?$/i.test(c.spoAdminUrl || '') ? c.spoAdminUrl : '';
+      const app = c.collectorApp && guid.test(c.collectorApp.appId || '') ? c.collectorApp.appId : '';
+      const tid = guid.test(c.tenantId || '') ? c.tenantId : '';
+      const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'Invoke-SharePointFullScan.ps1'), 'utf8')
+        .replace('__TENANT_ADMIN_URL__', adminUrl).replace('__TENANT_ID__', tid).replace('__CLIENT_ID__', app);
+      const b = Buffer.from(src, 'utf8');
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'content-length': b.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-disposition': 'attachment; filename="Invoke-SharePointFullScan.ps1"' });
+      return res.end(b);
+    }
     if (req.method === 'GET' && url.pathname === '/api/access-catalog') {
       return send(res, 200, { roleBundles: ACCESS.roleBundles.map((b) => ({ id: b.id, title: b.title, explanation: b.explanation })), checks: ACCESS.checks.filter((c) => c.requestable).map((c) => ({ id: c.id, title: c.title, area: c.area, bundle: c.bundle })) });
     }
@@ -332,7 +344,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
       if (role === 'viewer' && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/onboard/')) && !viewerAllowed(req, url.pathname, demo)) return send(res, 403, { error: 'Read-only access.' });
       req.role = role;
       if (url.pathname.startsWith('/api/')) {
-        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|ai-review\.json|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
+        const hdr = req.headers['x-platform-token'] || (req.method === 'GET' && /\/((catalog|env-review)\.(html|docx)|exec-report\.(html|docx)|ai-review\.json|sharepoint-full-scan\.ps1|requests\/RR-[^/]+\.zip)$/.test(url.pathname) ? url.searchParams.get('token') : '');
         const given = Buffer.from(String(hdr || ''));
         const want = Buffer.from(token);
         if (!(hosted && !isLocal) && !demo && (given.length !== want.length || !crypto.timingSafeEqual(given, want))) return send(res, 401, { error: 'Missing or invalid token.' });

@@ -6,6 +6,7 @@ Prints findings as: [SEVERITY] Area: message. Read-only; never touches a tenant.
 """
 import sys, json, collections
 from _export import open_export, load, names, GUID, TESTLIKE
+from build_sharepoint_report import sharepoint_findings
 
 F = []
 def add(sev, area, msg): F.append({'severity': sev, 'area': area, 'finding': msg})
@@ -118,10 +119,13 @@ def risk(d):
         orphan = [s for s in S if not (s.get('CaseName') or s.get('CaseId'))]
         if orphan: add('Low', 'eDiscovery', f'{len(orphan)} content searches outside cases; {sum(1 for s in S if s.get("Status") == "NotStarted")} never run')
 
+def sharepoint(d):
+    for sev, msg in sharepoint_findings(load(d, 'SharePoint-SitePermissionsDAG')): add(sev, 'SharePoint', msg)
+
 def main():
     if len(sys.argv) < 2: raise SystemExit(__doc__)
     d = open_export(sys.argv[1])
-    for fn in (labels, autolabel, dlp, retention, alerts, risk): fn(d)
+    for fn in (labels, autolabel, dlp, retention, alerts, risk, sharepoint): fn(d)
     order = {'High': 0, 'Medium': 1, 'Low': 2, 'Info': 3}
     for f in sorted(F, key=lambda f: (order[f['severity']], f['area'])):
         print(f"[{f['severity']:<6}] {f['area']}: {f['finding']}")

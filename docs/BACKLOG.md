@@ -7,6 +7,7 @@
 - Platform reports (from the reference catalog review): separate customer help page 'Find the right label' (decision tree); split remediation into 'do now, no user impact' vs 'needs Compliance and Legal'; notes on where tool results and manual review differ; customer inputs and decisions tab.
 
 ## Toolkit
+- Live-test the SharePoint inheritance collector and full-scan script (toolkit 2.18); add the inheritance report to the Reports page.
 1. **Add a Pester test suite** for `PurviewReview.Common.psm1` (allow-list, `ConvertTo-SafeValue` edge cases, manifest) and a `PSScriptAnalyzer` CI workflow (`.github/workflows`).
 2. **Merge into the health check framework** (`docs/HEALTHCHECK-CODE-REVIEW.md` section 7): upstream the scoring/data-gap fixes, add a read-only guard, call the access preflight from `Invoke-PhcTenantScan` so missing sections say which role is needed, pseudonymise by default, port our checks as findings, and build an importer for returned review request packages. Read-only coverage already added to the catalog: guests, mailbox audit bypass, Exchange role groups.
    - Validate the access catalog against a live tenant: confirm the role group per cmdlet, `Get-CaseHoldPolicy -Case` per case, and run a generated review request end to end.

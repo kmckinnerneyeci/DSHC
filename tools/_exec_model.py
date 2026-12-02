@@ -9,6 +9,7 @@ personal names or mailbox addresses (people are referred to by role).
 """
 import os, json, re, collections, datetime
 from _export import load, names, TESTLIKE
+from build_sharepoint_report import sharepoint_findings
 
 AUTHOR = 'Kevin McKinnerney'
 AUTHOR_TITLE = 'Microsoft Purview Principal Consultant'
@@ -522,6 +523,9 @@ class Assessment:
             self.rec('sharing', 'Low', 'Limit downloads on unmanaged devices', 'Personal and unmanaged devices can download and sync files from SharePoint and OneDrive.',
                      'Once files are on a device the organization does not manage, Purview controls and wipe options no longer apply.',
                      'Use web-only access for unmanaged devices, applied through Conditional Access.', ['unmanaged'], 'Microsoft charges apply per user. This needs Microsoft Entra ID P1 (included in Microsoft 365 E3 and E5) for Conditional Access.', 'Medium')
+        DAG = self.L('SharePoint-SitePermissionsDAG')
+        if DAG:
+            for _sev, msg in sharepoint_findings(DAG)[:1]: self.fact('sharing', msg + '.')
         S = self.L('SharePoint-SiteInventory')
         if S:
             lab = [s for s in S if s.get('SensitivityLabel')]
