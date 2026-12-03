@@ -136,7 +136,69 @@ function generate(t, m, off, r0) {
   set('eDiscovery', 'StandardCases', on(0.4) ? [{ Name: 'Matter 2026-01', Status: 'Active' }] : []);
   set('eDiscovery', 'PremiumCases', on(0.7) ? [{ Name: 'Matter 2026-02', Status: 'Active' }] : []);
   set('SharePoint', 'TenantSettings', [{ EnableAIPIntegration: on(0.5), SharingCapability: m > 0.6 ? 'ExistingExternalUserSharingOnly' : 'ExternalUserAndGuestSharing' }]);
+  const sp = sharePointInheritance(t, m, r0);
+  set('SharePoint', 'SitePermissionsDAG', sp.sites);
+  if (sp.items) set('SharePoint', 'ItemUniquePermissions', sp.items);
   return D;
+}
+
+const SITE_POOL = [['Finance', 'Team site'], ['Human Resources', 'Team site'], ['Legal', 'Team site'], ['Executive Team', 'Team site'], ['Projects', 'Team site'], ['Sales', 'Team site'], ['Marketing', 'Communication site'],
+  ['Intranet', 'Communication site'], ['IT Operations', 'Team site'], ['Procurement', 'Team site'], ['Customer Success', 'Team site'], ['Engineering', 'Team site'], ['Research', 'Team site'], ['Compliance', 'Team site'],
+  ['Board', 'Team site'], ['Facilities', 'Team site'], ['Vendor Collaboration', 'Team site'], ['Training', 'Communication site'], ['Operations', 'Team site'], ['Quality', 'Team site']];
+const FOLDERS = ['Contracts', 'Budgets', 'Payroll', 'Reviews', 'Archive', 'Board papers', 'Proposals', 'Customer files', 'Drafts', 'Shared with partners'];
+const PEOPLE = ['aisha.khan', 'mark.chen', 'elena.garcia', 'james.wilson', 'priya.nair', 'tom.becker', 'sara.lindqvist', 'omar.farouk'];
+
+// Data access governance Site permissions rows (always) and folder/file level rows (once the full SharePoint scan
+// would have been run, modelled as the more mature tenants). Oversharing falls as maturity rises.
+function sharePointInheritance(t, m, r0) {
+  const R = prng(r0 * 31 + Math.round(m * 1000) + 7);
+  const dom = t.slug;
+  const nSites = Math.max(8, Math.min(20, Math.round(t.users / 40)));
+  const risk = Math.max(0.05, 1 - m);
+  const pick = SITE_POOL.slice(0, nSites);
+  const sites = pick.map(([name, tpl], i) => {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const uniq = R.next() < 0.25 + risk * 0.6 ? Math.round((i < 3 ? 60 : 4) * (0.4 + R.next() * 2.2) * (0.4 + risk * 1.4)) : 0;
+    const anyone = R.next() < risk * 0.35 ? R.int(1, 6) : 0;
+    const everyone = R.next() < risk * 0.25 ? 1 : 0;
+    const eeeu = R.next() < risk * 0.5 ? R.int(1, 3) : 0;
+    const guests = R.next() < risk * 0.55 ? R.int(2, 30) : 0;
+    return {
+      'Tenant ID': t.tenantId, 'Site ID': guid(R), 'Site name': name, 'Site URL': `https://${dom}.sharepoint.com/sites/${slug}`, 'Site template': tpl,
+      'Primary admin': `${name} Owners`, 'Primary admin email': `${slug}@${dom}.onmicrosoft.com`, 'External sharing': String(guests > 0 || anyone > 0),
+      'Site privacy': i % 4 === 3 ? 'Public' : 'Private', 'Site sensitivity': m > 0.55 && R.next() < m ? 'Confidential' : '',
+      'Number of users having access': String(R.int(8, Math.max(12, Math.round(t.users * 0.6)))), 'Guest user permissions': String(guests), 'External participant permissionst': '0',
+      'Entra group count': String(R.int(1, 5)), 'File count': String(R.int(800, 90000)), 'Items with unique permissions count': String(uniq),
+      'PeopleInYourOrg link count': String(R.int(0, uniq ? uniq * 2 : 12)), 'Anyone link count': String(anyone), 'EEEU permission count': String(eeeu),
+      'Everyone permission count': String(everyone), 'Report date': new Date(Date.UTC(2026, 10, 1, 3, 30, 0)).toISOString(),
+    };
+  });
+  if (m < 0.3) return { sites, items: null };
+  const items = [];
+  const row = (s, kind, name, folder, pname, login, ptype, level) => ({
+    SiteTitle: s['Site name'], SiteUrl: s['Site URL'], Library: 'Documents', ObjectType: kind, ObjectName: name,
+    ObjectPath: `${new URL(s['Site URL']).pathname}/Shared Documents/${folder}${kind === 'File' ? '/' + name : ''}`, ParentPath: `${new URL(s['Site URL']).pathname}/Shared Documents${kind === 'File' ? '/' + folder : ''}`,
+    PrincipalName: pname, PrincipalLoginName: login, PrincipalType: ptype, PermissionLevels: level, Status: 'Success', Error: '',
+  });
+  for (const s of sites) {
+    const u = Number(s['Items with unique permissions count']);
+    if (!u) continue;
+    const n = Math.min(10, 1 + Math.round(u / 8));
+    for (let k = 0; k < n; k++) {
+      const folder = FOLDERS[R.int(0, FOLDERS.length - 1)];
+      const kind = R.next() < 0.7 ? 'Folder' : 'File';
+      const name = kind === 'Folder' ? folder : `${folder.split(' ')[0]}-${R.int(100, 999)}.docx`;
+      const who = PEOPLE[R.int(0, PEOPLE.length - 1)];
+      items.push(row(s, kind, name, folder, `${s['Site name']} Owners`, `${s['Site name']} Owners`, 'SharePointGroup', 'Full Control'));
+      items.push(row(s, kind, name, folder, who.replace('.', ' ').replace(/\b\w/g, (c) => c.toUpperCase()), `i:0#.f|membership|${who}@${dom}.com`, 'User', R.next() < 0.5 ? 'Edit' : 'Read'));
+      if (Number(s['Anyone link count']) && R.next() < 0.5) items.push(row(s, kind, name, folder, 'SharingLinks.Anyone', `SharingLinks.${guid(R)}.AnonymousView.${guid(R)}`, 'SharePointGroup', 'View'));
+      if (Number(s['Everyone permission count']) && R.next() < 0.4) items.push(row(s, kind, name, folder, 'Everyone', 'c:0(.s|true', 'SecurityGroup', 'Read'));
+      if (Number(s['EEEU permission count']) && R.next() < 0.4) items.push(row(s, kind, name, folder, 'Everyone except external users', `c:0-.f|rolemanager|spo-grid-all-users/${t.tenantId}`, 'SecurityGroup', 'Read'));
+      if (Number(s['Guest user permissions']) && R.next() < 0.5) items.push(row(s, kind, name, folder, 'Vendor Contact', `i:0#.f|membership|vendor_partner.com#ext#@${dom}.onmicrosoft.com`, 'User', 'Read'));
+      if (R.next() < 0.4) items.push(row(s, kind, name, folder, 'SharingLinks.Organization', `SharingLinks.${guid(R)}.OrganizationEdit.${guid(R)}`, 'SharePointGroup', 'Edit'));
+    }
+  }
+  return { sites, items };
 }
 
 const pkgOf = (t, area, datasets, at, version) => ({
@@ -204,7 +266,7 @@ async function seed(store, { now = Date.now(), reset = false, log = () => {} } =
         if (t.partialRun && k === 2 && !['Tenant', 'Licensing', 'DLP'].includes(area)) continue;
         if (t.staleArea === area && k > 0) continue;
         const at = times[k] + stamp++ * 1000;
-        const pkg = pkgOf(t, area, datasets, at, '2.15');
+        const pkg = pkgOf(t, area, datasets, at, '2.18');
         const errs = pkgLib.validate(pkg); if (errs.length) throw new Error(`${t.name} ${area}: ${errs.join('; ')}`);
         const file = `${new Date(at).toISOString().replace(/:/g, '-')}-${r.hex(8)}.json`;
         await store._put(store.key(id, 'packages', area, file), { ...pkgLib.normalise(pkg), import: { via: 'demo-seed', importedAt: new Date(at).toISOString() } });
