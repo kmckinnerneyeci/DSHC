@@ -112,7 +112,7 @@ test('api: create customer, import, snapshot, licensing, token enforced', async 
     assert.strictEqual(c.status, 201);
     const id = c.body.id;
     assert.strictEqual((await call('POST', `/api/customers/${id}/baseline`)).status, 409);
-    const imp = await call('POST', `/api/customers/${id}/import`, [mk('Licensing', [{ name: 'SubscribedSkus', status: 'Success', data: skus }]), mk('DLP', [{ name: 'P', status: 'Failed', note: 'x' }], { tenantId: 'aaaaaaaa-2222-3333-4444-555555555555' })]);
+    const imp = await call('POST', `/api/customers/${id}/import`, [mk('Licensing', [{ name: 'SubscribedSkus', status: 'Success', data: skus }], { collectedAt: new Date(Date.now() - 86400000).toISOString() }), mk('DLP', [{ name: 'P', status: 'Failed', note: 'x' }], { tenantId: 'aaaaaaaa-2222-3333-4444-555555555555' })]);
     assert.strictEqual(imp.status, 200);
     assert.deepStrictEqual(imp.body.results.map((x) => x.ok), [true, false]);
     const v = await call('GET', `/api/customers/${id}`);

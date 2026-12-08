@@ -43,14 +43,18 @@ python tools/analyze_export.py samples/PurviewReview-Synthetic    # try it on sy
 | `tools/` | `analyze_export.py`, `check_baseline.py`, `build_exec_report.py` (assessment rules in `_exec_model.py`, Word writer `_docx.py`), `build_findings_html.py`, shared `_export.py` |
 | `ui/` | Local web interface (`Start-ReviewUI.cmd`): zero-dependency Node server on 127.0.0.1 that runs the scripts and tools, plus the browser front end and its tests |
 | `baseline/` | `baseline-definition.json` (draft standard), `customer-inputs-template.json` |
-| `docs/` | Context, ECI findings, baseline, ELLA IQ alignment, health-check tool review and code review, known issues, backlog |
+| `docs/` | Context, ECI findings, baseline, ELLA IQ alignment, health-check tool review and code review, known issues, backlog, migration plan, demo plan |
+| `turnover/` | Hand-over package: summaries, runbook, access inventory, open items |
+| `platform/` | Current app (Node, local and Azure-hosted), Bicep in `platform/infra` |
+| `branding/` | ECI brand assets and `brand.json` |
 | `external/` | Colleague's health check tool source, vendored unmodified for evaluation (see `external/README.md`) |
 | `docs/deliverables/` | Reports already delivered (HTML + Word) |
 | `samples/` | Synthetic export for testing - never put real tenant data here |
 | `.github/` | Copilot instructions and reusable prompts (`/add-collector-check`, `/analyze-export`) |
 
 ## Picking up in GitHub Copilot
-1. Create a **private** repo, unzip this package into it, commit.
+Read **`turnover/README.md`** first (executive summary, project summary, runbook, access inventory, open items).
+1. Clone the private repo (or unzip the turnover package; build one with `tools/Build-TurnoverPackage.ps1`).
 2. Open in VS Code with GitHub Copilot Chat; agent mode reads `.github/copilot-instructions.md` automatically.
 3. Good first prompts:
    - "Read docs/CONTEXT.md and docs/BACKLOG.md and propose a plan for backlog item 1."

@@ -1,5 +1,7 @@
 # Backlog (suggested order)
 
+> Handoff view with priorities (8 Dec 2026): `turnover/OPEN-ITEMS.md`. First priority: migrate to ECI's tenant (`docs/MIGRATION-ECI-TENANT.md`), then build an image with toolkit 2.18 and live-test it.
+
 ## Platform app (current focus)
 0. Follow `docs/PLAN-PLATFORM.md`: decide the base (`platform/` vs `external/purview-health-check`), then phase 1 (async storage and job interfaces behind `PLATFORM_BACKEND=local|azure`) through phase 6 (Bicep, Container Apps, Key Vault, Entra sign-in, CI).
 
