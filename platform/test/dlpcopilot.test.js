@@ -41,6 +41,13 @@ test('restrictions accept objects, bracket strings and JSON', () => {
   assert.deepStrictEqual(dlp.restrictions(null), []);
 });
 
+test('endpoint and Copilot restrictions count as Block, audit-only settings do not', () => {
+  const act = (rule) => dlp.model([{ Name: 'P', Mode: 'Enable' }], [{ Name: 'R', ParentPolicyName: 'P', BlockAccess: false, ...rule }])[0].action;
+  assert.strictEqual(act({ EndpointDlpRestrictions: [{ setting: 'CloudEgress', value: 'Block' }] }), 'Block');
+  assert.strictEqual(act({ RestrictAccess: [{ setting: 'ExcludeContentProcessing', value: 'Block' }] }), 'Block');
+  assert.strictEqual(act({ EndpointDlpRestrictions: [{ setting: 'UnallowedApps', value: 'Audit' }] }), 'Audit only');
+});
+
 test('rule-level checks on a mostly complete tenant', () => {
   const r = run(fx.data);
   for (const id of ['DLP-EXT-EXO', 'DLP-SIT-PII', 'DLP-SIT-FIN', 'AI-CP-PROMPT', 'AUD-RET-COPILOT', 'AUD-COPILOT-SAMPLE']) assert.strictEqual(byId(r, id).status, 'pass', `${id}: ${byId(r, id).detail}`);
