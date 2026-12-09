@@ -1,6 +1,6 @@
 {
   "name": "purview-platform",
-  "version": "0.1.0",
+  "version": "0.84",
   "private": true,
   "description": "Customer projects, collection package import, tenant snapshot and licensing review",
   "scripts": {

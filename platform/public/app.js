@@ -801,8 +801,10 @@
     } catch (e) { fail(e); }
   }
   addEventListener('hashchange', route);
-  api('GET', '/api/config').then(({ hosted, role, demo }) => {
+  api('GET', '/api/config').then(({ hosted, role, demo, version }) => {
     DEMO = Boolean(demo);
+    const ver = document.getElementById('ver');
+    if (ver && version) ver.textContent = 'v' + version;
     if (DEMO) document.title = 'ECI Purview review (demo)';
     if (role) { REAL_ROLE = role; ROLE = role === 'consultant' && localStorage.getItem('viewAs') === 'team' ? 'viewer' : role; }
     const m = document.getElementById('meta');
