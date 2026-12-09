@@ -3,6 +3,7 @@
 ## Platform app (current focus)
 0. Follow `docs/PLAN-PLATFORM.md`: decide the base (`platform/` vs `external/purview-health-check`), then phase 1 (async storage and job interfaces behind `PLATFORM_BACKEND=local|azure`) through phase 6 (Bicep, Container Apps, Key Vault, Entra sign-in, CI).
 
+- Platform report: the DLP rules Locations column does not list Devices for endpoint rules (they show only Exchange); read it from `EndpointDlpRestrictions` / the policy's endpoint location, as the action fix did.
 - Prod move: dedicated outbound IP for the container, to be added to customer Conditional Access exclusions (hosted collection).
 - Platform reports (from the reference catalog review): separate customer help page 'Find the right label' (decision tree); split remediation into 'do now, no user impact' vs 'needs Compliance and Legal'; notes on where tool results and manual review differ; customer inputs and decisions tab.
 
