@@ -85,6 +85,10 @@ function isExternal(rule, other) {
 function actionClass(rule) {
   const a = CFG.actions;
   if (a.block.some((k) => truthy(rule[k]))) return truthy(rule.NotifyAllowOverride) ? 'Block (override allowed)' : 'Block';
+  // Endpoint and Copilot rules keep their blocks in per-setting lists, not in BlockAccess.
+  const settings = [...restrictions(rule.EndpointDlpRestrictions), ...restrictions(rule.RestrictAccess)];
+  if (settings.some((x) => /^block$/i.test(x.value.trim()))) return 'Block';
+  if (settings.some((x) => /override/i.test(x.value))) return 'Block (override allowed)';
   if (a.encrypt.some((k) => truthy(rule[k]))) return 'Encrypt';
   if (a.warn.some((k) => truthy(rule[k]))) return 'Warn';
   return 'Audit only';

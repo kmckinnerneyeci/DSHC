@@ -125,7 +125,7 @@ function create({ dataDir, token = crypto.randomBytes(24).toString('hex'), port 
   async function route(req, res, url) {
     const m = (re) => url.pathname.match(re);
     let r;
-    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted, demo, role: req.role || 'consultant' });
+    if (req.method === 'GET' && url.pathname === '/api/config') return send(res, 200, { hosted, demo, role: req.role || 'consultant', version: require('./package.json').version });
     if (req.method === 'GET' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.getRecipients() });
     if (req.method === 'PUT' && url.pathname === '/api/request-recipients') return send(res, 200, { recipients: await store.setRecipients((await body(req)).recipients) });
     if (req.method === 'GET' && url.pathname === '/api/areas') return send(res, 200, AREAS);
